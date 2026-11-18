@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Agent workflow
+.worktrees/
+.pi-sessions/
+.work-orders/
+
+# Eval outputs
+evals/reports/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
