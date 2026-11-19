@@ -302,6 +302,10 @@ class MissingContextItem(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
 
+class ProposedKey(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
 class LinkedField(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
@@ -511,7 +515,13 @@ class S6Colour(BaseModel):
         extra="forbid",
     )
     name: Annotated[str, Field(min_length=1)]
-    hex: Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
+    hex: Annotated[
+        str | None,
+        Field(
+            description="Optional: a package may name a colour without a hex value (decision #11 sparse package). A missing hex is reported in missing_context; renderers write the named colour plus its hex when present (decision #32).",
+            pattern="^#[0-9a-fA-F]{6}$",
+        ),
+    ] = None
     role: Literal["primary", "secondary", "accent", "neutral", "background", "text"]
     share: Annotated[float | None, Field(ge=0.0, le=100.0)] = None
 
@@ -1167,4 +1177,10 @@ class StructuredContentContextSnapshot(BaseModel):
     voice_anchors: VoiceAnchors
     template_catalogue_version: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
     missing_context: list[MissingContextItem]
+    proposed_keys: Annotated[
+        list[ProposedKey] | None,
+        Field(
+            description="Doc 13 keys (same path style as missing_context) whose values are present but PROPOSED, not yet confirmed by the brand (decision #11: 'with proposed values marked'). Distinct from missing_context: a proposed value is usable but renderers may flag it; a missing key is a gap."
+        ),
+    ] = None
     learned_rules: Annotated[list[Any], Field(max_length=0)]

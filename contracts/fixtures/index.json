@@ -114,5 +114,17 @@
   {
     "fixture": "fixtures/rewrite_caption_field/stale_revision.result.json",
     "schema": "schemas/operations/rewrite_caption_field.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/context_snapshot/elcode_full.json",
+    "schema": "schemas/context_snapshot.schema.json"
+  },
+  {
+    "fixture": "fixtures/context_snapshot/elcode_sparse.json",
+    "schema": "schemas/context_snapshot.schema.json"
+  },
+  {
+    "fixture": "fixtures/context_snapshot/bloom_bakery_full.json",
+    "schema": "schemas/context_snapshot.schema.json"
   }
 ]
