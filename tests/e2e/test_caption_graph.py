@@ -11,6 +11,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
+from content_gen.agents.caption_types import CaptionSet
 from content_gen.contracts.boundary import contract_registry
 from content_gen.operations.provenance import InMemoryProvenanceSink
 from content_gen.operations.runner import OperationCancelled, StageContext
@@ -244,8 +245,14 @@ def _audit(angle: str, *, unsupported: bool = False) -> dict[str, object]:
     return {"candidate": angle, "claims": claims, "pass": not unsupported}
 
 
+def _wrong_brand_previous() -> CaptionSet:
+    candidates = [text.candidate(CLEAN) | {"cta_id": BUTTON["cta_id"]} for text in COPY]
+    candidates[0]["claims_used"] = [{"fact_id": "fact_other_brand_002", "text_span": SUPPORTED}]
+    return CaptionSet.from_dict({"candidates": candidates, "warnings": [], "needs_input": []})
+
+
 def _script(row: Scenario) -> dict[str, list[Reply]]:
-    if row.status == "unsupported_language":
+    if row.status == "unsupported_language" or row.name == "previous-wrong-brand":
         return {}
     button = row.name == "button"
     script = {} if button else {"caption.intent_parser": [_intent(clarify=row.status == "clarify")]}
@@ -297,6 +304,9 @@ def _script(row: Scenario) -> dict[str, list[Reply]]:
         script["caption.claim_auditor"].append(
             Reply.json({"audits": [_audit(text.angle) for text in COPY]})
         )
+        script["caption.voice_critic"].append(
+            Reply.json({"scores": [_score(text.candidate(CLEAN), 82) for text in COPY]})
+        )
     return script
 
 
@@ -313,6 +323,8 @@ def registries() -> tuple[PromptRegistry, ModelRegistry]:
     [
         Scenario("happy-open"),  # Doc 12 C0-C7 / #65 / decision #28: full proposal + progress.
         Scenario("button"),  # Doc 12 Entry paths / #65 / decision #28: bypass C0 model.
+        # #65 review: reject foreign IDs in revision input before sending any model prompt.
+        Scenario("previous-wrong-brand", status="failed"),
         # Doc 12 C4 / #65 / decision #28: feedback returns to C3.
         Scenario("lint-loop", (LINT_FAIL, CLEAN), lint_loops=1),
         # Doc 12 C4 / #65 / decision #28: exclude persistent hard failures.
@@ -382,7 +394,7 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
             "clarify": CLARIFY_REQUEST,
         }.get(row.status, ENGLISH),
         button=BUTTON if button else None,
-        previous=None,
+        previous=_wrong_brand_previous() if row.name == "previous-wrong-brand" else None,
         revision_instructions=None,
     )
     memory = InMemoryProvenanceSink()
@@ -455,6 +467,10 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
         assert result.budget["lint"] == row.lint_loops
     if row.status == "failed":
         assert result.output is None
+        if row.name == "previous-wrong-brand":
+            assert result.error_code == "invalid_input"
+            assert not model.calls
+            return
         assert result.error_code == "output_invalid"
         message = result.error_message or ""
         assert "A2" in message

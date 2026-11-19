@@ -1,10 +1,11 @@
 """Doc 12 C0-C7, inside a single operation (#65 / decision #28)."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, replace
 from functools import cache
-from typing import Literal, Protocol
+from statistics import fmean
+from typing import Literal, Protocol, cast
 
 from jsonschema import Draft202012Validator, ValidationError
 from langgraph.graph import END, START, StateGraph
@@ -14,7 +15,7 @@ from content_gen.agents.c1_strategist import plan_post
 from content_gen.agents.c2_evidence import select_evidence
 from content_gen.agents.c3_copywriter import write_captions
 from content_gen.agents.c4_lint import LintContext, lint
-from content_gen.agents.c5_voice import best_effort, critique_voice
+from content_gen.agents.c5_voice import C5Result, best_effort, critique_voice
 from content_gen.agents.c6_claims import (
     C6Result,
     assert_displayable,
@@ -64,8 +65,34 @@ class _Validated(Protocol):
     def attempts(self) -> int: ...
 
 
+async def _parallel[A, B](first: Awaitable[A], second: Awaitable[B]) -> tuple[A, B]:
+    left, right = asyncio.ensure_future(first), asyncio.ensure_future(second)
+    try:
+        return await asyncio.gather(left, right)
+    finally:
+        # On error, settle both tasks (including provenance) before leaving the node.
+        for task in (left, right):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(left, right, return_exceptions=True)
+
+
+async def _capture_invalid[T](call: Awaitable[T]) -> T | StructuredOutputError:
+    try:
+        return await call
+    except StructuredOutputError as exc:
+        return exc
+
+
+def _ledger_fact_ids(snapshot: Mapping[str, object]) -> set[object]:
+    return {row["fact_id"] for row in records(snapshot.get("fact_ledger"))}
+
+
 def _find_injections(request: CaptionRequest) -> list[InjectionFinding]:
-    sources = [("user request", request.request_text or "")]
+    sources = [
+        ("user request", request.request_text or ""),
+        ("revision instructions", request.revision_instructions or ""),
+    ]
     retrieval = mapping(request.snapshot.get("retrieval_candidates"))
     for passage in records(retrieval.get("passages")):
         sources.append((str(passage["passage_id"]), str(passage["text"])))
@@ -242,6 +269,20 @@ class _CaptionGraph:
             ),
         )
 
+    async def _critique(self, state: CaptionState, captions: CaptionSet) -> C5Result:
+        return await self._call(
+            "voice_critic",
+            lambda model: critique_voice(
+                captions,
+                state["plan"].brief,
+                self.snapshot,
+                platform=self._platform(state),
+                model=model,
+                prompts=self.deps.prompts,
+                models=self.deps.models,
+            ),
+        )
+
     async def critics(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "critics")
         report = state["lint"]
@@ -249,30 +290,7 @@ class _CaptionGraph:
             state["draft"].captions,
             candidates=tuple(item.fixed for item in report.results),
         )
-        voice_task = asyncio.create_task(
-            self._call(
-                "voice_critic",
-                lambda model: critique_voice(
-                    captions,
-                    state["plan"].brief,
-                    self.snapshot,
-                    platform=self._platform(state),
-                    model=model,
-                    prompts=self.deps.prompts,
-                    models=self.deps.models,
-                ),
-            )
-        )
-        audit_task = asyncio.create_task(self._audit(captions))
-        try:
-            voice, claims = await asyncio.gather(voice_task, audit_task)
-        finally:
-            # On error, settle both tasks (including provenance) before leaving the node.
-            for task in (voice_task, audit_task):
-                if not task.done():
-                    task.cancel()
-            await asyncio.gather(voice_task, audit_task, return_exceptions=True)
-
+        voice, claims = await _parallel(self._critique(state, captions), self._audit(captions))
         current = CriticRound(captions, report, voice, claims)
         history = (*state.get("history", ()), current)
         claim_fixes = revision_lines(claims)
@@ -287,10 +305,39 @@ class _CaptionGraph:
                 )
         if fixes and state["progress"].try_revision("critics"):
             return {"history": history, "revision": "\n".join(fixes)}
+        if not fixes and len(current.eligible()) >= 2:
+            return {"settled": current, "prior_audits": [], "warnings": []}
 
-        chosen, warnings = _choose_round(history)
-        settled, prior, removal_warnings = await self._resolve_claims(state, chosen)
-        return {"settled": settled, "prior_audits": prior, "warnings": warnings + removal_warnings}
+        return await self._settle_round(state, history)
+
+    async def _settle_round(
+        self, state: CaptionState, history: tuple[CriticRound, ...]
+    ) -> CaptionUpdate:
+        # Try drafts in original C5 score order, but only choose a draft if it
+        # can actually ship after removal, re-lint, and fresh checks on edits.
+        by_voice = sorted(
+            history,
+            key=lambda draft: fmean(cast(int, score["overall"]) for score in draft.voice.scores),
+            reverse=True,
+        )
+        latest = history[-1]
+        fallback: CaptionUpdate | None = None
+        for draft in by_voice:
+            if draft is not latest and len(draft.eligible()) < 2:
+                continue
+            settled, prior, warnings = await self._resolve_claims(state, draft)
+            update: CaptionUpdate = {
+                "settled": settled,
+                "prior_audits": prior,
+                "warnings": warnings,
+            }
+            if sum(settled.claims.passed[angle] for angle in settled.eligible()) >= 2:
+                return update
+            if draft is latest:
+                fallback = update
+        # No round can ship: let C7 report the latest draft's exclusion reasons.
+        assert fallback is not None
+        return fallback
 
     async def _resolve_claims(
         self, state: CaptionState, chosen: CriticRound
@@ -331,13 +378,38 @@ class _CaptionGraph:
             for old, new in zip(chosen.lint.results, relint.results, strict=True)
         )
         final_set = replace(edited_set, candidates=tuple(item.fixed for item in checked))
+        voice = chosen.voice
         if any(item.angle_id in edited and not item.hard for item in checked):
             await self._stage(state, "critics")
-            reaudit = await self._audit(final_set)
-            for audit in reaudit.audits:
-                angle = str(audit["candidate"])
-                if angle in edited or audits[angle]["pass"] is True:
-                    audits[angle] = audit
+            fresh_voice, reaudit = await _parallel(
+                _capture_invalid(self._critique(state, final_set)),
+                _capture_invalid(self._audit(final_set)),
+            )
+            if isinstance(reaudit, StructuredOutputError):
+                # Retain original audits: edited angles were already failing,
+                # and unchanged passing angles still have valid receipts.
+                warnings.append("claim re-audit failed for edited captions")
+            else:
+                if isinstance(fresh_voice, StructuredOutputError):
+                    raise fresh_voice
+                for audit in reaudit.audits:
+                    angle = str(audit["candidate"])
+                    if angle in edited or audits[angle]["pass"] is True:
+                        audits[angle] = audit
+                fresh_scores = {str(score["candidate"]): score for score in fresh_voice.scores}
+                voice = replace(
+                    voice,
+                    scores=tuple(
+                        fresh_scores[str(score["candidate"])]
+                        if score["candidate"] in edited
+                        else score
+                        for score in voice.scores
+                    ),
+                    passed={
+                        **voice.passed,
+                        **{angle: fresh_voice.passed[angle] for angle in edited},
+                    },
+                )
         landed = tuple(audits.values())
         claims = replace(
             chosen.claims,
@@ -345,11 +417,25 @@ class _CaptionGraph:
             passed={str(a["candidate"]): a["pass"] is True for a in landed},
         )
         report = replace(relint, results=checked)
-        return replace(chosen, captions=final_set, lint=report, claims=claims), prior, warnings
+        return (
+            replace(chosen, captions=final_set, lint=report, voice=voice, claims=claims),
+            prior,
+            warnings,
+        )
 
     async def rank(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "rank")
         settled = state["settled"]
+        prior = state["prior_audits"]
+        if prior:
+            fact_ids = _ledger_fact_ids(self.snapshot)
+            if any(
+                fact_id not in fact_ids
+                for audit in prior
+                for claim in records(audit["claims"])
+                if (fact_id := claim.get("fact_id")) is not None
+            ):
+                return {"result": _invalid_request("Prior audit cites a fact outside the snapshot")}
         result = rank_and_pick(
             settled.captions,
             settled.lint,
@@ -357,9 +443,18 @@ class _CaptionGraph:
             settled.claims.passed,
         )
         plan = state["plan"]
+        _, voice_warnings = best_effort([settled.voice])
+        if any(not settled.voice.passed[item.angle_id] for item in result.ranked):
+            voice_warnings.append("voice confidence: low")
         warnings = tuple(
             dict.fromkeys(
-                (*plan.warnings, *settled.captions.warnings, *state["warnings"], *result.warnings)
+                (
+                    *plan.warnings,
+                    *settled.captions.warnings,
+                    *voice_warnings,
+                    *state["warnings"],
+                    *result.warnings,
+                )
             )
         )
         needs = tuple(dict.fromkeys((*plan.needs_input, *settled.captions.needs_input)))
@@ -399,34 +494,9 @@ class _CaptionGraph:
             "rank": rank,
             "recommended": result.recommended,
         }
-        if state["prior_audits"]:
-            output["prior_audits"] = state["prior_audits"]
+        if prior:
+            output["prior_audits"] = prior
         return {"result": CaptionGraphResult("ready", output, warnings, needs)}
-
-
-def _choose_round(history: tuple[CriticRound, ...]) -> tuple[CriticRound, list[str]]:
-    latest = history[-1]
-    eligible = latest.lint_passed()
-    if all(latest.voice.passed[angle] for angle in eligible):
-        return latest, list(latest.voice.warnings)
-
-    # Keep caption, lint, voice and audit together when falling back. Do not
-    # trade away hard-check survivors to increase the average voice score.
-    viable = [latest]
-    if all(latest.claims.passed[angle] for angle in eligible):
-        viable = [
-            draft
-            for draft in history
-            if len(draft.eligible()) >= len(latest.eligible())
-            and all(draft.claims.passed[angle] for angle in draft.lint_passed())
-        ]
-    voice, warnings = best_effort([draft.voice for draft in viable])
-    chosen = next(draft for draft in viable if draft.voice is voice)
-    if "voice confidence: low" not in warnings and any(
-        not voice.passed[angle] for angle in chosen.eligible()
-    ):
-        warnings.append("voice confidence: low")
-    return chosen, warnings
 
 
 def _invalid_request(message: str) -> CaptionGraphResult:
@@ -455,6 +525,15 @@ async def run_caption_graph(
         return _invalid_request("Provide exactly one open request or button selection")
     if request.request_text is not None and not request.request_text.strip():
         return _invalid_request("Open caption request must not be blank")
+    if request.previous is not None:
+        fact_ids = _ledger_fact_ids(request.snapshot)
+        fields = mapping(request.snapshot.get("fields"))
+        cta_ids = {row["id"] for row in records(fields.get("s4.ctas"))}
+        for candidate in request.previous.candidates:
+            if candidate.cta_id is not None and candidate.cta_id not in cta_ids:
+                return _invalid_request("Previous caption CTA is outside the snapshot scope")
+            if any(claim.fact_id not in fact_ids for claim in candidate.claims_used):
+                return _invalid_request("Previous caption cites a fact outside the snapshot")
 
     findings = _find_injections(request)
     nodes = _CaptionGraph(request, deps, ctx)
