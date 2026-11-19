@@ -314,6 +314,84 @@ async def terminal_write_retried(_store: OperationStore) -> None:
     assert runs == 1
 
 
+async def terminal_write_outage(_store: OperationStore) -> None:
+    """#39 review: drain() waits out a store outage; the result is kept, never rerun."""
+    failures = 0
+    runs = 0
+
+    class OutageStore(InMemoryOperationStore):
+        async def update(self, record: OperationRecord) -> None:
+            nonlocal failures
+            if record.status == "succeeded" and failures < 4:
+                failures += 1
+                raise OSError("database unavailable")
+            await super().update(record)
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        nonlocal runs
+        runs += 1
+        return run_stub(record)
+
+    store = OutageStore()
+    record = await _submit(store)
+    runner = OperationRunner(
+        store,
+        {OP: pipeline},
+        RunnerConfig(workers=1, timeouts={OP: 5.0}, terminal_write_base_delay_s=0.01),
+    )
+    await runner.start()
+    try:
+        runner.schedule(record.operation_id)
+        await asyncio.wait_for(runner.drain(), timeout=5)
+        assert failures == 4
+        assert (await _final(store, record.operation_id)).status == "succeeded"
+    finally:
+        await runner.stop()
+    assert runs == 1
+
+
+async def stop_after_pipeline_finished(store: OperationStore) -> None:
+    """#39 review: a result that finished on time survives an immediate stop()."""
+    finished = asyncio.Event()
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        result = run_stub(record)
+        finished.set()
+        return result
+
+    record = await _submit(store)
+    runner = _runner(store, pipeline, workers=1)
+    await runner.start()
+    runner.schedule(record.operation_id)
+    await asyncio.wait_for(finished.wait(), timeout=5)
+    await runner.stop()
+    assert (await _final(store, record.operation_id)).status == "succeeded"
+
+
+async def pipeline_self_cancels(store: OperationStore) -> None:
+    """#39 review: a pipeline cancelling its own task fails alone; the worker survives."""
+    first, second = await _submit(store), await _submit(store, 1)
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        if record.operation_id == first.operation_id:
+            task = asyncio.current_task()
+            assert task is not None
+            task.cancel()
+            await asyncio.sleep(0)
+        return run_stub(record)
+
+    runner = _runner(store, pipeline, workers=1)
+    await runner.start()
+    try:
+        runner.schedule(first.operation_id)
+        runner.schedule(second.operation_id)
+        await asyncio.wait_for(runner.drain(), timeout=5)
+    finally:
+        await runner.stop()
+    assert (await _final(store, first.operation_id)).status == "failed"
+    assert (await _final(store, second.operation_id)).status == "succeeded"
+
+
 async def invalid_stage_name(store: OperationStore) -> None:
     """#39 review: a contract-invalid stage cannot enter the stored progress or result."""
 
@@ -405,6 +483,9 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     ("bounded-concurrency", bounded_concurrency),
     ("pipeline-raises-cancelled", pipeline_raises_cancelled),
     ("terminal-write-retried", terminal_write_retried),
+    ("terminal-write-outage", terminal_write_outage),
+    ("stop-after-pipeline-finished", stop_after_pipeline_finished),
+    ("pipeline-self-cancels", pipeline_self_cancels),
     ("invalid-stage-name", invalid_stage_name),
     ("late-result-after-timeout", late_result_after_timeout),
     ("cancel-before-stage-write", cancel_before_stage_write),
