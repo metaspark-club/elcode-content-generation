@@ -8,29 +8,20 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..common import defs_schema
-from ..operations.generate_captions_result_schema import Candidate as Candidate_1
-
-
-class ClaimsUsedItem(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    fact_id: Annotated[str, Field(min_length=1, pattern="^F-[0-9]{3,}$")]
-    text_span: Annotated[str, Field(min_length=1)]
-
-
-class Candidate(Candidate_1):
-    claims_used: list[ClaimsUsedItem]
+from ..operations import generate_captions_result_schema
 
 
 class C3CopywriterModelOutput(BaseModel):
     """
-    INTERNAL — not an app contract. The raw C3 model answer: exactly three candidates in the shape of the generate_captions candidate. fact_id values are display aliases (F-###) until code maps them. claims_used.fact_id must be a display alias (F-###).
+    INTERNAL — not an app contract. The raw C3 model answer: exactly three candidates in the shape of the generate_captions candidate. fact_id values are display aliases (F-###) until code maps them.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    candidates: Annotated[list[Candidate], Field(max_length=3, min_length=3)]
+    candidates: Annotated[
+        list[generate_captions_result_schema.Candidate],
+        Field(max_length=3, min_length=3),
+    ]
     warnings: list[defs_schema.Warning]
     needs_input: list[defs_schema.NeedsInputItem]
