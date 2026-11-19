@@ -20,7 +20,11 @@ from content_gen.ports.image import (
 
 @dataclass(frozen=True, slots=True)
 class ImageKnobs:
-    """Visual controls; a request-specific instance replaces the instance defaults."""
+    """Visual controls; a request-specific instance replaces the instance defaults.
+
+    Text occupies a top-centre block, except with a busy bottom third: then the
+    block moves into the middle third. Text and artifacts never disturb the calm third.
+    """
 
     palette: tuple[str, ...] | None = None
     baked_text: bool = False
@@ -61,6 +65,7 @@ class FakeImageWorker:
         self.knobs = knobs if knobs is not None else ImageKnobs()
         self.knobs_by_request = dict(knobs_by_request or {})
         self.objects: dict[str, bytes] = {}
+        self._object_jobs: dict[str, str] = {}
         self.requests: list[GenerateImageRequest | UpscaleImageRequest] = []
         self._jobs: dict[str, _Job] = {}
         self._request_jobs: dict[str, str] = {}
@@ -93,7 +98,7 @@ class FakeImageWorker:
                 status: Literal["queued", "running"] = "queued" if state.polls == 0 else "running"
                 state.polls += 1
                 return ImageJob(status=status, outputs=())
-            state.result = self._complete(state)
+            state.result = self._complete(state, job_id)
         # The public object store can be mutated by a test: never hand out dangling keys.
         for output in state.result.outputs:
             if output.s3_key not in self.objects:
@@ -105,16 +110,25 @@ class FakeImageWorker:
         if state.result is None:
             state.result = ImageJob(status="cancelled", outputs=())
 
-    def _complete(self, state: _Job) -> ImageJob:
+    def _complete(self, state: _Job, job_id: str) -> ImageJob:
         if state.knobs.fail is not None:
             return ImageJob(status="failed", outputs=(), error=state.knobs.fail)
         req = state.request
         prefix = f"{req.output_prefix.rstrip('/')}/{req.request_id}"
+        keys = (
+            tuple(f"{prefix}/{seed}.png" for seed in req.seeds)
+            if isinstance(req, GenerateImageRequest)
+            else (f"{prefix}/upscaled.png",)
+        )
+        # Preflight the entire batch: a collision must not leave partial outputs.
+        if any(key in self.objects and self._object_jobs.get(key) != job_id for key in keys):
+            return ImageJob(status="failed", outputs=(), error="output key collision")
         outputs: list[ImageOutput] = []
         if isinstance(req, GenerateImageRequest):
             for seed in req.seeds:
                 key = f"{prefix}/{seed}.png"
                 self.objects[key] = _render(req, seed, state.knobs)
+                self._object_jobs[key] = job_id
                 outputs.append(ImageOutput(seed, key, 216, 270, "fake-image", "0", 0))
         else:
             if req.source_key not in self.objects:
@@ -125,6 +139,7 @@ class FakeImageWorker:
                 return ImageJob(status="failed", outputs=(), error="invalid source image")
             key = f"{prefix}/upscaled.png"
             self.objects[key] = image
+            self._object_jobs[key] = job_id
             outputs.append(ImageOutput(0, key, req.width, req.height, "fake-image", "0", 0))
         return ImageJob(status="succeeded", outputs=tuple(outputs))
 
@@ -171,14 +186,17 @@ def _render(req: GenerateImageRequest, seed: int, knobs: ImageKnobs) -> bytes:
                 index = (y * width + x) * 3
                 pixels[index : index + 3] = rng.getrandbits(24).to_bytes(3)
     if knobs.baked_text:
-        for y in range(height // 12, height // 4):
+        text_offset = height // 3 if knobs.busy_region == "bottom" else 0
+        for y in range(text_offset + height // 12, text_offset + height // 4):
             for x in range(width // 4, 3 * width // 4):
                 index = (y * width + x) * 3
                 pixels[index : index + 3] = b"\x00\x00\x00" if (y // 3) % 2 else b"\xff\xff\xff"
     if knobs.artifacts:
         saturated = (b"\xff\x00\xff", b"\x00\xff\x00", b"\x00\xff\xff")
+        artifact_start = height // 3 if knobs.busy_region == "bottom" else 0
+        artifact_end = 2 * height // 3 if knobs.busy_region == "top" else height
         for _ in range(48):
-            index = rng.randrange(width * height) * 3
+            index = (rng.randrange(artifact_start, artifact_end) * width + rng.randrange(width)) * 3
             pixels[index : index + 3] = rng.choice(saturated)
     # A tiny centre-region fingerprint keeps flat-palette images seed-sensitive too.
     index = (height // 2 * width + width // 2) * 3

@@ -21,6 +21,8 @@ paths:
       responses:
         '202':
           $ref: '#/components/responses/JobAccepted'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
   /v1/images/upscale:
     post:
       operationId: upscaleImage
@@ -34,6 +36,8 @@ paths:
       responses:
         '202':
           $ref: '#/components/responses/JobAccepted'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
   /v1/images/jobs/{id}:
     parameters:
       - $ref: '#/components/parameters/JobId'
@@ -64,6 +68,18 @@ components:
       schema:
         type: string
   responses:
+    IdempotencyConflict:
+      description: 'idempotency_conflict: the same request_id was submitted with a different body.'
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error:
+                type: string
+                const: idempotency_conflict
     JobAccepted:
       description: Job accepted; an identical request_id retry returns the same job_id.
       content:

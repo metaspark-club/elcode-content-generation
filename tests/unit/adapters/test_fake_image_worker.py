@@ -3,7 +3,9 @@
 import asyncio
 import struct
 import zlib
+from collections import Counter
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 
@@ -44,8 +46,13 @@ def _png(data: bytes) -> tuple[int, int, bytes]:
         elif kind == b"IDAT":
             compressed.extend(payload)
         elif kind == b"IEND":
+            assert size == 0
+            assert payload == b""
+            assert offset + 12 == len(data)
             break
         offset += size + 12
+    else:
+        raise AssertionError("PNG must end with an empty IEND chunk")
     raw = zlib.decompress(compressed)
     stride = width * 3 + 1
     assert len(raw) == stride * height
@@ -64,6 +71,12 @@ def _png(data: bytes) -> tuple[int, int, bytes]:
         ("missing", ImageKnobs(), _UPSCALE, ("failed", 0, 0, 0)),
         ("idempotent", ImageKnobs(), _GENERATE, ("succeeded", 3, 216, 270)),
         ("conflict", ImageKnobs(), _GENERATE, ("succeeded", 3, 216, 270)),
+        (
+            "key-collision",
+            ImageKnobs(),
+            replace(_GENERATE, output_prefix="images/a", request_id="b"),
+            ("failed", 0, 0, 0),
+        ),
     ],
 )
 def test_scenarios(
@@ -72,12 +85,19 @@ def test_scenarios(
     req: GenerateImageRequest | UpscaleImageRequest,
     expected: tuple[str, int, int, int],
 ) -> None:
-    """#48 / decision #25: deterministic jobs, polling, cancellation, upscale and idempotency."""
+    """#48 / decision #25 and review: job lifecycle, idempotency, seeds and key isolation."""
 
     async def run() -> None:
         fake = FakeImageWorker(knobs=knobs)
         submissions: list[GenerateImageRequest | UpscaleImageRequest] = []
         source: bytes | None = None
+        original_objects: dict[str, bytes] | None = None
+        if scenario == "key-collision":
+            first = replace(_GENERATE, output_prefix="images", request_id="a/b")
+            first_job = await fake.generate(first)
+            assert (await fake.job(first_job)).status == "succeeded"
+            original_objects = dict(fake.objects)
+            submissions.append(first)
         if scenario == "upscale":
             source_job = await fake.generate(_GENERATE)
             source_result = await fake.job(source_job)
@@ -114,8 +134,14 @@ def test_scenarios(
             if scenario == "fail"
             else "source not found"
             if scenario == "missing"
+            else "output key collision"
+            if scenario == "key-collision"
             else None
         )
+        if original_objects is not None:
+            assert fake.objects == original_objects
+        if isinstance(req, GenerateImageRequest) and result.status == "succeeded":
+            assert Counter(output.seed for output in result.outputs) == Counter(req.seeds)
         assert fake.requests == submissions
         for output in result.outputs:
             assert (output.width, output.height) == (width, height)
@@ -136,7 +162,7 @@ def test_scenarios(
 
 
 def test_visual_properties() -> None:
-    """#48: PNG bands, text contrast, busy/calm regions and seed determinism are observable."""
+    """#48 and review: bands, striped text, flat calm thirds and seed determinism."""
 
     async def render(knobs: ImageKnobs) -> tuple[bytes, bytes]:
         fake = FakeImageWorker(
@@ -166,6 +192,24 @@ def test_visual_properties() -> None:
             )
         )
     assert contrasts[1] > contrasts[0] + 1000
+    block = [
+        text_pixels[(y * width + x) * 3 : (y * width + x) * 3 + 3]
+        for y in range(height // 12, height // 4)
+        for x in range(width // 4, 3 * width // 4)
+    ]
+    for colour in (b"\x00\x00\x00", b"\xff\xff\xff"):
+        assert block.count(colour) >= 0.2 * len(block)
+    scan = [
+        text_pixels[(y * width + width // 2) * 3 : (y * width + width // 2) * 3 + 3]
+        for y in range(height // 12, height // 4)
+    ]
+    assert (
+        sum(
+            {before, after} == {b"\x00\x00\x00", b"\xff\xff\xff"}
+            for before, after in pairwise(scan)
+        )
+        >= 4
+    )
 
     busy_pixels = _png(asyncio.run(render(replace(palette, busy_region="top")))[0])[2]
     colours = []
@@ -178,3 +222,19 @@ def test_visual_properties() -> None:
             }
         )
     assert len(colours[0]) > 100 * len(colours[1])
+
+    for knobs, start, end in (
+        (replace(palette, busy_region="top", baked_text=True, artifacts=True), 180, 270),
+        (replace(palette, busy_region="bottom", baked_text=True, artifacts=True), 0, 90),
+    ):
+        calm_pixels = _png(asyncio.run(render(knobs))[0])[2]
+        assert (
+            len(
+                {
+                    calm_pixels[(y * width + x) * 3 : (y * width + x) * 3 + 3]
+                    for y in range(start, end)
+                    for x in range(width)
+                }
+            )
+            == 1
+        )
