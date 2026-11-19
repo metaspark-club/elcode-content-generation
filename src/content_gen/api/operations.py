@@ -93,6 +93,24 @@ async def require_operation(store: OperationStore, operation_id: str) -> Operati
     return record
 
 
+def _find_nul(value: object, path: str = "$") -> str | None:
+    if isinstance(value, str):
+        return path if "\u0000" in value else None
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if "\u0000" in key:
+                return f"{path}.<key>"
+            found = _find_nul(item, f"{path}.{key}")
+            if found is not None:
+                return found
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            found = _find_nul(item, f"{path}[{index}]")
+            if found is not None:
+                return found
+    return None
+
+
 @v1_router.post("/operations", status_code=202, response_model_exclude_none=True)
 async def submit_operation(
     payload: Annotated[object, Body()],
@@ -103,6 +121,9 @@ async def submit_operation(
     operation_type = payload.get("operation_type") if isinstance(payload, dict) else None
     if not isinstance(operation_type, str) or operation_type not in REQUEST_MODELS:
         raise APIError(ErrorCode.INVALID_INPUT, "Missing or unknown operation_type")
+    nul_path = _find_nul(payload)
+    if nul_path is not None:
+        raise APIError(ErrorCode.INVALID_INPUT, f"Request contains a NUL character at {nul_path}")
     try:
         parse(REQUEST_MODELS[operation_type], payload)
     except ValidationError as exc:

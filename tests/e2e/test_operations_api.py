@@ -102,6 +102,7 @@ SCENARIOS = (
     pytest.param("conflict", id="23-idempotency-conflict"),
     pytest.param("missing_brand", id="AGENTS-2-invalid-boundary-with-details"),
     pytest.param("unknown_type", id="37-unknown-operation-type"),
+    pytest.param("nul_character", id="103-reject-NUL-before-persistence"),
     pytest.param("cancel_before", id="23-cancel-before-execution"),
     pytest.param("cancel_after", id="37-terminal-cancel-is-idempotent"),
     pytest.param("unknown_id", id="37-unknown-id-transport-404"),
@@ -135,6 +136,21 @@ def test_operations_scenario(scenario: str) -> None:
         ),
         headers=AUTH_HEADERS,
     ) as client:
+        if scenario == "nul_character":
+            input_data = cast(dict[str, object], payload["input"])
+            original = cast(str, input_data["ambiguity"])
+            input_data["ambiguity"] = original + "\u0000"
+            response = client.post("/v1/operations", json=payload)
+            assert response.status_code == 422
+            assert response.json()["error"]["code"] == "invalid_input"
+            assert response.json()["error"]["message"] == (
+                "Request contains a NUL character at $.input.ambiguity"
+            )
+            input_data["ambiguity"] = original
+            created = client.post("/v1/operations", json=payload)
+            assert created.status_code == 202
+            assert client.get(f"/v1/operations/{created.json()['operation_id']}").status_code == 200
+            return
         if scenario == "unknown_id":
             for method, suffix in (("GET", ""), ("GET", "/result"), ("POST", "/cancel")):
                 response = client.request(method, f"/v1/operations/unknown{suffix}")
