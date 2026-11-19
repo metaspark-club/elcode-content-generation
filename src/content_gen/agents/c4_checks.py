@@ -98,8 +98,10 @@ _PICTOGRAPH = (
 )
 _EMOJI_BASE = rf"(?:[0-9#*]\ufe0f?\u20e3|{_PICTOGRAPH}[\ufe0e\ufe0f]?[\U0001F3FB-\U0001F3FF]?)"
 _EMOJI = re.compile(rf"[\U0001F1E6-\U0001F1FF]{{2}}|{_EMOJI_BASE}(?:\u200d{_EMOJI_BASE})*")
-_SENTENCES = re.compile(r"""(?<=[.!?])[\u201d"\u2019')]*(\s+)""")
-_ABBREVIATION = re.compile(r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.)|\b[A-Z]\.)$")
+_SENTENCES = re.compile(r"""(?<=[.!?])[”"’')]*(\s+)""")
+_ABBREVIATION = re.compile(
+    r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.|Inc\.|Ltd\.|Co\.|Corp\.)|\b[A-Z]\.)$"
+)
 _WORD = re.compile(r"[^\W\d_]+")
 _STOP = frozenset(
     [
@@ -185,15 +187,22 @@ def without_urls(text: str) -> str:
     return _URL.sub(lambda match: " " * len(match[0]), text)
 
 
-def sentences(text: str) -> tuple[str, ...]:
-    text = normalize(text)
-    parts: list[str] = []
+def sentence_ranges(text: str) -> tuple[tuple[int, int], ...]:
+    """Sentence boundaries in the original copy (no whitespace normalization)."""
+    ranges: list[tuple[int, int]] = []
     start = 0
     for boundary in _SENTENCES.finditer(text):
         if not _ABBREVIATION.search(text[: boundary.start()]):
-            parts.append(text[start : boundary.start(1)])
+            ranges.append((start, boundary.start(1)))
             start = boundary.end()
-    return (*parts, text[start:])
+    if start < len(text) or not ranges:
+        ranges.append((start, len(text)))
+    return tuple(ranges)
+
+
+def sentences(text: str) -> tuple[str, ...]:
+    text = normalize(text)
+    return tuple(text[start:end] for start, end in sentence_ranges(text))
 
 
 def first_sentence(text: str) -> str:

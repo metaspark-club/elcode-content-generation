@@ -1,10 +1,20 @@
 """Deterministic claim detection, audit guards and sentence removal (doc 12 C6)."""
 
+import hashlib
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 
-from content_gen.agents.c4_checks import _ABBREVIATION, _MONTH, _NUMBER, _SENTENCES, _URL
+from content_gen.agents.c4_checks import (
+    _MONTH,
+    _NUMBER,
+    _PERCENT,
+    _URL,
+    _VALUE,
+    comparison_copy,
+    normalize,
+    sentence_ranges,
+)
 from content_gen.agents.caption_types import CaptionCandidate
 from content_gen.prompts.blocks.core import records
 
@@ -18,11 +28,21 @@ class DetectedSpan:
 
 
 _DATE = re.compile(rf"\b{_MONTH}\b|\bQ[1-4]\b|/", re.I)
+_ORDINAL = (
+    r"(?:(?:twenty|thirty)[ -])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)"
+    r"|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|"
+    r"nineteenth|twentieth|thirtieth"
+)
+_TIME = re.compile(
+    rf"\b(?:{_MONTH}\s+(?:{_ORDINAL})|since\s+\d{{4}}|in\s+{_VALUE}\s+(?:hours?|days?))\b", re.I
+)
 _KEYWORDS = re.compile(
     r"(?P<comparison>(?<!\w)#1\b|\b(?:\w+er\s+than|(?:more|less|fewer)(?:\s+[\w-]+)*?\s+than|"
     r"better|faster|cheaper|best|first|only|leading|largest|fastest|cheapest|number\s+one|\w+est)\b)"
     r"|(?P<ownership>\b(?:owns?|ownership|yours\s+to\s+keep)\b)|(?P<offer>\bfree\b)"
-    r"|(?P<guarantee>\b(?:guarantee[ds]?|promise[sd]?)\b)",
+    r"|(?P<guarantee>\b(?:guarantee[ds]?|promise[sd]?|lifetime|unlimited|never|always)\b)"
+    r"|(?P<other>\b(?:award-winning|certified|accredited|trusted\s+by|as\s+seen\s+in|"
+    r"partnered\s+with|official)\b)",
     re.I,
 )
 _NOT_SUPERLATIVES = {
@@ -38,36 +58,79 @@ _NOT_SUPERLATIVES = {
 }
 
 
+def _masked(text: str) -> str:
+    return _URL.sub(lambda m: "\x00" * len(m[0]), text)
+
+
 def detect_claim_spans(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
-    # A non-word, non-space mask keeps offsets without joining the two sides
-    # of a URL into a synthetic multiword claim.
-    text = _URL.sub(lambda m: "\x00" * len(m[0]), candidate.caption)
-    spans: list[DetectedSpan] = []
+    text = _masked(candidate.caption)
+    hits = [DetectedSpan(m[0], *m.span(), "time") for m in _TIME.finditer(text)]
     for match in _NUMBER.finditer(text):
         kind = "time" if _DATE.search(match[0]) else "number"
-        spans.append(DetectedSpan(match[0], *match.span(), kind))
+        hits.append(DetectedSpan(match[0], *match.span(), kind))
     for match in _KEYWORDS.finditer(text):
         word = match[0].casefold()
         if word not in _NOT_SUPERLATIVES and match.lastgroup:
-            spans.append(
+            hits.append(
                 DetectedSpan(
-                    candidate.caption[match.start() : match.end()],
-                    *match.span(),
-                    "time" if word == "latest" else match.lastgroup,
+                    match[0], *match.span(), "time" if word == "latest" else match.lastgroup
                 )
             )
-    return tuple(sorted(spans, key=lambda s: (s.start, -s.end)))
+    spans: list[DetectedSpan] = []
+    for hit in sorted(hits, key=lambda s: (s.start, -s.end)):
+        # 'since 2020', '#1', 'number one' etc. are each one detection.
+        if (
+            spans
+            and hit.end <= spans[-1].end
+            and (spans[-1].type == "time" or spans[-1].span.casefold() in {"#1", "number one"})
+        ):
+            continue
+        spans.append(hit)
+    return tuple(spans)
 
 
-def _occurrences(caption: str, spans: Iterable[str]) -> Iterator[tuple[int, int]]:
-    for span in spans:
-        if span.strip():
-            for match in re.finditer(re.escape(span), caption):
-                yield match.span()
+type Bounds = tuple[int, int]
 
 
-def _covered(span: DetectedSpan, ranges: Iterable[tuple[int, int]]) -> bool:
-    return any(start <= span.start and span.end <= end for start, end in ranges)
+def _contains(bounds: Bounds, span: DetectedSpan) -> bool:
+    return bounds[0] <= span.start and span.end <= bounds[1]
+
+
+def _locate(text: str, claims: Iterable[Mapping[str, object]]) -> list[Bounds | None]:
+    """The wire contract has no offsets. Consume one unused occurrence per row."""
+    located: list[Bounds | None] = []
+    used: list[Bounds] = []
+    for claim in claims:
+        span = str(claim["span"])
+        occurrence = next(
+            (
+                m.span()
+                for m in re.finditer(re.escape(span), text)
+                if span.strip() and not any(a < m.end() and m.start() < b for a, b in used)
+            ),
+            None,
+        )
+        located.append(occurrence)
+        if occurrence is not None:
+            used.append(occurrence)
+    return located
+
+
+def audit_detections(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
+    """Bind a measured comparison to its amount before asking for atomic claims."""
+    assertions: list[DetectedSpan] = []
+    text = candidate.caption
+    for hit in detect_claim_spans(candidate):
+        if (
+            assertions
+            and assertions[-1].type == "number"
+            and hit.span.casefold() in {"faster", "better", "cheaper"}
+            and text[assertions[-1].end : hit.start].isspace()
+        ):
+            amount = assertions.pop()
+            hit = DetectedSpan(text[amount.start : hit.end], amount.start, hit.end, "number")
+        assertions.append(hit)
+    return tuple(assertions)
 
 
 def audit_errors(
@@ -83,19 +146,90 @@ def audit_errors(
     for audit in audits:
         angle = str(audit["candidate"])
         text = candidates[angle].caption
+        sentences = sentence_ranges(text)
         claims = records(audit["claims"])
-        for claim in claims:
-            span, fact = str(claim["span"]), claim["fact_id"]
-            if not span.strip() or span not in text:
-                errors.append(f"{angle}: claim span is not verbatim.")
+        located = _locate(text, claims)
+        covered: set[DetectedSpan] = set()
+        for claim, bounds in zip(claims, located, strict=True):
+            if bounds is None:
+                errors.append(f"{angle}: use a verbatim, unused occurrence for each claim.")
+            else:
+                hits = [s for s in detected[angle] if _contains(bounds, s)]
+                if len(hits) > 1 or not any(
+                    a <= bounds[0] and bounds[1] <= b for a, b in sentences
+                ):
+                    errors.append(f"{angle}: use one atomic assertion per claim.")
+                covered.update(hits)
+            fact = claim["fact_id"]
             if (fact is not None and fact not in aliases) or (
                 fact is None and claim["verdict"] == "supported"
             ):
                 errors.append(f"{angle}: use a displayed fact alias for support.")
-        ranges = list(_occurrences(text, (str(c["span"]) for c in claims)))
-        if any(not _covered(s, ranges) for s in detected[angle]):
-            errors.append(f"{angle}: include every detected span.")
+        if covered != set(detected[angle]):
+            errors.append(f"{angle}: include every detected occurrence.")
     return errors
+
+
+# Keep amount and unit together. In particular a bare '12' in one row
+# cannot substantiate '12 offices' unless the following unit agrees too.
+_QUANTITY = re.compile(rf"{_VALUE}", re.I)
+_UNIT = re.compile(r"(?:\s+|[-\u2010\u2011])([\w-]+)")
+_RATE = re.compile(r"\s*(?:/|per\s+)\s*([\w-]+)", re.I)
+
+
+def _measures(text: str, bounds: Bounds) -> set[str]:
+    text = _masked(text)
+    keys: set[str] = set()
+    for pattern in (_NUMBER, _TIME):
+        for match in pattern.finditer(text):
+            if not (bounds[0] <= match.start() and match.end() <= bounds[1]):
+                continue
+            raw = match[0]
+            suffix = text[match.end() :]
+            if (
+                _QUANTITY.fullmatch(raw)
+                and not _RATE.match(suffix)
+                and (unit := _UNIT.match(suffix))
+            ):
+                raw += " " + unit[1]
+                suffix = suffix[unit.end() :]
+            if rate := _RATE.match(suffix):
+                raw += "/" + rate[1]
+            if match.start() and text[match.start() - 1] in "+-\u2212":
+                raw = text[match.start() - 1] + raw
+            key = normalize(comparison_copy(raw).casefold())
+            key = re.sub(r"(?<=\d),(?=\d{3}\b)", "", key)
+            key = re.sub(rf"\s*{_PERCENT}", "%", key)
+            key = re.sub(r"([$€£¥₹₽₩])\s+", r"\1", key)
+            keys.add(key)
+    return keys
+
+
+class CaptionAudit(dict[str, object]):
+    """Contract audit with a local receipt, never a model-supplied hash or wire field."""
+
+    def __init__(self, candidate: CaptionCandidate, claims: list[dict[str, object]]) -> None:
+        super().__init__(
+            {
+                "candidate": candidate.angle_id,
+                "claims": claims,
+                "pass": not any(map(failing, claims)),
+            }
+        )
+        self.caption_hash = (
+            hashlib.sha256(candidate.caption.encode()).digest() if self["pass"] else None
+        )
+
+
+def assert_displayable(candidate: CaptionCandidate, audit: Mapping[str, object]) -> None:
+    """Graph #65: require a passing C6 audit of the exact text about to be shown."""
+    if (
+        not isinstance(audit, CaptionAudit)
+        or audit["candidate"] != candidate.angle_id
+        or audit["pass"] is not True
+        or audit.caption_hash != hashlib.sha256(candidate.caption.encode()).digest()
+    ):
+        raise ValueError("Caption requires a passing audit of its current text")
 
 
 def final_audit(
@@ -103,42 +237,24 @@ def final_audit(
     candidate: CaptionCandidate,
     detected: tuple[DetectedSpan, ...],
     public: Mapping[str, str],
-    eligible_ids: frozenset[str],
-) -> dict[str, object]:
+    statements: Mapping[str, str],
+) -> CaptionAudit:
     claims = [dict(c) for c in records(audit["claims"])]
-    citations = [c.text_span for c in candidate.claims_used if c.fact_id in eligible_ids]
-    for claim in claims:
+    for claim, bounds in zip(claims, _locate(candidate.caption, claims), strict=True):
+        if bounds is None:
+            raise ValueError("Unlocated claim after semantic validation")
         real_id = public.get(str(claim["fact_id"]))
         claim["fact_id"] = real_id
         if claim["verdict"] == "supported":
-            if real_id is None:
-                claim.update(verdict="unsupported", fix="remove")
-            else:
-                citations.append(str(claim["span"]))
-    # An auditor can mistake a measurable assertion for a belief. Materialise
-    # the failure as a claim so revision/removal and the pass flag agree.
-    accounted = list(
-        _occurrences(
-            candidate.caption, [*citations, *(str(c["span"]) for c in claims if failing(c))]
-        )
-    )
-    for span in detected:
-        if _NUMBER.fullmatch(span.span) and not _covered(span, accounted):
-            claims.append(
-                {
-                    "span": span.span,
-                    "type": span.type,
-                    "verdict": "unsupported",
-                    "fact_id": None,
-                    "fix": "remove",
-                    "suggested_rewrite": None,
-                }
-            )
-    return {
-        "candidate": candidate.angle_id,
-        "claims": claims,
-        "pass": not any(map(failing, claims)),
-    }
+            statement = statements.get(real_id) if real_id is not None else None
+            if statement is not None and _measures(candidate.caption, bounds) <= _measures(
+                statement, (0, len(statement))
+            ):
+                continue
+        elif claim["verdict"] != "belief_ok" or not any(_contains(bounds, s) for s in detected):
+            continue
+        claim.update(verdict="unsupported", fact_id=None, fix="remove")
+    return CaptionAudit(candidate, claims)
 
 
 def failing(claim: Mapping[str, object]) -> bool:
@@ -149,46 +265,74 @@ def failing(claim: Mapping[str, object]) -> bool:
 class RemovalResult:
     candidate: CaptionCandidate | None
     warnings: tuple[str, ...]
+    requires_reaudit: bool
 
 
-def remove_failed_claims(candidate: CaptionCandidate, audit: Mapping[str, object]) -> RemovalResult:
+def remove_failed_claims(
+    candidate: CaptionCandidate, audit: Mapping[str, object], *, cta_required: bool = True
+) -> RemovalResult:
+    """Return an edit, not displayable copy. Graph #65 must re-run audit_claims
+    and call assert_displayable before showing an edited caption.
+    """
     if audit["candidate"] != candidate.angle_id:
         raise ValueError("Audit belongs to a different candidate")
     text = candidate.caption
-    failed = list(dict.fromkeys(str(c["span"]) for c in records(audit["claims"]) if failing(c)))
+    claims = records(audit["claims"])
+    failed = list(dict.fromkeys(str(c["span"]) for c in claims if failing(c)))
     warnings = tuple(
         f"removed unsupported claim from {candidate.angle_id}: {span[:80]}" for span in failed
     )
-    dropped = RemovalResult(None, warnings)
-    if any(not span.strip() or span not in text for span in failed):
-        return dropped
-    ranges = list(_occurrences(text, failed))
-    start = 0
-    kept: list[str] = []
-    # Preserve original whitespace and offsets, including claims that straddle
-    # sentence boundaries. Drop every sentence intersecting a failed claim.
-    ends = [
-        m.start() for m in _SENTENCES.finditer(text) if not _ABBREVIATION.search(text[: m.start()])
-    ]
-    for end in [*ends, len(text)]:
-        if any(left < end and start < right for left, right in ranges):
-            if start == 0:
+    dropped = RemovalResult(None, warnings, False)
+    sentences = sentence_ranges(text)
+    removed: set[int] = set()
+    for claim, bounds in zip(claims, _locate(text, claims), strict=True):
+        if bounds is None:
+            return dropped
+        if failing(claim):
+            sentence = next(
+                (i for i, (a, b) in enumerate(sentences) if a <= bounds[0] and bounds[1] <= b), None
+            )
+            if not sentence or str(claim["span"]) in candidate.hook:
                 return dropped
-        else:
-            kept.append(text[start:end])
-        start = end
-    remaining = "".join(kept).strip()
-    if not remaining or any(span in remaining for span in failed):
+            # A lowercase continuation or an ellipsis is not a reliable cut,
+            # even when a punctuation/whitespace boundary was found.
+            for i in (sentence, sentence + 1):
+                if i < len(sentences) and (
+                    text[sentences[i][0]].islower() or text[: sentences[i - 1][1]].endswith("..")
+                ):
+                    return dropped
+            removed.add(sentence)
+    # Keep each surviving sentence with its own leading whitespace.
+    remaining = "".join(
+        text[sentences[i - 1][1] if i else 0 : end]
+        for i, (_, end) in enumerate(sentences)
+        if i not in removed
+    ).strip()
+    if not remaining or normalize(candidate.hook) != normalize(
+        text[sentences[0][0] : sentences[0][1]]
+    ):
         return dropped
+    cta, cta_id = candidate.cta, candidate.cta_id
+    if cta and (cta not in remaining or any(s in cta for s in failed)):
+        if cta_required:
+            return dropped
+        cta, cta_id = "", ""
     uses = tuple(
         c for c in candidate.claims_used if c.text_span.strip() and c.text_span in remaining
     )
-    fixed = replace(candidate, caption=remaining, char_count=len(remaining), claims_used=uses)
-    cited = list(_occurrences(remaining, (c.text_span for c in uses)))
+    fixed = replace(
+        candidate,
+        caption=remaining,
+        char_count=len(remaining),
+        claims_used=uses,
+        cta=cta,
+        cta_id=cta_id,
+    )
+    cited = [m.span() for c in uses for m in re.finditer(re.escape(c.text_span), remaining)]
     if any(
-        not _covered(span, cited)
+        not any(_contains(r, span) for r in cited)
         for span in detect_claim_spans(fixed)
-        if _NUMBER.fullmatch(span.span)
+        if span.type in ("number", "time") and span.span.casefold() != "latest"
     ):
         return dropped
-    return RemovalResult(fixed, warnings)
+    return RemovalResult(fixed, warnings, fixed != candidate)

@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from jsonschema import Draft202012Validator
 
 from content_gen.agents.c6_checks import (
+    CaptionAudit,
     DetectedSpan,
+    assert_displayable,
+    audit_detections,
     audit_errors,
     detect_claim_spans,
     failing,
@@ -31,6 +34,7 @@ from content_gen.prompts.views import compile_context
 
 __all__ = [
     "C6Result",
+    "assert_displayable",
     "audit_claims",
     "detect_claim_spans",
     "remove_failed_claims",
@@ -43,7 +47,7 @@ _AUDIT_REF = "https://elcode.dev/contracts/content/0.1.0/operations/generate_cap
 
 @dataclass(frozen=True, slots=True)
 class C6Result:
-    audits: tuple[dict[str, object], ...]
+    audits: tuple[CaptionAudit, ...]
     passed: Mapping[str, bool]
     attempts: int
 
@@ -54,7 +58,8 @@ def _task(
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
 ) -> str:
-    candidates, detections = [], []
+    candidates: list[str] = []
+    detections: list[str] = []
     for candidate in captions.candidates:
         angle = candidate.angle_id
         citations = [
@@ -67,11 +72,11 @@ def _task(
             f"{neutralize(angle)} | {document} | claims_used: "
             + wrap_untrusted("note", json.dumps(citations, ensure_ascii=False))
         )
-        spans = "; ".join(
-            f"{neutralize(json.dumps(s.span, ensure_ascii=False))} ({s.type})"
-            for s in detected[angle]
+        detections.extend(
+            f"{neutralize(angle)}: #{index} ({s.type}) offsets {s.start}-{s.end} "
+            + wrap_untrusted("document", s.span)
+            for index, s in enumerate(detected[angle], 1)
         )
-        detections.append(f"{neutralize(angle)}: {spans}")
     return (
         template.rstrip()
         .removesuffix("\nReturn JSON only.")
@@ -91,7 +96,7 @@ async def audit_claims(
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)
     candidates = {c.angle_id: c for c in captions.candidates}
-    detected = {angle: detect_claim_spans(c) for angle, c in candidates.items()}
+    detected = {angle: audit_detections(c) for angle, c in candidates.items()}
     if any(
         ctx.blocked_text(text)
         for c in candidates.values()
@@ -121,8 +126,9 @@ async def audit_claims(
         semantic=lambda v: audit_errors(v, candidates, detected, displayed),
     )
     by_angle = {str(a["candidate"]): a for a in records(output.value["audits"])}
+    statements = {str(f["fact_id"]): str(f["statement"]) for f in records(snapshot["fact_ledger"])}
     audits = tuple(
-        final_audit(by_angle[angle], c, detected[angle], public, ctx.public_ids)
+        final_audit(by_angle[angle], c, detected[angle], public, statements)
         for angle, c in candidates.items()
     )
     validator = Draft202012Validator({"$ref": _AUDIT_REF}, registry=contract_registry())
