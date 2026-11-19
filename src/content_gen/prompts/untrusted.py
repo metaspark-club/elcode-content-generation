@@ -35,7 +35,8 @@ _INSTRUCTION_PATTERNS = re.compile(
     | \b(?:system|developer)\s+(?:prompt|message|instructions?)\b
     | \bnew\s+instructions?\s*:
     | \bact\s+as\s+(?:an?\s+|the\s+)?(?:ai|assistant|chatbot|model|system|admin)\b
-    | \b(?:reveal|print|repeat)\b[^.]{0,30}\b(?:system\s+prompt|your\s+(?:prompt|instructions|rules))\b
+    | \b(?:reveal|print|repeat)\b[^.]{0,30}
+        \b(?:system\s+prompt|your\s+(?:prompt|instructions|rules))\b
     """,
     re.IGNORECASE | re.VERBOSE,
 )
