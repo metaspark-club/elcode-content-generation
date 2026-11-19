@@ -40,7 +40,28 @@ def test_indexed_fixture(entry: FixtureEntry) -> None:
     model = parse(SCHEMA_MODELS[entry["schema"]], payload)
     dumped = model.model_dump(mode="json", exclude_unset=True, by_alias=True)
     validate_payload(entry["schema"], dumped)  # Finding 12: serialization preserves the contract.
-    assert json.dumps(dumped, sort_keys=True) == json.dumps(payload, sort_keys=True)
+    assert _canonical(dumped) == _canonical(payload)
+
+
+def _canonical(value: object) -> str:
+    """JSON text with one number type (80 == 80.0, as in JSON) but bools kept distinct.
+
+    Codegen types JSON `number` as float, so integral numbers dump as 80.0; that is not a
+    contract change. Booleans are never folded into numbers (Finding 12: false must not become 0).
+    """
+
+    def norm(v: object) -> object:
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, float) and v.is_integer():
+            return int(v)
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [norm(x) for x in v]
+        return v
+
+    return json.dumps(norm(value), sort_keys=True)
 
 
 @pytest.mark.parametrize(
