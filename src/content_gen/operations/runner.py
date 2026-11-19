@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 # contracts/schemas/common/defs.schema.json#/$defs/stage
 _STAGE_NAME = re.compile(r"[a-z][a-z0-9_]*")
-_TERMINAL_WRITE_ATTEMPTS = 3
+_TERMINAL_WRITE_MAX_DELAY_S = 2.0
 
 DEFAULT_TIMEOUTS: Mapping[str, float] = MappingProxyType(
     {
@@ -41,6 +41,7 @@ class RunnerConfig:
     timeouts: Mapping[str, float] = field(default_factory=lambda: DEFAULT_TIMEOUTS)
     max_attempts: int = 2
     terminal_write_base_delay_s: float = 0.05
+    shutdown_grace_s: float = 10.0
 
     def __post_init__(self) -> None:
         if self.workers < 1 or self.max_attempts < 1:
@@ -49,6 +50,8 @@ class RunnerConfig:
             raise ValueError("Timeouts must be finite and positive")
         if not isfinite(self.terminal_write_base_delay_s) or self.terminal_write_base_delay_s < 0:
             raise ValueError("Terminal write retry delay must be finite and nonnegative")
+        if not isfinite(self.shutdown_grace_s) or self.shutdown_grace_s < 0:
+            raise ValueError("Shutdown grace must be finite and nonnegative")
 
 
 @dataclass
@@ -103,8 +106,7 @@ class OperationRunner:
         self._queue: asyncio.Queue[str] = asyncio.Queue()
         self._scheduled: set[str] = set()
         self._workers: list[asyncio.Task[None]] = []
-        self._terminal_writes: set[asyncio.Task[bool]] = set()
-        self._failed_writes: set[str] = set()
+        self._terminal_writes: dict[str, asyncio.Task[None]] = {}
 
     async def start(self) -> None:
         if not self._workers:
@@ -113,30 +115,43 @@ class OperationRunner:
             ]
 
     def schedule(self, operation_id: str) -> None:
-        if operation_id not in self._scheduled and operation_id not in self._failed_writes:
+        if operation_id not in self._scheduled and operation_id not in self._terminal_writes:
             self._scheduled.add(operation_id)
             self._queue.put_nowait(operation_id)
 
     async def drain(self) -> None:
         await self._queue.join()
-        await self._wait_for_terminal_writes()
+        while self._terminal_writes:
+            await asyncio.wait(tuple(self._terminal_writes.values()))
 
     async def stop(self) -> None:
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._config.shutdown_grace_s
         for worker in self._workers:
             worker.cancel()
         await asyncio.gather(*self._workers, return_exceptions=True)
-        await self._wait_for_terminal_writes()
         self._workers.clear()
 
-    async def _wait_for_terminal_writes(self) -> None:
-        if self._terminal_writes:
-            await asyncio.wait(tuple(self._terminal_writes))
+        writes = self._terminal_writes.copy()
+        if writes:
+            _, pending = await asyncio.wait(writes.values(), timeout=max(0, deadline - loop.time()))
+            for operation_id, task in writes.items():
+                if task in pending:
+                    logger.error(
+                        "Shutdown grace expired writing operation %s; recover on restart",
+                        operation_id,
+                    )
+                    task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
 
     async def recover(self) -> RecoveryReport:
         """Reschedule persisted work left by a previous process at startup."""
         report = RecoveryReport()
         for record in await self._store.list_unfinished():
-            if record.operation_id in self._scheduled or record.operation_id in self._failed_writes:
+            if (
+                record.operation_id in self._scheduled
+                or record.operation_id in self._terminal_writes
+            ):
                 continue
             running = record.status == "running"
             exhausted = running and record.attempts >= self._config.max_attempts
@@ -148,39 +163,38 @@ class OperationRunner:
                 record.stage = "requeued"
                 await self._store.update(record)
             if exhausted:
-                if await self._fail_interrupted(record):
-                    report.failed.append(record.operation_id)
+                await self._fail_interrupted(record)
+                report.failed.append(record.operation_id)
                 continue
             self.schedule(record.operation_id)
             report.requeued.append(record.operation_id)
         return report
 
-    async def _fail_interrupted(self, record: OperationRecord) -> bool:
+    async def _fail_interrupted(self, record: OperationRecord) -> None:
         result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "interrupted repeatedly")
         finalize_result(record, result)
-        return await self._write_terminal(record)
+        await asyncio.shield(self._start_terminal_write(record))
 
-    async def _write_terminal(self, record: OperationRecord) -> bool:
+    def _start_terminal_write(self, record: OperationRecord) -> asyncio.Task[None]:
         task = asyncio.create_task(self._retry_terminal_write(record))
-        self._terminal_writes.add(task)
-        task.add_done_callback(self._terminal_writes.discard)
-        return await asyncio.shield(task)
+        self._terminal_writes[record.operation_id] = task
+        task.add_done_callback(lambda _: self._terminal_writes.pop(record.operation_id))
+        return task
 
-    async def _retry_terminal_write(self, record: OperationRecord) -> bool:
-        delay = self._config.terminal_write_base_delay_s
-        for attempt in range(1, _TERMINAL_WRITE_ATTEMPTS + 1):
+    async def _retry_terminal_write(self, record: OperationRecord) -> None:
+        delay = min(self._config.terminal_write_base_delay_s, _TERMINAL_WRITE_MAX_DELAY_S)
+        while True:
             try:
                 await self._store.update(record)
-                return True
+                return
             except Exception:
-                if attempt == _TERMINAL_WRITE_ATTEMPTS:
-                    logger.exception("Terminal write failed for operation %s", record.operation_id)
-                    break
+                logger.warning(
+                    "Terminal write failed for operation %s; retrying",
+                    record.operation_id,
+                    exc_info=True,
+                )
                 await asyncio.sleep(delay)
-                delay *= 2
-        # Only a fresh runner should recover a job whose terminal write failed.
-        self._failed_writes.add(record.operation_id)
-        return False
+                delay = min(delay * 2, _TERMINAL_WRITE_MAX_DELAY_S)
 
     async def _worker(self) -> None:
         while True:
@@ -194,8 +208,6 @@ class OperationRunner:
                 self._queue.task_done()
 
     async def _run(self, operation_id: str) -> None:
-        if operation_id in self._failed_writes:
-            return
         record = await self._store.get(operation_id)
         if record is None or record.status in TERMINAL_STATUSES:
             return
@@ -210,11 +222,21 @@ class OperationRunner:
         if record is None or record.status in TERMINAL_STATUSES:
             return
 
+        if record.cancel_requested:
+            self._finish_pipeline(record, None)
+            await asyncio.shield(self._start_terminal_write(record))
+        else:
+            await self._run_pipeline(record)
+
+    def _finish_pipeline(
+        self, record: OperationRecord, child: asyncio.Task[dict[str, object]] | None
+    ) -> None:
         try:
             if record.cancel_requested:
                 raise OperationCancelled
-            result = await self._run_pipeline(record)
-            finalize_result(record, result)
+            if child is None:
+                raise TimeoutError
+            finalize_result(record, child.result())
         except OperationCancelled:
             finalize_result(
                 record,
@@ -234,35 +256,51 @@ class OperationRunner:
             finalize_result(
                 record, failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid pipeline stage")
             )
-        except (Exception, asyncio.CancelledError) as exc:
-            worker = asyncio.current_task()
-            if (
-                isinstance(exc, asyncio.CancelledError)
-                and worker is not None
-                and worker.cancelling()
-            ):
-                raise
-            logger.exception("Internal pipeline error for operation %s", operation_id)
+        except (Exception, asyncio.CancelledError):
+            logger.exception("Internal pipeline error for operation %s", record.operation_id)
             finalize_result(
                 record,
                 failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error"),
             )
-        await self._write_terminal(record)
 
-    async def _run_pipeline(self, record: OperationRecord) -> dict[str, object]:
+    async def _run_pipeline(self, record: OperationRecord) -> None:
         loop = asyncio.get_running_loop()
+        timeout = self._config.timeouts.get(record.operation_type)
+        deadline = loop.time() + timeout if timeout is not None else float("inf")
+        finished_at = float("inf")
+
+        async def invoke() -> dict[str, object]:
+            nonlocal finished_at
+            try:
+                if timeout is None:
+                    raise RuntimeError("Missing operation timeout")
+                pipeline = self._pipelines[record.operation_type]
+                return await pipeline(record, StageContext(self._store, record))
+            finally:
+                finished_at = loop.time()
+
+        child = asyncio.create_task(invoke())
         worker = asyncio.current_task()
-        deadline = loop.time() + self._config.timeouts[record.operation_type]
-        timer = asyncio.timeout_at(deadline)
-        pipeline = self._pipelines[record.operation_type]
         try:
-            async with timer:
-                # Isolate self-cancellation in the pipeline from cancellation of the worker.
-                return await asyncio.ensure_future(
-                    pipeline(record, StageContext(self._store, record))
-                )
-        finally:
+            # Keep the child outcome available when the worker is interrupted.
+            await asyncio.wait_for(asyncio.shield(child), timeout=timeout)
+        except asyncio.CancelledError:
             if worker is not None and worker.cancelling():
-                raise asyncio.CancelledError
-            if timer.expired() or loop.time() >= deadline:
-                raise TimeoutError
+                if child.done() and finished_at < deadline:
+                    self._finish_pipeline(record, child)
+                    self._start_terminal_write(record)  # stop() will wait for this write.
+                else:
+                    child.cancel()
+                    await asyncio.gather(child, return_exceptions=True)
+                raise
+        except Exception:
+            # Map a finished child's exception below, after checking the deadline.
+            pass
+
+        if finished_at < deadline:
+            self._finish_pipeline(record, child)
+        else:
+            child.cancel()
+            await asyncio.gather(child, return_exceptions=True)
+            self._finish_pipeline(record, None)
+        await asyncio.shield(self._start_terminal_write(record))

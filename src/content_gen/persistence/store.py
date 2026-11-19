@@ -134,7 +134,11 @@ class PostgresOperationStore:
         # READ COMMITTED lets a SELECT after a conflicting INSERT see the winner.
         return cls(
             create_engine(
-                url, pool_pre_ping=True, isolation_level="READ COMMITTED", hide_parameters=True
+                url,
+                pool_pre_ping=True,
+                isolation_level="READ COMMITTED",
+                hide_parameters=True,
+                connect_args={"options": "-c lock_timeout=5000 -c statement_timeout=15000"},
             )
         )
 
