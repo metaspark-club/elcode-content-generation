@@ -80,7 +80,7 @@ class ImageProps(BaseModel):
         ),
     ] = None
     fit: Literal["cover", "contain"]
-    opacity: Annotated[float, Field(ge=0.0, le=1.0)]
+    opacity: Annotated[int | float, Field(ge=0, le=1)]
     alt: Annotated[str | None, Field(min_length=1)] = None
 
 
@@ -99,11 +99,11 @@ class TextProps(BaseModel):
         ),
     ] = None
     font_weight: Annotated[int, Field(ge=1, le=1000)]
-    font_size: Annotated[float, Field(ge=1.0)]
+    font_size: Annotated[int | float, Field(ge=1)]
     colour: Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
     align: Literal["left", "center", "right"]
     line_height: Annotated[float | None, Field(ge=0.1)] = None
-    opacity: Annotated[float, Field(ge=0.0, le=1.0)]
+    opacity: Annotated[int | float, Field(ge=0, le=1)]
 
 
 class ShapeProps(BaseModel):
@@ -111,7 +111,7 @@ class ShapeProps(BaseModel):
         extra="forbid",
     )
     fill: Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
-    opacity: Annotated[float, Field(ge=0.0, le=1.0)]
+    opacity: Annotated[int | float, Field(ge=0, le=1)]
 
 
 class LayerModel(BaseModel):

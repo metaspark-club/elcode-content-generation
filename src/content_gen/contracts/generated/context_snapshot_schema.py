@@ -968,10 +968,12 @@ class Fields(BaseModel):
     s5_pov: Annotated[S5Pov | None, Field(alias="s5.pov")] = None
     s5_rewrites: Annotated[list[S5Rewrite] | None, Field(alias="s5.rewrites")] = None
     s5_samples_golden: Annotated[
-        list[S5SamplesGoldenItem] | None, Field(alias="s5.samples.golden", max_length=10)
+        list[S5SamplesGoldenItem] | None,
+        Field(alias="s5.samples.golden", max_length=10),
     ] = None
     s5_samples_offbrand: Annotated[
-        list[S5SamplesOffbrandItem] | None, Field(alias="s5.samples.offbrand", max_length=3)
+        list[S5SamplesOffbrandItem] | None,
+        Field(alias="s5.samples.offbrand", max_length=3),
     ] = None
     s5_stats: Annotated[S5Stats | None, Field(alias="s5.stats")] = None
     s5_style_emoji: Annotated[S5StyleEmoji | None, Field(alias="s5.style.emoji")] = None

@@ -1,10 +1,14 @@
 """Vendored contract models. Regenerate with bash scripts/generate_models.sh.
 
-JSON Schema remains authoritative for conditional and positional constraints that
-codegen cannot express. See the fixture tests for the narrow intent round-trip
-limitation caused by an inline allOf property fragment.
+Use `parse()` at every boundary; never `Model.model_validate` raw input — generated
+models do not enforce conditional schema rules (see contracts/README.md Runtime checks).
+Only the 14 exported models are supported entry points; generated fragment classes
+(`*3` etc.) are internal.
 """
 
+from .boundary import ContractViolation as ContractViolation
+from .boundary import parse as parse
+from .boundary import validate_payload as validate_payload
 from .generated.context_snapshot_schema import StructuredContentContextSnapshot as ContextSnapshot
 from .generated.design_document_schema import DesignDocument as DesignDocument
 from .generated.operations.clarify_request_schema import ClarifyRequest as ClarifyRequest
@@ -44,6 +48,7 @@ __all__ = [
     "ClarifyRequest",
     "ClarifyResult",
     "ContextSnapshot",
+    "ContractViolation",
     "DesignDocument",
     "GenerateCaptionsRequest",
     "GenerateCaptionsResult",
@@ -55,4 +60,6 @@ __all__ = [
     "RegenerateBackgroundResult",
     "RewriteCaptionFieldRequest",
     "RewriteCaptionFieldResult",
+    "parse",
+    "validate_payload",
 ]

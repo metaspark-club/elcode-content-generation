@@ -34,7 +34,8 @@ class Input(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 
@@ -47,7 +48,8 @@ class Input4(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 
@@ -71,7 +73,8 @@ class Input5(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 
@@ -84,7 +87,8 @@ class Input6(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 
@@ -97,7 +101,8 @@ class Input7(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 
@@ -110,7 +115,8 @@ class Input8(BaseModel):
     language: Literal["en"]
     revision_instructions: Annotated[str | None, Field(min_length=1)] = None
     previous_candidates: Annotated[
-        list[generate_captions_result_schema.Candidate] | None, Field(max_length=3, min_length=1)
+        list[generate_captions_result_schema.Candidate] | None,
+        Field(max_length=3, min_length=1),
     ] = None
 
 

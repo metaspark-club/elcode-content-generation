@@ -179,8 +179,8 @@ class Set(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    opacity: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
-    font_size: Annotated[float | None, Field(ge=1.0)] = None
+    opacity: Annotated[int | float | None, Field(ge=0, le=1)] = None
+    font_size: Annotated[int | float | None, Field(ge=1)] = None
     colour: Annotated[str | None, Field(pattern="^#[0-9a-fA-F]{6}$")] = None
     fill: Annotated[str | None, Field(pattern="^#[0-9a-fA-F]{6}$")] = None
     align: Literal["left", "center", "right"] | None = None
