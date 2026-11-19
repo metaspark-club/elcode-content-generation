@@ -1,0 +1,14 @@
+<audience selected="A">
+Segment A, Neighbourhood regulars (priority 1).
+Description: none supplied
+Needs: Bread within walking distance
+Pains: A grocery loaf that goes stale before it is finished
+Motivations: A reliable loaf for weekday meals
+Objections: none supplied
+VoC phrases: none supplied
+Desired action: Stop by for a loaf.
+Type: individual_customers
+Others:
+B Weekend hosts (DM to preorder a Saturday Box.)
+C Morning walkers (Ask what is on the counter today.)
+</audience>

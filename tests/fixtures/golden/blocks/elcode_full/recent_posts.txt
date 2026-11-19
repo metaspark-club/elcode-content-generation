@@ -1,0 +1,12 @@
+<recent_posts>
+post_elcode_recent_1 (2026-11-17 (proposed)): pillar pillar_elcode_p1 (proposed); hook direct (proposed); first line: Start from the work people actually do. (proposed)
+post_elcode_recent_2 (2026-11-15 (proposed)): pillar pillar_elcode_p3 (proposed); hook question (proposed); first line: Who needs to be in the room for this problem? (proposed)
+post_elcode_recent_3 (2026-11-13 (proposed)): pillar pillar_elcode_p2 (proposed); hook direct (proposed); first line: Change a piece without starting with a blank page. (proposed)
+post_elcode_recent_4 (2026-11-11 (proposed)): pillar pillar_elcode_p4 (proposed); hook story (proposed); first line: A good handover starts before the handover meeting. (proposed)
+post_elcode_recent_5 (2026-11-09 (proposed)): pillar pillar_elcode_p5 (proposed); hook contrarian (proposed); first line: The default is not a requirement. (proposed)
+post_elcode_recent_6 (2026-11-07 (proposed)): pillar pillar_elcode_p3 (proposed); hook direct (proposed); first line: A project lead connects the work as well as the people. (proposed)
+post_elcode_recent_7 (2026-11-05 (proposed)): pillar pillar_elcode_p1 (proposed); hook question (proposed); first line: Where do you step outside the tool to get the job done? (proposed)
+post_elcode_recent_8 (2026-11-03 (proposed)): pillar pillar_elcode_p2 (proposed); hook story (proposed); first line: Imagine the handoff between an order and the work it starts. (proposed)
+post_elcode_recent_9 (2026-11-01 (proposed)): pillar pillar_elcode_p5 (proposed); hook direct (proposed); first line: Leave one space on the plan for a different idea. (proposed)
+post_elcode_recent_10 (2026-10-30 (proposed)): pillar pillar_elcode_p4 (proposed); hook question (proposed); first line: What skill would you bring to a team that is just forming? (proposed)
+</recent_posts>

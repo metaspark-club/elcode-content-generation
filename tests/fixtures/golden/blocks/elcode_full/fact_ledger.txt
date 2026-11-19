@@ -1,0 +1,13 @@
+<fact_ledger>
+F-001 [claim_of_belief] ElCode is a collaborative network connecting people, skills and technology. (user_statement); messaging/belief only, not a measurable fact
+F-002 [offer] EL-OS gives clients software designed around their needs. (user_statement)
+F-005 [offer] ElCode assembles and coordinates a multidisciplinary team for a client. (user_statement)
+F-006 [proof] Elco is the spider character in the ElCode brand. (user_statement)
+F-007 [proof] Elco is also the project-lead role in the network. (user_statement)
+F-008 [proof] ElCode publishes on LinkedIn and Instagram. (user_statement)
+F-009 [claim_of_belief] ElCode believes technology should adapt to people. (user_statement); messaging/belief only, not a measurable fact
+F-011 [claim_of_belief] ElCode believes talent deserves opportunity. (user_statement); messaging/belief only, not a measurable fact
+F-012 [offer] EL-OS is designed as modular custom software. (user_statement)
+F-013 [offer] Independent professionals can join the ElCode network. (user_statement)
+F-014 [offer] Volunteers can collaborate on ElCode projects. (user_statement)
+</fact_ledger>

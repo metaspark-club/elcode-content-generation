@@ -1,0 +1,16 @@
+<voice>
+Personality: Warm, observant and tactile. Write like a baker passing a bag across the counter: notice the crackle of a crust, then tell the reader what to do next.
+Traits: meaning: Speak to one person and make room at the table.; trait: Neighbourly; meaning: Name an honest sound, texture or smell.; trait: Sensory; meaning: Use words you would say across the counter.; trait: Unfussy
+Tone: balanced, leaning serious [humour 42]; mostly casual [formality 81]; mostly respectful [respect 70]; mostly enthusiastic [enthusiasm 73]
+Point of view: "we"; address the reader as "you".
+Signature phrases (use at most one per post): See you at the counter.; Bring something to the table.
+HARD: banned words/clichés: guilt-free; clean eating; artisan luxury
+Structure: Use short paragraphs with room between them.
+Hook styles: allowed: yes; style: direct; allowed: yes; style: question; allowed: yes; style: story; allowed: no; style: bold_claim
+English spelling: UK
+Language rules: Write Saturday Box with both words capitalised. Use UK spelling.
+Channel instagram: A sensory opening, a short body and a gentle invitation.
+Length instagram: 40-420 characters
+Hashtags: 0-2; branded: #BloomBakeryBristol; placement: Last line
+Emoji: maximum 1; allowed: 🍞
+</voice>

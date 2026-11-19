@@ -1,0 +1,10 @@
+<brand_profile>
+Brand: ElCode (write "ElCode"; never "Elcode" or "ELCODE" in running text).
+What it is: A collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.
+Offerings: EL-OS = Software designed around a client’s needs. [F-002] (status: live (proposed)); Multidisciplinary project teams = ElCode assembles and coordinates a multidisciplinary team for a client. [F-005] (status: live (proposed))
+Glossary: Elco = The connector who brings people and resources together: both a spider character and the project-lead role. (write exactly as "Elco"); EL-OS = Modular, expandable custom software designed around a client’s needs. (write exactly as "EL-OS")
+Channels: linkedin, instagram
+Geography: none supplied. Languages: en.
+Purpose: Connect people and skills so they can build alternatives and make technology work for them.
+Values: meaning: Different skills create possibilities together.; name: Connection; meaning: People should be able to shape the tools they use.; name: Agency; meaning: Talent deserves room to contribute.; name: Opportunity
+</brand_profile>

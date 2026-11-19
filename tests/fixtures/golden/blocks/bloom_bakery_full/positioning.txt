@@ -1,0 +1,16 @@
+<positioning>
+Value proposition: Pick up a loaf on the way home or reserve pastries ahead when you’re feeding a table.
+Positioning: For neighbours who want bread for the table or something to take to brunch, Bloom puts a small menu within reach at the counter or by preorder.
+Category: Neighbourhood bakery
+Differentiators: A Saturday pickup box alongside the walk-in counter; Bread, pastries and clear ingredient information in the neighbourhood
+Promise: Offer a straightforward way to take a loaf or a pastry box home.
+Reason to believe: Bloom Bakery sells country sourdough loaves at the counter. [F-002]
+Reason to believe: Saturday Box pickup is at the Bloom Bakery counter on Saturdays. [F-005]
+Reason to believe: Ingredient and allergen information is available at the counter. [F-008]
+M1 A good loaf earns its place at the table.
+M2 Bring the pastries; we’ll do the folding.
+M3 There’s room for a question at the counter.
+CTA1 Stop by for a loaf. (priority: primary; destination: Shop counter; audience: seg_bloom_regulars)
+CTA2 DM to preorder a Saturday Box. (priority: primary; destination: Instagram DM; audience: seg_bloom_hosts)
+CTA3 Ask what is on the counter today. (priority: primary; destination: Shop counter; audience: seg_bloom_walkers)
+</positioning>

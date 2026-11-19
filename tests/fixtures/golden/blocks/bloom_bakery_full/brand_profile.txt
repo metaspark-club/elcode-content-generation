@@ -1,0 +1,10 @@
+<brand_profile>
+Brand: Bloom Bakery (write "Bloom Bakery").
+What it is: A neighbourhood bakery in Bristol for crusty loaves, flaky pastries and a Saturday Box to share.
+Offerings: Country sourdough = A country sourdough loaf from the counter. [F-002] (status: live); Saturday Box = A preordered four-pastry box for Saturday pickup. [F-003] [F-004] [F-005] [F-010] (status: live); Butter croissant = A plain croissant from the pastry counter. [F-006] (status: live); Seeded rye = A seeded rye loaf. [F-007] (status: live)
+Glossary: Saturday Box = A preordered box of four pastries for Saturday pickup. (write exactly as "Saturday Box")
+Channels: instagram
+Geography: Bristol; St Werburghs. Languages: en.
+Purpose: Make it easy to put good bread on a neighbour’s table.
+Values: meaning: Talk like the person who hands you the loaf.; name: Neighbourliness; meaning: Give dough its time and describe food plainly.; name: Care; meaning: Be clear about ingredients, stock and collection.; name: Honesty
+</brand_profile>

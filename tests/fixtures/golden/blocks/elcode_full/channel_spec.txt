@@ -1,0 +1,6 @@
+<channel_spec platform="linkedin">
+Account: language: en; platform: linkedin
+Length linkedin: 600 (proposed)-1300 (proposed) characters
+Hashtags: 0 (proposed)-3 (proposed); branded: none supplied; placement: none supplied
+Emoji: maximum 0 (proposed); allowed: none supplied
+</channel_spec>
