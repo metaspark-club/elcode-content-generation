@@ -12,33 +12,6 @@
         "support_level": "stated"
       },
       {
-        "fact_id": "fact_bloom_008-d8",
-        "statement": "From the brand: Ingredient and allergen information is available at the counter.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_002-d2",
-        "statement": "From the brand: Bloom Bakery sells country sourdough loaves at the counter.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_005-d5",
-        "statement": "From the brand: Saturday Box pickup is at the Bloom Bakery counter on Saturdays.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
         "fact_id": "fact_bloom_002",
         "statement": "Bloom Bakery sells country sourdough loaves at the counter.",
         "type": "offer",
@@ -75,35 +48,8 @@
         "support_level": "stated"
       },
       {
-        "fact_id": "fact_bloom_003-d3",
-        "statement": "Brand context: The Saturday Box contains four pastries.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
         "fact_id": "fact_bloom_006",
         "statement": "Plain butter croissants are part of the pastry range.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_009-d9",
-        "statement": "Brand context: The bakery is open Wednesday to Sunday.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_006-d6",
-        "statement": "Brand context: Plain butter croissants are part of the pastry range.",
         "type": "offer",
         "source": "user_statement",
         "status": "confirmed",
@@ -120,15 +66,6 @@
         "support_level": "stated"
       },
       {
-        "fact_id": "fact_bloom_004-d4",
-        "statement": "In brief: Saturday Boxes can be preordered by Instagram direct message.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
         "fact_id": "fact_bloom_007",
         "statement": "Bloom bakes a seeded rye loaf.",
         "type": "offer",
@@ -138,36 +75,9 @@
         "support_level": "stated"
       },
       {
-        "fact_id": "fact_bloom_007-d7",
-        "statement": "In brief: Bloom bakes a seeded rye loaf.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_010-d10",
-        "statement": "In brief: Bloom confirms a Saturday Box preorder by replying with a pickup window.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
         "fact_id": "fact_bloom_010",
         "statement": "Bloom confirms a Saturday Box preorder by replying with a pickup window.",
         "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_001-d1",
-        "statement": "In brief: Bloom Bakery is in St Werburghs, Bristol.",
-        "type": "proof",
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
@@ -783,50 +693,10 @@
         "people_consent": "not_applicable"
       },
       {
-        "asset_id": "asset_bloom_logo_badge_jam_d15",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_jam_r1",
-        "description": "Image detail: Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_jam_d3",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_jam_r1",
-        "description": "Image detail: Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
         "asset_id": "asset_bloom_logo_wordmark_rye",
         "kind": "logo",
         "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
         "description": "Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_jam_d11",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_jam_r1",
-        "description": "Library view: Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_jam_d7",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_jam_r1",
-        "description": "Visual reference: Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_rye_d9",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
-        "description": "Image detail: Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
         "flags": [],
         "people_consent": "not_applicable"
       },
@@ -839,98 +709,10 @@
         "people_consent": "not_applicable"
       },
       {
-        "asset_id": "asset_bloom_logo_stack_oat_d6",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_oat_r1",
-        "description": "Image detail: Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
         "asset_id": "asset_bloom_logo_sprig_ink",
         "kind": "logo",
         "source_revision_id": "src_bloom_logo_sprig_ink_r1",
         "description": "Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_rye_d1",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
-        "description": "Visual reference: Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_rye_d13",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
-        "description": "Visual reference: Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_rye_d5",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
-        "description": "Library view: Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_ink_d12",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
-        "description": "Image detail: Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_oat_d10",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_oat_r1",
-        "description": "Visual reference: Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_oat_d14",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_oat_r1",
-        "description": "Library view: Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_oat_d2",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_oat_r1",
-        "description": "Library view: Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_ink_d16",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
-        "description": "Visual reference: Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_ink_d4",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
-        "description": "Visual reference: Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_ink_d8",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
-        "description": "Library view: Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
         "flags": [],
         "people_consent": "not_applicable"
       }

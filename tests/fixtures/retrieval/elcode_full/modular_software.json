@@ -15,18 +15,6 @@
         ]
       },
       {
-        "fact_id": "fact_elcode_012-d9",
-        "statement": "Brand context: EL-OS is designed as modular custom software.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.name.glossary"
-        ]
-      },
-      {
         "fact_id": "fact_elcode_002",
         "statement": "EL-OS gives clients software designed around their needs.",
         "type": "offer",
@@ -51,44 +39,8 @@
         ]
       },
       {
-        "fact_id": "fact_elcode_005-d3",
-        "statement": "Brand context: ElCode assembles and coordinates a multidisciplinary team for a client.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.offer.items"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_002-d2",
-        "statement": "From the brand: EL-OS gives clients software designed around their needs.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.offer.items"
-        ]
-      },
-      {
         "fact_id": "fact_elcode_001",
         "statement": "ElCode is a collaborative network connecting people, skills and technology.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.offer.oneliner"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_001-d1",
-        "statement": "In brief: ElCode is a collaborative network connecting people, skills and technology.",
         "type": "claim_of_belief",
         "source": "user_statement",
         "status": "confirmed",
@@ -111,32 +63,8 @@
         ]
       },
       {
-        "fact_id": "fact_elcode_009-d7",
-        "statement": "In brief: ElCode believes technology should adapt to people.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s4.key_messages"
-        ]
-      },
-      {
         "fact_id": "fact_elcode_008",
         "statement": "ElCode publishes on LinkedIn and Instagram.",
-        "type": "proof",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.channels"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_008-d6",
-        "statement": "Brand context: ElCode publishes on LinkedIn and Instagram.",
         "type": "proof",
         "source": "user_statement",
         "status": "confirmed",
@@ -183,44 +111,8 @@
         ]
       },
       {
-        "fact_id": "fact_elcode_011-d8",
-        "statement": "From the brand: ElCode believes talent deserves opportunity.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s4.key_messages"
-        ]
-      },
-      {
         "fact_id": "fact_elcode_007",
         "statement": "Elco is also the project-lead role in the network.",
-        "type": "proof",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.name.glossary"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_006-d4",
-        "statement": "In brief: Elco is the spider character in the ElCode brand.",
-        "type": "proof",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.name.glossary"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_007-d5",
-        "statement": "From the brand: Elco is also the project-lead role in the network.",
         "type": "proof",
         "source": "user_statement",
         "status": "confirmed",
@@ -843,66 +735,10 @@
     ],
     "logos": [
       {
-        "asset_id": "asset_elcode_logo_el_os_d8",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_el_os_r1",
-        "description": "Library view: Black EL-OS wordmark with a modular symbol.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
         "asset_id": "asset_elcode_logo_el_os",
         "kind": "logo",
         "source_revision_id": "src_elcode_logo_el_os_r1",
         "description": "Black EL-OS wordmark with a modular symbol.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_el_os_d12",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_el_os_r1",
-        "description": "Image detail: Black EL-OS wordmark with a modular symbol.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_el_os_d16",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_el_os_r1",
-        "description": "Visual reference: Black EL-OS wordmark with a modular symbol.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_el_os_d4",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_el_os_r1",
-        "description": "Visual reference: Black EL-OS wordmark with a modular symbol.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_reversed_d14",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_reversed_r1",
-        "description": "Library view: White ElCode wordmark for dark backgrounds.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_reversed_d2",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_reversed_r1",
-        "description": "Library view: White ElCode wordmark for dark backgrounds.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_d5",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_r1",
-        "description": "Library view: Black ElCode wordmark with an orange connector.",
         "flags": [],
         "people_consent": "not_applicable"
       },
@@ -919,78 +755,6 @@
         "kind": "logo",
         "source_revision_id": "src_elcode_logo_r1",
         "description": "Black ElCode wordmark with an orange connector.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_reversed_d10",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_reversed_r1",
-        "description": "Visual reference: White ElCode wordmark for dark backgrounds.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_reversed_d6",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_reversed_r1",
-        "description": "Image detail: White ElCode wordmark for dark backgrounds.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_d1",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_r1",
-        "description": "Visual reference: Black ElCode wordmark with an orange connector.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_d13",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_r1",
-        "description": "Visual reference: Black ElCode wordmark with an orange connector.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_d9",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_r1",
-        "description": "Image detail: Black ElCode wordmark with an orange connector.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_elco_d11",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_elco_r1",
-        "description": "Library view: Elco spider character mark with fine line legs.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_elco_d15",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_elco_r1",
-        "description": "Image detail: Elco spider character mark with fine line legs.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_elco_d3",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_elco_r1",
-        "description": "Image detail: Elco spider character mark with fine line legs.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_elcode_logo_elco_d7",
-        "kind": "logo",
-        "source_revision_id": "src_elcode_logo_elco_r1",
-        "description": "Visual reference: Elco spider character mark with fine line legs.",
         "flags": [],
         "people_consent": "not_applicable"
       },

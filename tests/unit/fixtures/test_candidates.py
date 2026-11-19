@@ -55,7 +55,7 @@ def references(value: object) -> set[str]:
 
 @pytest.mark.parametrize("case", CASES)
 def test_committed_candidates(case: str) -> None:
-    """#49 / #24: reproducible, schema-valid, full-sized pools stay brand-isolated."""
+    """#49 / #24, review round 1: isolated pools preserve ledger facts and snapshot logos."""
     snapshot = load_snapshot(case.split("/")[0])
     fixture_path = ROOT / "tests/fixtures/retrieval" / f"{case}.json"
     expected = cast(dict[str, object], json.loads(fixture_path.read_text(encoding="utf-8")))
@@ -72,19 +72,29 @@ def test_committed_candidates(case: str) -> None:
     embedded["retrieval_candidates"] = result
     validate_payload(SCHEMA, embedded)
     originals = cast(Candidates, snapshot["retrieval_candidates"])
+    ledger = cast(list[dict[str, object]], snapshot["fact_ledger"])
+    assert all(fact in ledger for fact in result["facts"])
+    assert all(logo in originals["logos"] for logo in result["logos"])
     known_references = references(snapshot)
     for kind, items in result.items():
-        # Each nonempty pool is expanded to at least per_type; empty types stay empty.
-        pool_size = max(20, len(originals[kind])) if originals[kind] else 0
+        # Only passages/photos may be expanded; facts/logos retain their source pool.
+        pool_size = len(originals[kind])
+        if kind == "facts":
+            pool_size = sum(fact in ledger for fact in originals[kind])
+        elif kind in {"passages", "photos"} and pool_size:
+            pool_size = max(20, pool_size)
         assert len(items) == min(20, pool_size)
         id_key = ID_KEYS[kind]
         original_ids = {cast(str, item[id_key]) for item in originals[kind]}
         assert len({cast(str, item[id_key]) for item in items}) == len(items)
         for item in items:
             identifier = cast(str, item[id_key])
-            assert identifier in original_ids or any(
-                re.fullmatch(re.escape(original) + r"[-_]d[1-9]\d*", identifier)
-                for original in original_ids
+            assert identifier in original_ids or (
+                kind in {"passages", "photos"}
+                and any(
+                    re.fullmatch(re.escape(original) + r"[-_]d[1-9]\d*", identifier)
+                    for original in original_ids
+                )
             )
             assert references({key: value for key, value in item.items() if key != id_key}) <= (
                 known_references
