@@ -1,0 +1,21 @@
+<positioning>
+Value proposition: Access the capabilities of a multidisciplinary team without having to build one yourself.
+Positioning: For small businesses and independent entrepreneurs, ElCode assembles skills around the work, rather than asking a client to build a multidisciplinary team.
+Category: Collaborative network for custom digital systems and creative projects
+Differentiators: Multidisciplinary teams assembled and coordinated through a network; Software designed around the client’s needs
+Promise: Start with what people need to do, not with the tool they are expected to use. (proposed)
+Reason to believe: ElCode assembles and coordinates a multidisciplinary team for a client. [F-005]
+Reason to believe: EL-OS gives clients software designed around their needs. [F-002]
+M1 Connection creates possibilities.
+M2 Technology should adapt to people.
+M3 People should own what they build.
+M4 Talent deserves opportunity.
+M5 Alternatives are possible.
+CTA1 Bring us a problem. (primary; for seg_elcode_a) (proposed)
+CTA2 Join the network. (primary; for seg_elcode_b) (proposed)
+CTA3 Explore EL-OS. (secondary; for seg_elcode_a) (proposed)
+CTA4 Tell us what you're trying to build. (primary; for seg_elcode_a) (proposed)
+CTA5 Collaborate on a project. (primary; for seg_elcode_c) (proposed)
+CTA6 Tell us which skill you would bring. (secondary; for seg_elcode_b) (proposed)
+CTA7 Share a tool that gets in your way. (secondary; for seg_elcode_a) (proposed)
+</positioning>

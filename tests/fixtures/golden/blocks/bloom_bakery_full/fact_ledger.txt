@@ -1,0 +1,12 @@
+<fact_ledger>
+F-001 [proof] Bloom Bakery is in St Werburghs, Bristol. (user_statement)
+F-002 [offer] Bloom Bakery sells country sourdough loaves at the counter. (user_statement)
+F-003 [offer] The Saturday Box contains four pastries. (user_statement)
+F-004 [policy] Saturday Boxes can be preordered by Instagram direct message. (user_statement)
+F-005 [policy] Saturday Box pickup is at the Bloom Bakery counter on Saturdays. (user_statement)
+F-006 [offer] Plain butter croissants are part of the pastry range. (user_statement)
+F-007 [offer] Bloom bakes a seeded rye loaf. (user_statement)
+F-008 [policy] Ingredient and allergen information is available at the counter. (user_statement)
+F-009 [policy] The bakery is open Wednesday to Sunday. (user_statement)
+F-010 [policy] Bloom confirms a Saturday Box preorder by replying with a pickup window. (user_statement)
+</fact_ledger>

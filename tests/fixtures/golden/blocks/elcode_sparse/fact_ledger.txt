@@ -1,0 +1,4 @@
+<fact_ledger>
+F-002 [offer] EL-OS gives clients software designed around their needs. (user_statement)
+F-005 [offer] ElCode assembles and coordinates a multidisciplinary team for a client. (user_statement)
+</fact_ledger>

@@ -1,0 +1,6 @@
+<channel_spec platform="linkedin">
+Account: linkedin in en
+Length linkedin: 600–1,300 characters (proposed)
+Hashtags: 0–3. (proposed)
+Emoji: none (proposed)
+</channel_spec>

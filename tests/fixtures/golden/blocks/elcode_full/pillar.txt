@@ -1,0 +1,13 @@
+<pillar>
+Pillar p1: Technology that fits the work (proposed)
+CTAs: CTA1 (proposed)
+Purpose: Show why tools should adapt to the people who use them. (proposed)
+Topics: Human-centred software; Workflows before tools (proposed)
+Hook examples: Where does your tool stop fitting the work? (proposed)
+Tone variant: Practical and inquisitive. (proposed)
+Visual treatment: One workflow on an open grey field. (proposed)
+Audiences: seg_elcode_a (proposed)
+Mix weight (%): 25 (proposed)
+Channels: linkedin; instagram (proposed)
+Others: p2 EL-OS and modular software; p3 The Network and Collaboration; p4 Talent and opportunity; p5 Build alternatives (proposed)
+</pillar>

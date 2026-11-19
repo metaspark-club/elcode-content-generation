@@ -1,0 +1,15 @@
+<missing_context>
+p.constraints.competitor_policy: proposed only (be conservative; make no claims beyond the ledger)
+p.constraints.legal: partly empty (disclaimers) (be conservative; make no claims beyond the ledger)
+p.constraints.people_privacy: proposed only (be conservative; make no claims beyond the ledger)
+s4.offers: empty (do not mention any offer, price or promotion)
+s5.topics.avoid: proposed only (be conservative; make no claims beyond the ledger)
+p.offer.items: partly proposed (status) (do not invent; ask if needed)
+recent_posts: proposed only (do not invent; ask if needed)
+retrieval_candidates.logos: proposed only (do not invent; ask if needed)
+retrieval_candidates.photos: proposed only (do not invent; ask if needed)
+s3.segments: partly proposed (motivations, needs, priority) (do not invent; ask if needed)
+s4.competitive_framing: proposed only (do not invent; ask if needed)
+s4.ctas: partly proposed (audience, entries, priority) (do not invent; ask if needed)
++36 more fields incomplete
+</missing_context>
