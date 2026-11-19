@@ -1,7 +1,9 @@
 """Transport errors for the operations API.
 
 Status is a local response model until upstream MI-001's operation-status is vendored.
-``not_found`` is transport-only, not a result-envelope contract error code.
+``not_found`` and ``unauthorized`` (HTTP 401) are transport-only, not result-envelope
+contract error codes. Authentication failures use the same error envelope with
+``retryable=false`` and ``WWW-Authenticate: Bearer``; see ``api.auth``.
 """
 
 from enum import StrEnum
