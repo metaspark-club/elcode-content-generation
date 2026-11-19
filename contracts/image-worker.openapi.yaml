@@ -1,0 +1,161 @@
+openapi: 3.1.0
+info:
+  title: Image Worker API
+  version: 0.1.0
+  description: >-
+    draft, to be confirmed with the infra owner. Decision #25: asynchronous
+    generation and upscaling, idempotent on request_id. Outputs are written to
+    object storage under output_prefix; image bytes never travel through the
+    Content Generation service.
+paths:
+  /v1/images/generate:
+    post:
+      operationId: generateImages
+      description: Submit a 4:5 image-generation job, with one output per seed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateImageRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+  /v1/images/upscale:
+    post:
+      operationId: upscaleImage
+      description: Submit a job to upscale a stored image to 1080 by 1350.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpscaleImageRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+  /v1/images/jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      operationId: getImageJob
+      responses:
+        '200':
+          description: Current job state and output object references, never image bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageJob'
+  /v1/images/jobs/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    post:
+      operationId: cancelImageJob
+      description: Cancel a non-terminal job; cancellation of a terminal job is a no-op.
+      responses:
+        '204':
+          description: Cancellation processed; no response body.
+components:
+  parameters:
+    JobId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    JobAccepted:
+      description: Job accepted; an identical request_id retry returns the same job_id.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [job_id]
+            properties:
+              job_id:
+                type: string
+  schemas:
+    GenerateImageRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, prompt, aspect, seeds, palette_hint, output_prefix]
+      properties:
+        request_id:
+          type: string
+          description: Idempotency key identifying this request and its input.
+        prompt:
+          type: string
+        aspect:
+          type: string
+          const: '4:5'
+        seeds:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items:
+            type: integer
+        palette_hint:
+          type: array
+          items:
+            type: string
+            pattern: '^#[0-9a-fA-F]{6}$'
+        reference_image_keys:
+          type: [array, 'null']
+          items:
+            type: string
+        output_prefix:
+          type: string
+          description: Object-storage prefix for the job outputs.
+    UpscaleImageRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, source_key, width, height, output_prefix]
+      properties:
+        request_id:
+          type: string
+          description: Idempotency key identifying this request and its input.
+        source_key:
+          type: string
+        width:
+          type: integer
+          const: 1080
+        height:
+          type: integer
+          const: 1350
+        output_prefix:
+          type: string
+          description: Object-storage prefix for the job outputs.
+    ImageJob:
+      type: object
+      additionalProperties: false
+      required: [status, outputs]
+      properties:
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+        outputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageOutput'
+        error:
+          type: [string, 'null']
+    ImageOutput:
+      type: object
+      additionalProperties: false
+      required: [seed, s3_key, width, height, model, model_version, steps]
+      properties:
+        seed:
+          type: integer
+        s3_key:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+        model:
+          type: string
+        model_version:
+          type: string
+        steps:
+          type: integer
