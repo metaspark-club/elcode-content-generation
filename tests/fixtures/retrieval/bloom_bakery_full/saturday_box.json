@@ -1,0 +1,721 @@
+{
+  "brief": "Invite weekend hosts to preorder a Saturday Box of four pastries by Instagram direct message for Saturday pickup.",
+  "retrieval_candidates": {
+    "facts": [
+      {
+        "fact_id": "fact_bloom_010",
+        "statement": "Bloom confirms a Saturday Box preorder by replying with a pickup window.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_004",
+        "statement": "Saturday Boxes can be preordered by Instagram direct message.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_003",
+        "statement": "The Saturday Box contains four pastries.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_006",
+        "statement": "Plain butter croissants are part of the pastry range.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_001",
+        "statement": "Bloom Bakery is in St Werburghs, Bristol.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_007",
+        "statement": "Bloom bakes a seeded rye loaf.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_009",
+        "statement": "The bakery is open Wednesday to Sunday.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_005",
+        "statement": "Saturday Box pickup is at the Bloom Bakery counter on Saturdays.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_008",
+        "statement": "Ingredient and allergen information is available at the counter.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_002",
+        "statement": "Bloom Bakery sells country sourdough loaves at the counter.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      }
+    ],
+    "passages": [
+      {
+        "passage_id": "passage_bloom_13",
+        "text": "Each Saturday Box holds four pastries.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Contents"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_13"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_14",
+        "text": "Saturday Boxes are ordered by Instagram direct message, not in public comments.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Order channel"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_14"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_20",
+        "text": "Talk as if you were passing a bag to a neighbour. Start with a detail they can picture.",
+        "source": {
+          "source_id": "src_bloom_voice_notes",
+          "source_revision_id": "src_bloom_voice_notes_r1",
+          "locator": "Counter"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_20"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_10",
+        "text": "Plain butter croissants are part of the pastry range.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "Croissants"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_10"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_01",
+        "text": "Find our counter in St Werburghs, Bristol.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Location"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_01"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_17",
+        "text": "The box is collection only.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Delivery"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_17"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_18",
+        "text": "The pastries come in a card carton.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Packaging"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_18"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_16",
+        "text": "Bring your confirmation to the bakery counter on Saturday.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Collection"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_16"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_19",
+        "text": "Bread belongs on the table, not on a pedestal.",
+        "source": {
+          "source_id": "src_bloom_voice_notes",
+          "source_revision_id": "src_bloom_voice_notes_r1",
+          "locator": "Bread"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_19"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_08",
+        "text": "A torn corner of the country loaf makes the crumb easier to see than a clean slice.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Crumb notes"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_08"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_02",
+        "text": "The counter opens Wednesday through Sunday.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Opening days"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_02"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_03",
+        "text": "Walk in for whole loaves or individual pastries.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Ordering"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_03"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_06",
+        "text": "Country sourdough is sold as a whole loaf at the counter.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Country loaf"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_06"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_07",
+        "text": "Seeded rye also appears on our bread menu.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Rye"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_07"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_12",
+        "text": "Take an individual pastry from the counter or see the separate Saturday Box preorder notes.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "At the counter"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_12"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_11",
+        "text": "The pastry selection can change between baking days.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "Selection"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_11"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_15",
+        "text": "The reply confirms the reservation and gives a pickup window.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Confirmation"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_15"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_04",
+        "text": "Ask at the counter to see the ingredient and allergen information.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Ingredients"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_04"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_09",
+        "text": "For toast, slice what you need and leave the rest of the loaf whole.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Serving idea"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_09"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_05",
+        "text": "What is on the counter may change over the morning.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Availability"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_05"
+        ],
+        "instruction_like": false
+      }
+    ],
+    "photos": [
+      {
+        "asset_id": "asset_bloom_photo_14_d27",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_14_r1",
+        "description": "Library view: Soft braid of light across a clean maple counter.",
+        "mood": [
+          "calm"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_14_d28",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_14_r1",
+        "description": "Library view: Soft braid of light across a clean maple counter.",
+        "mood": [
+          "calm"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_02_d3",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_02_r1",
+        "description": "Library view: Stack of plain croissants cooling on a dark wire rack.",
+        "mood": [
+          "warm"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_02_d4",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_02_r1",
+        "description": "Library view: Stack of plain croissants cooling on a dark wire rack.",
+        "mood": [
+          "warm"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_14",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_14_r1",
+        "description": "Soft braid of light across a clean maple counter.",
+        "mood": [
+          "calm"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_02",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_02_r1",
+        "description": "Stack of plain croissants cooling on a dark wire rack.",
+        "mood": [
+          "warm"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_08_d15",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_08_r1",
+        "description": "Library view: Empty ceramic side plate on a worn pine table.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_08_d16",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_08_r1",
+        "description": "Library view: Empty ceramic side plate on a worn pine table.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_08",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_08_r1",
+        "description": "Empty ceramic side plate on a worn pine table.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_12",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_12_r1",
+        "description": "Single croissant half on a crumpled piece of parchment.",
+        "mood": [
+          "inviting"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_03",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_03_r1",
+        "description": "Four pastries in an open card carton beside a folded napkin.",
+        "mood": [
+          "generous"
+        ],
+        "tags": [
+          "saturday box"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_12_d23",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_12_r1",
+        "description": "Image detail: Single croissant half on a crumpled piece of parchment.",
+        "mood": [
+          "inviting"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_12_d24",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_12_r1",
+        "description": "Image detail: Single croissant half on a crumpled piece of parchment.",
+        "mood": [
+          "inviting"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_16",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_16_r1",
+        "description": "Sliced seeded rye arranged in a short fan on a chopping board.",
+        "mood": [
+          "earthy"
+        ],
+        "tags": [
+          "rye"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_16_d31",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_16_r1",
+        "description": "Visual reference: Sliced seeded rye arranged in a short fan on a chopping board.",
+        "mood": [
+          "earthy"
+        ],
+        "tags": [
+          "rye"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_16_d32",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_16_r1",
+        "description": "Visual reference: Sliced seeded rye arranged in a short fan on a chopping board.",
+        "mood": [
+          "earthy"
+        ],
+        "tags": [
+          "rye"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_03_d5",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_03_r1",
+        "description": "Image detail: Four pastries in an open card carton beside a folded napkin.",
+        "mood": [
+          "generous"
+        ],
+        "tags": [
+          "saturday box"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_03_d6",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_03_r1",
+        "description": "Image detail: Four pastries in an open card carton beside a folded napkin.",
+        "mood": [
+          "generous"
+        ],
+        "tags": [
+          "saturday box"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_04",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_04_r1",
+        "description": "A consenting baker dusts flour over a wooden bench.",
+        "mood": [
+          "absorbed"
+        ],
+        "tags": [
+          "baker"
+        ],
+        "flags": [
+          "people"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_07",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_07_r1",
+        "description": "Close-up of flaky layers on a plain butter croissant.",
+        "mood": [
+          "tactile"
+        ],
+        "tags": [
+          "lamination"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ],
+    "logos": [
+      {
+        "asset_id": "asset_bloom_logo_badge_jam",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_jam_r1",
+        "description": "Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_ink",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
+        "description": "Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_wordmark_rye",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
+        "description": "Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_oat",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_oat_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ]
+  }
+}
