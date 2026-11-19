@@ -70,19 +70,6 @@ def test_indexed_fixture(entry: FixtureEntry) -> None:
     Draft202012Validator(SCHEMAS[entry["schema"]], registry=REGISTRY).validate(payload)
     model = MODELS[entry["schema"]].model_validate(payload)
     dumped = model.model_dump(mode="json", exclude_unset=True, by_alias=True)
-    if entry["fixture"] in {
-        "fixtures/generate_captions/happy_path.result.json",
-        "fixtures/generate_captions/low_voice_confidence.result.json",
-        "fixtures/generate_captions/two_valid_candidates.result.json",
-        "fixtures/generate_captions/unsupported_claim_removed.result.json",
-    }:
-        # codegen 0.98.0 replaces the referenced intent with the inline allOf
-        # property fragment, losing its other fields. JSON Schema above remains
-        # authoritative; compare every other field and both surviving intent keys.
-        payload["output"]["intent"] = {
-            key: payload["output"]["intent"][key]
-            for key in ("clarifying_question", "unsupported_language_detected")
-        }
     assert dumped == payload
 
 

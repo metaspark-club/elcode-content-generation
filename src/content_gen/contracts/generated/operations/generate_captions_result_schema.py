@@ -136,11 +136,6 @@ class GenerateCaptionsResult2(BaseModel):
     error: defs_schema.Error | None = None
 
 
-class Intent(BaseModel):
-    clarifying_question: Annotated[None, Field(None)] = None
-    unsupported_language_detected: Literal[False] | None = None
-
-
 class OffBy(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -369,7 +364,7 @@ class Assumption(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
 
-class IntentModel(BaseModel):
+class Intent(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -563,11 +558,16 @@ class PassingAudit(Audit):
     claims: list[Claim]
 
 
+class IntentModel(Intent):
+    clarifying_question: ClarifyingQuestion6 | None
+    unsupported_language_detected: Literal[False]
+
+
 class Output(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    intent: Intent | None = None
+    intent: IntentModel
     brief: Brief
     evidence_selection: EvidenceSelection
     candidates: Annotated[list[Candidate], Field(max_length=3, min_length=2)]
@@ -578,7 +578,7 @@ class Output(BaseModel):
     prior_audits: Annotated[list[Audit] | None, Field(min_length=1)] = None
 
 
-class Intent1(IntentModel):
+class Intent1(Intent):
     clarifying_question: ClarifyingQuestion | None
     unsupported_language_detected: Literal[False]
 
@@ -601,11 +601,16 @@ class GenerateCaptionsResult3(BaseModel):
     brief_revision_id: Any
 
 
+class Intent2(Intent):
+    clarifying_question: ClarifyingQuestion6 | None
+    unsupported_language_detected: Literal[False]
+
+
 class Output5(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    intent: Intent | None = None
+    intent: Intent2
     brief: Brief
     evidence_selection: EvidenceSelection
     candidates: Annotated[list[Candidate], Field(max_length=3, min_length=2)]
@@ -616,7 +621,7 @@ class Output5(BaseModel):
     prior_audits: Annotated[list[Audit] | None, Field(min_length=1)] = None
 
 
-class Intent3(IntentModel):
+class Intent3(Intent):
     clarifying_question: ClarifyingQuestion2 | None
     unsupported_language_detected: Literal[False]
 
@@ -639,11 +644,16 @@ class GenerateCaptionsResult4(GenerateCaptionsResult1, GenerateCaptionsResult3):
     brief_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
 
 
+class Intent4(Intent):
+    clarifying_question: ClarifyingQuestion6 | None
+    unsupported_language_detected: Literal[False]
+
+
 class Output7(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    intent: Intent | None = None
+    intent: Intent4
     brief: Brief
     evidence_selection: EvidenceSelection
     candidates: Annotated[list[Candidate], Field(max_length=3, min_length=2)]
@@ -654,7 +664,7 @@ class Output7(BaseModel):
     prior_audits: Annotated[list[Audit] | None, Field(min_length=1)] = None
 
 
-class Intent5(IntentModel):
+class Intent5(Intent):
     clarifying_question: ClarifyingQuestion4 | None
     unsupported_language_detected: Literal[False]
 
