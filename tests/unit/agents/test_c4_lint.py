@@ -87,7 +87,7 @@ def base() -> tuple[CaptionSet, LintContext]:
         platform="linkedin",
         cta_required=True,
         recent_first_lines=(),
-        fact_aliases={"F-002": "fact_elcode_002"},
+        fact_ids=frozenset({"fact_elcode_002"}),
     )
 
 
@@ -132,14 +132,24 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         candidate = replace(candidate, cta="")
     elif row == "supported":
         candidate = replace(
-            candidate, claims_used=(ClaimUse(fact_id="F-002", text_span="save 30%"),)
+            candidate, claims_used=(ClaimUse(fact_id="fact_elcode_002", text_span="save 30%"),)
         )
     elif row == "unknown_alias":
-        candidate = replace(candidate, claims_used=(ClaimUse("F-999", "ElCode"),))
+        candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_999", "ElCode"),))
     elif row == "missing_span":
-        candidate = replace(candidate, claims_used=(ClaimUse("F-002", "a nonexistent promise"),))
+        candidate = replace(
+            candidate, claims_used=(ClaimUse("fact_elcode_002", "a nonexistent promise"),)
+        )
     elif row == "partial_magnitude":
-        candidate = replace(candidate, claims_used=(ClaimUse("F-002", "1"),))
+        candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_002", "1"),))
+    elif row == "quoted_hook":
+        candidate = replace(
+            candidate,
+            hook="“What should change?”",
+            caption=candidate.caption.replace(
+                candidate.hook, "“What should change?” Start with the form.", 1
+            ),
+        )
     elif row in ("hook_abbreviation", "hook_el_os"):
         hook = (
             "Try a smaller change, e.g. a clearer label."
@@ -185,6 +195,7 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         ("url_number", (), ()),
         ("hook_abbreviation", (), ()),
         ("hook_el_os", (), ()),
+        ("quoted_hook", (), ()),  # #60: punctuation before the closing quote ends the hook.
         ("hashtag_placement", (), ("hashtag_placement",)),
     ],
 )
@@ -212,7 +223,7 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
             ctx,
             fields=cast(dict[str, object], snapshot["fields"]),
             platform="instagram",
-            fact_aliases={},
+            fact_ids=frozenset(),
         )
         first = replace(
             first,

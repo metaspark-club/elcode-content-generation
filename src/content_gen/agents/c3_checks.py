@@ -31,7 +31,7 @@ def caption_errors(
         if not hook or hook != first_sentence(caption):
             errors.append(f"{angle}: hook must be the first sentence.")
         words = tuple(re.findall(r"\w+", caption.casefold())[:6])
-        if len(words) == 6 and words in openings:
+        if words in openings:
             errors.append(f"{angle}: vary the first six words.")
         openings.add(words)
         for claim in records(c["claims_used"]):

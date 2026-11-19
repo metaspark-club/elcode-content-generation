@@ -65,7 +65,7 @@ class LintContext:
     platform: str
     cta_required: bool
     recent_first_lines: Sequence[str]
-    fact_aliases: Mapping[str, str]
+    fact_ids: frozenset[str]  # Eligible real IDs, after C3 resolves display aliases.
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ _PICTOGRAPH = (
 )
 _EMOJI_BASE = rf"(?:[0-9#*]\ufe0f?\u20e3|{_PICTOGRAPH}[\ufe0e\ufe0f]?[\U0001F3FB-\U0001F3FF]?)"
 _EMOJI = re.compile(rf"[\U0001F1E6-\U0001F1FF]{{2}}|{_EMOJI_BASE}(?:\u200d{_EMOJI_BASE})*")
-_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+_SENTENCES = re.compile(r"""(?<=[.!?])[\u201d"\u2019')]*(\s+)""")
 _ABBREVIATION = re.compile(r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.)|\b[A-Z]\.)$")
 _WORD = re.compile(r"[^\W\d_]+")
 _STOP = frozenset(
@@ -191,7 +191,7 @@ def sentences(text: str) -> tuple[str, ...]:
     start = 0
     for boundary in _SENTENCES.finditer(text):
         if not _ABBREVIATION.search(text[: boundary.start()]):
-            parts.append(text[start : boundary.start()])
+            parts.append(text[start : boundary.start(1)])
             start = boundary.end()
     return (*parts, text[start:])
 
@@ -341,10 +341,10 @@ def repeated_opening(caption: str, recent: Sequence[str]) -> bool:
     return bool(opening) and len(opening & recent_grams) / len(opening) >= 0.5
 
 
-def unsupported_numbers(candidate: CaptionCandidate, aliases: Mapping[str, str]) -> bool:
+def unsupported_numbers(candidate: CaptionCandidate, fact_ids: frozenset[str]) -> bool:
     covered: list[tuple[int, int]] = []
     for claim in candidate.claims_used:
-        if claim.fact_id in aliases and claim.text_span:
+        if claim.fact_id in fact_ids and claim.text_span:
             covered.extend(
                 match.span() for match in re.finditer(re.escape(claim.text_span), candidate.caption)
             )
@@ -427,9 +427,7 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         )
     if repeated_opening(fixed.caption, ctx.recent_first_lines):
         soft.append(Issue("repeated_opening", "Vary the opening from recent posts."))
-    if unsupported_numbers(candidate, ctx.fact_aliases) or unsupported_numbers(
-        fixed, ctx.fact_aliases
-    ):
+    if unsupported_numbers(candidate, ctx.fact_ids) or unsupported_numbers(fixed, ctx.fact_ids):
         hard.append(
             Issue(
                 "unsupported_number",
@@ -437,7 +435,7 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
             )
         )
     if any(
-        claim.fact_id not in ctx.fact_aliases
+        claim.fact_id not in ctx.fact_ids
         or not claim.text_span.strip()
         or claim.text_span not in text
         for claim in candidate.claims_used

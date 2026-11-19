@@ -1,6 +1,8 @@
 """C3: write one caption per C1 angle using only the rendered evidence."""
 
 import json
+import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -20,7 +22,7 @@ from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
-from content_gen.prompts.blocks.core import Context, Rendered, records
+from content_gen.prompts.blocks.core import Context, Rendered, mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import neutralize, wrap_untrusted
@@ -41,7 +43,7 @@ class _Evidence(BaseModel):
 
 @dataclass(frozen=True, slots=True)
 class C3Result:
-    """Captions use real fact IDs; invert fact_aliases for C4's key-based lookup."""
+    """Captions use real fact IDs; fact_aliases maps rendered options to those IDs."""
 
     captions: CaptionSet
     warnings: tuple[str, ...]
@@ -54,11 +56,22 @@ def _options(block: Rendered) -> dict[str, str]:
     return {alias: block.aliases[alias] for alias in block.selectable_aliases}
 
 
+def _canonical(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def _blocked(ctx: Context, text: str) -> bool:
+    normalized = _canonical(text)
+    return ctx.blocked_text(text) or any(
+        _canonical(str(fact["statement"])) in normalized for fact in ctx.withheld
+    )
+
+
 def _brief(
     plan: Brief, ctx: Context, displays: Mapping[str, str]
 ) -> tuple[str, dict[str, set[str]]]:
     def filtered(text: str) -> str:
-        return "" if ctx.blocked_text(text) else text
+        return "" if _blocked(ctx, text) else text
 
     def option(real: str, prefix: str) -> str:
         alias = displays.get(real)
@@ -83,7 +96,7 @@ def _brief(
                 "emotional_lever": filtered(angle.emotional_lever),
                 "approach": filtered(angle.approach),
                 "allowed_fact_ids": facts,
-                "must_avoid": [s.root for s in angle.must_avoid if not ctx.blocked_text(s.root)],
+                "must_avoid": [s.root for s in angle.must_avoid if not _blocked(ctx, s.root)],
             }
         )
     projection = {
@@ -98,6 +111,21 @@ def _brief(
     return wrap_untrusted("note", json.dumps(projection, ensure_ascii=False)), allowed
 
 
+# Critic fix lines may quote caption prose. Keep quote delimiters in the data;
+# an unterminated quotation consumes the remainder instead of promoting it to a fix.
+_QUOTED = re.compile(
+    r"""(
+          "(?:\\.|[^"\\])*(?:"|\\?\Z)  # allow escaped double quotes
+        | “[^”]*(?:”|\Z)
+        | \u2018.*?(?:\u2019(?!\w)|\Z)
+        | (?<!\w)'.*?(?:'(?!\w)|\Z)     # ignore apostrophes inside words
+        | `[^`]*(?:`|\Z)
+        | ^[ \t]*>[^\n]*                 # a blockquote line
+    )""",
+    re.DOTALL | re.MULTILINE | re.VERBOSE,
+)
+
+
 def _revision(ctx: Context, instruction: str | None, previous: CaptionSet | None) -> str:
     block = ""
     if instruction:
@@ -106,8 +134,10 @@ def _revision(ctx: Context, instruction: str | None, previous: CaptionSet | None
         text = instruction.strip()
         if text.startswith(start) and text.endswith(end):
             text = text[len(start) : -len(end)].strip()
-        body = "\n".join(
-            neutralize(line) for line in text.splitlines() if not ctx.blocked_text(line)
+        text = "\n".join(line for line in text.splitlines() if not _blocked(ctx, line))
+        body = "".join(
+            wrap_untrusted("note", part) if index % 2 else neutralize(part)
+            for index, part in enumerate(_QUOTED.split(text))
         )
         block = f"{start}\n{body}\n{end}\n"
     if previous is not None:
@@ -117,7 +147,7 @@ def _revision(ctx: Context, instruction: str | None, previous: CaptionSet | None
                 "\n".join(
                     text
                     for text in (c.hook, c.caption.partition("\n")[0])
-                    if not ctx.blocked_text(text)
+                    if not _blocked(ctx, text)
                 ),
             )
             for c in previous.candidates
@@ -141,13 +171,21 @@ async def write_captions(
     plan = Brief.model_validate(brief)
     picks = _Evidence.model_validate(evidence)
     fact_ids = [f.root for a in plan.angles for f in a.allowed_fact_ids]
+    # Rank message dependencies first so narrowing the ledger preserves the
+    # selected positioning row. Only _brief builds an angle's citation scope.
+    message_proof = [
+        fact_id
+        for message in records(mapping(snapshot.get("fields")).get("s4.key_messages"))
+        if message.get("id") == plan.message_id
+        for fact_id in strings(message.get("linked_proof"))
+    ]
     inp = RenderInput(
         snapshot,
         Selection(
             segment_id=plan.segment_id,
             pillar_id=plan.pillar_id,
             platform=platform,
-            fact_ids=tuple(dict.fromkeys((*picks.fact_ids, *fact_ids))),
+            fact_ids=tuple(dict.fromkeys((*message_proof, *picks.fact_ids, *fact_ids))),
             passage_ids=picks.passage_ids,
         ),
     )
@@ -172,11 +210,11 @@ async def write_captions(
         for pick in picks.selection.selected:
             if pick.id in picks.fact_ids and pick.id in ctx.public_ids and pick.id in displays:
                 display = displays[pick.id]
-            elif pick.id in other_ids and not ctx.blocked_text(pick.id):
+            elif pick.id in other_ids and not _blocked(ctx, pick.id):
                 display = neutralize(pick.id)
             else:
                 continue
-            reason = "" if ctx.blocked_text(pick.reason) else pick.reason
+            reason = "" if _blocked(ctx, pick.reason) else pick.reason
             lines.append(f"{display} | {pick.role} | {wrap_untrusted('note', reason)}")
         return template.format(
             brief=projection, selected_evidence="\n".join(lines), revision_block=revision
