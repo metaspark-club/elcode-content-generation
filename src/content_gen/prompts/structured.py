@@ -4,13 +4,14 @@ import json
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import islice
+from itertools import islice, pairwise
 from typing import cast
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, ValidationError
 
 from content_gen.contracts.boundary import contract_registry
 from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
+from content_gen.prompts.untrusted import wrap_untrusted
 
 # Validators retain their schema objects, so these identity keys cannot be reused.
 _VALIDATORS: dict[int, Draft202012Validator] = {}
@@ -45,40 +46,53 @@ class StructuredOutputError(ValueError):
         super().__init__(f"Structured output failed after {attempts} attempts: {'; '.join(errors)}")
 
 
+class _NonFiniteError(ValueError):
+    pass
+
+
 def _reject_constant(value: str) -> object:
     # Python's decoder otherwise accepts NaN/Infinity, which are not valid JSON.
-    raise ValueError(f"Invalid JSON constant: {value}")
+    raise _NonFiniteError
 
 
 def _parse_float(value: str) -> float:
     result = float(value)
     if not math.isfinite(result):
-        raise ValueError(f"Non-finite JSON number: {value[:80]}")
+        raise _NonFiniteError
     return result
 
 
+def _schema_diagnostic(error: ValidationError) -> str:
+    # Map keys can be model-controlled too. Only spell out properties named by the schema.
+    properties = {key for rule, key in pairwise(error.absolute_schema_path) if rule == "properties"}
+    path = "$"
+    for key in error.absolute_path:
+        if isinstance(key, int):
+            path += f"[{key}]"
+        elif key in properties:
+            path += f".{key}"
+        else:
+            path += "[*]"
+    rule = error.validator if isinstance(error.validator, str) else "schema constraint"
+    return f"{path[:120]}: Failed schema rule: {rule}"
+
+
 def _validate(
-    raw: str,
-    validator: Draft202012Validator,
-    semantic: Callable[[dict[str, object]], list[str]] | None,
+    raw: str, validator: Draft202012Validator
 ) -> tuple[dict[str, object] | None, list[str]]:
     try:
         parsed: object = json.loads(raw, parse_constant=_reject_constant, parse_float=_parse_float)
     except RecursionError:
-        return None, ["JSON nesting too deep"]
-    except ValueError as exc:
-        return None, [f"Invalid JSON: {exc}"[:200]]
+        return None, ["$: JSON nesting too deep"]
+    except _NonFiniteError:
+        return None, ["$: Non-finite JSON number"]
+    except ValueError:
+        return None, ["$: Invalid JSON"]
     if not isinstance(parsed, dict):
-        return None, ["Expected a JSON object"]
+        return None, ["$: Expected a JSON object"]
     # json.loads guarantees string object keys; values remain untrusted until validation.
     value = cast(dict[str, object], parsed)
-    errors = [
-        f"{error.json_path[:120]}: {error.message[:200]}"
-        for error in islice(validator.iter_errors(value), 10)
-    ]
-    if not errors and semantic is not None:
-        errors = [error[:200] for error in semantic(value)]
-    return value, errors
+    return value, [_schema_diagnostic(error) for error in islice(validator.iter_errors(value), 10)]
 
 
 async def call_structured(
@@ -104,17 +118,22 @@ async def call_structured(
     for attempt in (1, 2):
         response = await model.chat(call, request_messages, json_schema=schema if guided else None)
         responses.append(response)
-        value, errors = _validate(response.content, validator, semantic)
+        value, errors = _validate(response.content, validator)
+        prompt_errors = errors
+        if value is not None and not errors and semantic is not None:
+            # Keep detailed semantic diagnostics locally; callbacks can interpolate rejected text.
+            errors = [error[:200] for error in semantic(value)]
+            prompt_errors = ["$: Failed semantic validation"]
         if value is not None and not errors:
             return StructuredResult(value, attempt, repair_errors, tuple(responses))
         if attempt == 1:
             repair_errors = tuple(errors)
             request_messages = (
                 *original_messages,
-                ChatMessage("assistant", response.content),
+                ChatMessage("assistant", wrap_untrusted("document", response.content)),
                 ChatMessage(
                     "user",
-                    f"Your previous output failed: {'; '.join(errors)}. "
+                    f"Your previous output failed: {'; '.join(prompt_errors)}. "
                     "Return corrected JSON only.",
                 ),
             )

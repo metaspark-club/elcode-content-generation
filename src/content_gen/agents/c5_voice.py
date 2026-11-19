@@ -1,6 +1,7 @@
 """C5: score caption voice and prepare failed candidates for revision (doc 12 / #62)."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from statistics import fmean
@@ -29,12 +30,16 @@ class C5Result:
     passed: Mapping[str, bool]
     revision_lines: Mapping[str, list[str]]
     attempts: int
+    warnings: tuple[str, ...] = ()
 
 
 def best_effort(results_by_round: Sequence[C5Result]) -> tuple[C5Result, list[str]]:
     """Prefer the earliest round on a tie; warn if the chosen round has no survivor."""
     best = max(results_by_round, key=lambda r: fmean(cast(int, s["overall"]) for s in r.scores))
-    return best, [] if any(best.passed.values()) else ["voice confidence: low"]
+    warnings = list(best.warnings)
+    if not any(best.passed.values()):
+        warnings.append("voice confidence: low")
+    return best, warnings
 
 
 async def critique_voice(
@@ -72,9 +77,15 @@ async def critique_voice(
             candidates="\n".join(documents),
         )
     )
+    task += "\nIf no golden anchors are supplied, judge voice using the dials and traits only."
     context = compile_context(
         "C5", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA
     )
+    # Only the renderer can open a document tag; anchor payloads are XML-escaped.
+    has_golden = re.search(
+        r'<untrusted_document id="[^"]*">\nGolden: ', context.blocks["exemplars"].text
+    )
+    warnings = () if has_golden else ("voice confidence: low (no voice anchors)",)
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     texts = {c.angle_id: c.caption for c in captions.candidates}
     call = models.resolve_call(prompt)
@@ -93,11 +104,14 @@ async def critique_voice(
     for angle, caption in texts.items():
         score = by_angle[angle]
         reasons = strings(score["hard_fail"])
-        for reason in code_hard_fails(caption, ctx):
+        edits = strings(score["fix"])
+        for reason, edit in code_hard_fails(caption, ctx):
             if reason not in reasons:
                 reasons.append(reason)
+            if edit not in edits:
+                edits.append(edit)
         scores.append({**score, "hard_fail": reasons})
         passed[angle] = cast(int, score["overall"]) >= 70 and not reasons
         if not passed[angle]:
-            revision_lines[angle] = [f"{angle}: {fix}" for fix in strings(score["fix"])]
-    return C5Result(tuple(scores), passed, revision_lines, output.attempts)
+            revision_lines[angle] = [f"{angle}: {fix}" for fix in edits]
+    return C5Result(tuple(scores), passed, revision_lines, output.attempts, warnings)

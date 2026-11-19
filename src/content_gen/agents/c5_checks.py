@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from content_gen.agents.c4_checks import comparison_copy
 from content_gen.contracts.boundary import ContractViolation, validate_payload
 from content_gen.contracts.generated.operations.generate_captions_result_schema import VoiceScore
 from content_gen.prompts.blocks.core import Context, mapping, records, strings
@@ -43,19 +44,22 @@ def score_errors(
     return errors
 
 
-def code_hard_fails(caption: str, ctx: Context) -> list[str]:
-    reasons = [
-        f"banned item: {item}"
+def code_hard_fails(caption: str, ctx: Context) -> list[tuple[str, str]]:
+    """Pair each deterministic veto with the edit that resolves it."""
+    text = comparison_copy(caption).replace("-", " ")
+    vetoes = [
+        (f"banned item: {item}", f'remove banned phrase "{item}"')
         for item in strings(ctx.get("s5.vocab.banned"))
-        if banned_items({"caption": caption}, [item])
+        if banned_items({"caption": text}, [comparison_copy(item).replace("-", " ")])
     ]
     for limits in records(ctx.get("s5.length.per_channel")):
         if limits.get("platform") != ctx.inp.selection.platform:
             continue
         lower, upper = limits.get("min_chars"), limits.get("max_chars")
-        if (type(lower) is int and len(caption) < lower) or (
-            type(upper) is int and len(caption) > upper
-        ):
-            reasons.append("length outside range")
+        if type(lower) is int and len(caption) < lower:
+            vetoes.append(("length outside range", f"expand to at least {lower} characters"))
             break
-    return reasons
+        if type(upper) is int and len(caption) > upper:
+            vetoes.append(("length outside range", f"shorten to at most {upper} characters"))
+            break
+    return vetoes
