@@ -27,8 +27,10 @@ snake_case phrase (for example curiosity, relief, pride, belonging, urgency).
 must_avoid what that angle must not do.
 (5) Flag conflicts between the request and the package in warnings; list facts you would need but do not
 have in needs_input.
-Rules: do not invent facts, ids or numbers. Do not reuse the hook styles or openings of the last 5 recent
-posts; list them in avoid_repeating. Keep the central message to one sentence and one idea.
+Rules: do not invent facts, ids or numbers. Prefer hook styles and openings not used in the last 5 recent
+posts and list what to avoid in avoid_repeating; when every allowed style was used recently, reuse the
+least recent one rather than an unlisted style. Keep the central message to one sentence and one idea.
+This output has no assumptions field: record each assumption in warnings, starting with "assumption: ".
 pillar_reason has at most 20 words; each approach has at most 30 words.
 Use ids exactly as shown in the context: pillar, segment and objective ids as written, messages as M
 numbers, CTAs as CTA numbers, facts as F numbers."""
