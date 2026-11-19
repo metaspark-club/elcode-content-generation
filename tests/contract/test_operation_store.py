@@ -8,7 +8,7 @@ CONTENT_GEN_TEST_DATABASE_URL (a throwaway database: tables are truncated).
 import asyncio
 import json
 import os
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Callable, Coroutine, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -148,9 +148,12 @@ async def cancel_queued(h: Harness) -> None:
     store = h.store()
     record, _ = await _create(store)
     cancelled, accepted = await store.request_cancel(record.operation_id)
-    assert accepted and cancelled is not None
-    assert cancelled.status == "cancelled" and cancelled.completed_at is not None
-    assert cancelled.error is not None and cancelled.error["code"] == "cancelled"
+    assert accepted
+    assert cancelled is not None
+    assert cancelled.status == "cancelled"
+    assert cancelled.completed_at is not None
+    assert cancelled.error is not None
+    assert cancelled.error["code"] == "cancelled"
     _, accepted_again = await store.request_cancel(record.operation_id)
     assert not accepted_again
 
@@ -161,12 +164,16 @@ async def cancel_mid_run(h: Harness) -> None:
     record, _ = await _create(store)
     running = await _run(store, record)
     seen, accepted = await store.request_cancel(record.operation_id)
-    assert accepted and seen is not None
-    assert seen.status == "running" and seen.cancel_requested
+    assert accepted
+    assert seen is not None
+    assert seen.status == "running"
+    assert seen.cancel_requested
     await _succeed(store, running)  # the pipeline has not seen the cancel yet
     final = await store.get(record.operation_id)
-    assert final is not None and final.status == "cancelled"
-    assert final.error is not None and final.error["code"] == "cancelled"
+    assert final is not None
+    assert final.status == "cancelled"
+    assert final.error is not None
+    assert final.error["code"] == "cancelled"
 
 
 async def terminal_is_final(h: Harness) -> None:
@@ -178,7 +185,8 @@ async def terminal_is_final(h: Harness) -> None:
     running.status = "running"
     await store.update(running)
     final = await store.get(record.operation_id)
-    assert final is not None and final.status == "succeeded"
+    assert final is not None
+    assert final.status == "succeeded"
 
 
 async def round_trip(h: Harness) -> None:
@@ -192,7 +200,8 @@ async def round_trip(h: Harness) -> None:
     expected = running
     expected.updated_at = final.updated_at
     assert final == expected
-    assert final.created_at.tzinfo is not None and final.request == REQ
+    assert final.created_at.tzinfo is not None
+    assert final.request == REQ
 
 
 async def unknown_operation(h: Harness) -> None:
@@ -209,9 +218,11 @@ async def restart_while_queued(h: Harness) -> None:
     record, _ = await _create(store)
     store = h.restart(store)
     got = await store.get(record.operation_id)
-    assert got is not None and got.status == "queued"
+    assert got is not None
+    assert got.status == "queued"
     again, created = await _create(store)
-    assert not created and again.operation_id == record.operation_id
+    assert not created
+    assert again.operation_id == record.operation_id
 
 
 async def restart_while_running(h: Harness) -> None:
@@ -223,14 +234,18 @@ async def restart_while_running(h: Harness) -> None:
     await store.request_cancel(record.operation_id)
     store = h.restart(store)
     got = await store.get(record.operation_id)
-    assert got is not None and got.status == "running" and got.cancel_requested
-    assert got.stage == "c1_plan" and got.progress == Progress(done=1, total=4)
+    assert got is not None
+    assert got.status == "running"
+    assert got.cancel_requested
+    assert got.stage == "c1_plan"
+    assert got.progress == Progress(done=1, total=4)
     await _succeed(store, running)
     final = await store.get(record.operation_id)
-    assert final is not None and final.status == "cancelled"
+    assert final is not None
+    assert final.status == "cancelled"
 
 
-SCENARIOS: list[tuple[str, Callable[[Harness], Awaitable[None]], bool]] = [
+SCENARIOS: list[tuple[str, Callable[[Harness], Coroutine[None, None, None]], bool]] = [
     ("duplicate-submit", duplicate_submit, False),
     ("conflicting-submit", conflicting_submit, False),
     ("concurrent-duplicate-submits", concurrent_duplicate_submits, False),
@@ -249,7 +264,9 @@ SCENARIOS: list[tuple[str, Callable[[Harness], Awaitable[None]], bool]] = [
     [pytest.param(fn, durable, id=name) for name, fn, durable in SCENARIOS],
 )
 def test_store_contract(
-    harness: Harness, scenario: Callable[[Harness], Awaitable[None]], needs_durable: bool
+    harness: Harness,
+    scenario: Callable[[Harness], Coroutine[None, None, None]],
+    needs_durable: bool,
 ) -> None:
     if needs_durable and not harness.durable:
         pytest.skip("restart needs a durable store")
