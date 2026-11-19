@@ -47,6 +47,16 @@ from content_gen.prompts.semantic import (
             id="banned-not-substring",
         ),
         pytest.param(
+            lambda: banned_items({"caption": "cafe\u0301 deals"}, ["café"]),
+            ("café",),
+            id="review-1-banned-nfc",
+        ),
+        pytest.param(
+            lambda: not_english({"caption": "Shop now https://shop.example.com/summer/sale/today"}),
+            (),
+            id="review-1-english-ignores-url",
+        ),
+        pytest.param(
             lambda: not_english({"caption": "This is a caption for you to share today."}),
             (),
             id="english-pass",

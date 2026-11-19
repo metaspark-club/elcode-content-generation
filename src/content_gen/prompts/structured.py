@@ -1,6 +1,7 @@
 """Schema and semantic validation with a single output-repair budget (doc 12 §3.2)."""
 
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice
@@ -8,7 +9,22 @@ from typing import cast
 
 from jsonschema import Draft202012Validator
 
+from content_gen.contracts.boundary import contract_registry
 from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
+
+# Validators retain their schema objects, so these identity keys cannot be reused.
+_VALIDATORS: dict[int, Draft202012Validator] = {}
+
+
+def _validator(schema: Mapping[str, object]) -> Draft202012Validator:
+    key = id(schema)
+    if key not in _VALIDATORS:
+        _VALIDATORS[key] = Draft202012Validator(
+            schema,
+            registry=contract_registry(),
+            format_checker=Draft202012Validator.FORMAT_CHECKER,
+        )
+    return _VALIDATORS[key]
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,24 +50,34 @@ def _reject_constant(value: str) -> object:
     raise ValueError(f"Invalid JSON constant: {value}")
 
 
+def _parse_float(value: str) -> float:
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(f"Non-finite JSON number: {value[:80]}")
+    return result
+
+
 def _validate(
     raw: str,
     validator: Draft202012Validator,
     semantic: Callable[[dict[str, object]], list[str]] | None,
 ) -> tuple[dict[str, object] | None, list[str]]:
     try:
-        parsed: object = json.loads(raw, parse_constant=_reject_constant)
+        parsed: object = json.loads(raw, parse_constant=_reject_constant, parse_float=_parse_float)
+    except RecursionError:
+        return None, ["JSON nesting too deep"]
     except ValueError as exc:
-        return None, [f"Invalid JSON: {exc}"]
+        return None, [f"Invalid JSON: {exc}"[:200]]
     if not isinstance(parsed, dict):
         return None, ["Expected a JSON object"]
     # json.loads guarantees string object keys; values remain untrusted until validation.
     value = cast(dict[str, object], parsed)
     errors = [
-        f"{error.json_path}: {error.message}" for error in islice(validator.iter_errors(value), 10)
+        f"{error.json_path[:120]}: {error.message[:200]}"
+        for error in islice(validator.iter_errors(value), 10)
     ]
     if not errors and semantic is not None:
-        errors = semantic(value)
+        errors = [error[:200] for error in semantic(value)]
     return value, errors
 
 
@@ -70,7 +96,7 @@ async def call_structured(
     the node. ModelError propagates unchanged; transport retries belong to the port,
     not this output-repair budget.
     """
-    validator = Draft202012Validator(schema)
+    validator = _validator(schema)
     original_messages = tuple(messages)
     request_messages = original_messages
     responses: list[ModelResponse] = []

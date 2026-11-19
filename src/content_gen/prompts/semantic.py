@@ -73,6 +73,7 @@ _ENGLISH_FUNCTION_WORDS = frozenset(
     ]
 )
 _WORDS = re.compile(r"[^\W\d_]+")
+_SOCIAL_TOKENS = re.compile(r"https?://\S+|www\.\S+|[@#]\w+", re.IGNORECASE)
 
 
 def unknown_ids(found: Iterable[str], allowed: Collection[str], *, label: str) -> list[str]:
@@ -95,17 +96,18 @@ def over_limits(fields: Mapping[str, str], limits: Mapping[str, int]) -> list[st
 
 
 def banned_items(texts: Mapping[str, str], banned: Iterable[str]) -> list[str]:
-    """Match whole words/phrases case-insensitively using Unicode word boundaries."""
+    """Match NFC-normalized whole words/phrases with Unicode word boundaries."""
+    normalized_banned = (unicodedata.normalize("NFC", item) for item in banned)
     patterns = [
         (item, re.compile(r"(?<!\w)" + re.escape(item) + r"(?!\w)", re.IGNORECASE))
-        for item in banned
+        for item in normalized_banned
         if item
     ]
     return [
         f"Field {name[:80]!r} contains banned item {item[:80]!r}"
         for name, text in texts.items()
         for item, pattern in patterns
-        if pattern.search(text)
+        if pattern.search(unicodedata.normalize("NFC", text))
     ]
 
 
@@ -114,13 +116,15 @@ def not_english(texts: Mapping[str, str]) -> list[str]:
 
     For 4+ words, reject >20% non-Latin letters. For 8+ words, also require
     at least 8% common English function words. Latin accents are allowed.
+    URLs, @mentions and #hashtags are excluded from word and letter counts.
     """
     errors: list[str] = []
     for name, text in texts.items():
-        words = _WORDS.findall(text.casefold())
+        prose = _SOCIAL_TOKENS.sub(" ", text)
+        words = _WORDS.findall(prose.casefold())
         if len(words) < 4:
             continue
-        letters = [letter for letter in text if letter.isalpha()]
+        letters = [letter for letter in prose if letter.isalpha()]
         non_latin = sum("LATIN" not in unicodedata.name(letter, "") for letter in letters)
         function_words = sum(word in _ENGLISH_FUNCTION_WORDS for word in words)
         if (letters and non_latin / len(letters) > 0.2) or (
