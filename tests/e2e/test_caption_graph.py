@@ -293,7 +293,10 @@ def _script(row: Scenario) -> dict[str, list[Reply]]:
                 )
             )
     if row.reaudit:
-        script["caption.claim_auditor"].append(Reply.json({"audits": [_audit("A2")]}))
+        # #65 decision: the re-audit covers the full set with the edited A2 swapped in.
+        script["caption.claim_auditor"].append(
+            Reply.json({"audits": [_audit(text.angle) for text in COPY]})
+        )
     return script
 
 
