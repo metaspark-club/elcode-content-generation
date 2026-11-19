@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .core import Context, Rendered, RenderInput, mapping, records, sequence
+from .core import BlockLine, Context, Rendered, RenderInput, mapping, records, sequence
 
 
 def format_size(ctx: Context, path: str) -> str:
@@ -14,7 +14,7 @@ def format_size(ctx: Context, path: str) -> str:
 
 def visual_identity(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    lines = []
+    lines: list[BlockLine] = []
     for index, colour in enumerate(records(ctx.get("s6.colours"))):
         path = f"s6.colours[{index}]"
         text = ctx.show(path + ".name")
@@ -23,7 +23,7 @@ def visual_identity(inp: RenderInput) -> Rendered:
         text += " (" + ctx.show(path + ".role")
         if "share" in colour:
             text += "; " + ctx.show(path + ".share") + "% of use"
-        lines.append("Colour: " + text + ")")
+        lines.append(ctx.annotate("Colour: " + text + ")", path))
     for index, logo in enumerate(records(ctx.get("s6.logos"))):
         path = f"s6.logos[{index}]"
         text = f"Logo: {ctx.show(path + '.asset_id')} ({ctx.show(path + '.variant')}"
@@ -33,7 +33,7 @@ def visual_identity(inp: RenderInput) -> Rendered:
             text += "; minimum size " + ctx.show(path + ".min_size")
         if "clear_space" in logo:
             text += "; clear space " + ctx.show(path + ".clear_space")
-        lines.append(text + ")")
+        lines.append(ctx.annotate(text + ")", path))
     for index, font in enumerate(records(ctx.get("s6.fonts"))):
         path = f"s6.fonts[{index}]"
         text = f"Font: {ctx.show(path + '.family')} ({ctx.show(path + '.role')}"
@@ -46,7 +46,7 @@ def visual_identity(inp: RenderInput) -> Rendered:
             text += "; " + ctx.show(path + ".asset_id")
         if font.get("licence"):
             text += "; licensed under " + ctx.show(path + ".licence")
-        lines.append(text + ")")
+        lines.append(ctx.annotate(text + ")", path))
     lines.extend(
         ctx.lines(
             [
@@ -79,11 +79,14 @@ def visual_identity(inp: RenderInput) -> Rendered:
             )
         if grid.get("text_safe_zones"):
             parts.append("reserve " + ctx.show("s6.layout.grid.text_safe_zones"))
-        lines.append("Grid: " + "; ".join(parts))
+        lines.append(ctx.annotate("Grid: " + "; ".join(parts), "s6.layout.grid"))
     if ctx.get("s6.layout.hierarchy"):
         lines.append(
-            f"Hierarchy: {ctx.show('s6.layout.hierarchy.guidance')} "
-            f"Maximum {ctx.show('s6.layout.hierarchy.max_words')} words."
+            ctx.annotate(
+                f"Hierarchy: {ctx.show('s6.layout.hierarchy.guidance')} "
+                f"Maximum {ctx.show('s6.layout.hierarchy.max_words')} words.",
+                "s6.layout.hierarchy",
+            )
         )
     lines.extend(
         ctx.lines(
@@ -98,13 +101,17 @@ def visual_identity(inp: RenderInput) -> Rendered:
         )
     )
     for index, _ in enumerate(records(ctx.get("s6.formats"))):
-        lines.append("Format: " + format_size(ctx, f"s6.formats[{index}]"))
+        lines.append(
+            ctx.annotate(
+                "Format: " + format_size(ctx, f"s6.formats[{index}]"), f"s6.formats[{index}]"
+            )
+        )
     for index, character in enumerate(records(ctx.get("s6.characters"))):
         path = f"s6.characters[{index}]"
         text = f"Character: {ctx.show(path + '.name')} ({ctx.show(path + '.asset_ids')}"
         if character.get("allowed_uses"):
             text += "; use for " + ctx.show(path + ".allowed_uses")
-        lines.append(text + ")")
+        lines.append(ctx.annotate(text + ")", path))
     lines.extend(
         ctx.lines(
             [
@@ -120,11 +127,14 @@ def visual_identity(inp: RenderInput) -> Rendered:
             text += ": take " + ctx.show(path + ".take")
         if reference.get("avoid"):
             text += "; avoid " + ctx.show(path + ".avoid")
-        lines.append(text)
+        lines.append(ctx.annotate(text, path))
     for index, _ in enumerate(records(ctx.get("s6.pillar_visuals"))):
         path = f"s6.pillar_visuals[{index}]"
         lines.append(
-            f"Pillar visual {ctx.show(path + '.pillar_id')}: {ctx.show(path + '.treatment')}"
+            ctx.annotate(
+                f"Pillar visual {ctx.show(path + '.pillar_id')}: {ctx.show(path + '.treatment')}",
+                path,
+            )
         )
     accessibility = mapping(ctx.get("s6.accessibility"))
     if accessibility:
@@ -133,7 +143,7 @@ def visual_identity(inp: RenderInput) -> Rendered:
             parts.append("minimum contrast " + ctx.show("s6.accessibility.min_contrast") + ":1")
         if "min_text_size" in accessibility:
             parts.append("minimum text size " + ctx.show("s6.accessibility.min_text_size"))
-        lines.append("Accessibility: " + "; ".join(parts))
+        lines.append(ctx.annotate("Accessibility: " + "; ".join(parts), "s6.accessibility"))
     lines.extend(
         ctx.lines(
             [

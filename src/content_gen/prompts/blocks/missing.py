@@ -85,8 +85,18 @@ def _status(ctx: Context, key: str, paths: set[str]) -> str:
         if len(subfields) > 4:
             detail += f", +{len(subfields) - 4} more"
         return f"partly proposed ({detail})"
-    if any(ctx.get(path) in ("", [], {}) for path in paths):
-        return "empty"
+    empty = sorted(
+        {
+            re.sub(r"\[\d+\]", "", path[len(key) :]).lstrip(".") or "entries"
+            for path in paths
+            if ctx.get(path) in ("", [], {})
+        }
+    )
+    if empty:
+        detail = ", ".join(empty[:4])
+        if len(empty) > 4:
+            detail += f", +{len(empty) - 4} more"
+        return f"partly empty ({detail})"
     # A non-empty value on the explicit gap list still lacks confirmed context.
     return "missing"
 

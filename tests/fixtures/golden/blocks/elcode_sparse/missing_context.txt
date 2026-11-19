@@ -1,6 +1,6 @@
 <missing_context>
 p.constraints.competitor_policy: proposed only (be conservative; make no claims beyond the ledger)
-p.constraints.legal: empty (be conservative; make no claims beyond the ledger)
+p.constraints.legal: partly empty (disclaimers) (be conservative; make no claims beyond the ledger)
 p.constraints.people_privacy: proposed only (be conservative; make no claims beyond the ledger)
 s4.offers: empty (do not mention any offer, price or promotion)
 s5.topics.avoid: proposed only (be conservative; make no claims beyond the ledger)

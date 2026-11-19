@@ -1,9 +1,22 @@
 <evidence>
-<untrusted_evidence>
-passage_elcode_01 (src_elcode_doc12/2.8 profile): ElCode is a collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.
-passage_elcode_02 (src_elcode_doc12/2.8 offer): The network assembles multidisciplinary teams for clients. EL-OS is software built around a client’s needs.
-passage_elcode_03 (src_elcode_doc12/2.8 glossary): Elco connects people and resources. The name refers to both the spider character and the project-lead role.
-passage_elcode_04 (src_elcode_doc12/2.8 glossary): EL-OS is described as modular, expandable custom software. That description does not establish licence or ownership terms.
-passage_elcode_05 (src_elcode_doc12/2.8 segment A): Small businesses and independent entrepreneurs look for websites, custom software, automation and marketing strategy without building a large team.
+<untrusted_evidence id="passage_elcode_01">
+Source: src_elcode_doc12/2.8 profile
+Passage: ElCode is a collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.
+</untrusted_evidence>
+<untrusted_evidence id="passage_elcode_02">
+Source: src_elcode_doc12/2.8 offer
+Passage: The network assembles multidisciplinary teams for clients. EL-OS is software built around a client’s needs.
+</untrusted_evidence>
+<untrusted_evidence id="passage_elcode_03">
+Source: src_elcode_doc12/2.8 glossary
+Passage: Elco connects people and resources. The name refers to both the spider character and the project-lead role.
+</untrusted_evidence>
+<untrusted_evidence id="passage_elcode_04">
+Source: src_elcode_doc12/2.8 glossary
+Passage: EL-OS is described as modular, expandable custom software. That description does not establish licence or ownership terms.
+</untrusted_evidence>
+<untrusted_evidence id="passage_elcode_05">
+Source: src_elcode_doc12/2.8 segment A
+Passage: Small businesses and independent entrepreneurs look for websites, custom software, automation and marketing strategy without building a large team.
 </untrusted_evidence>
 </evidence>

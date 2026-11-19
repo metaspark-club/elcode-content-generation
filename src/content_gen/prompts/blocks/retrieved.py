@@ -2,45 +2,31 @@
 
 from __future__ import annotations
 
-from .core import (
-    Context,
-    Rendered,
-    RenderInput,
-    _untrusted,
-    eligible,
-    records,
-    source_text,
-    strings,
-)
+from .core import BlockLine, Context, Rendered, RenderInput, records, source_text
 
 
 def fact_ledger(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    chosen = inp.selection.fact_ids
     lines = []
-    excluded = []
-    for fact in records(ctx.get("fact_ledger")):
-        real_id = str(fact["fact_id"])
-        display = ctx.fact_ids[real_id]
-        if not eligible(fact):
-            # Deliberately no statement, type or source from private facts.
-            excluded.append(display)
-            continue
-        always_on = fact.get("always_on") is True or any(
-            key.startswith("p.constraints.legal") for key in strings(fact.get("linked_fields"))
-        )
-        if chosen is not None and real_id not in chosen and not always_on:
-            continue
-        ctx.aliases[display] = real_id
+    for fact in ctx.facts:
+        display = ctx.reference(str(fact["fact_id"]))
         line = f"{display} [{fact['type']}] {fact['statement']} ({source_text(fact['source'])})"
         if fact.get("public_use") == "conditional":
             condition = fact.get("condition")
             if not isinstance(condition, str) or not condition.strip():
-                raise ValueError(f"Conditional fact {real_id} requires a public-use condition")
+                raise ValueError(
+                    f"Conditional fact {fact['fact_id']} requires a public-use condition"
+                )
             line += f"; public use only when: {condition}"
         if fact.get("type") == "claim_of_belief":
             line += "; messaging/belief only, not a measurable fact"
         lines.append(line)
+    withheld_ids = {str(fact["fact_id"]) for fact in ctx.withheld}
+    excluded = [
+        ctx.reference(str(fact["fact_id"]))
+        for fact in records(ctx.get("fact_ledger"))
+        if fact["fact_id"] in withheld_ids
+    ]
     if excluded:
         lines.append(f"({', '.join(excluded)} excluded: public_use=no / not confirmed)")
     return ctx.finish("fact_ledger", lines)
@@ -48,16 +34,18 @@ def fact_ledger(inp: RenderInput) -> Rendered:
 
 def learned_rules(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    lines = []
+    lines: list[BlockLine] = []
     for index, rule in enumerate(records(ctx.get("learned_rules"))[:8], 1):
         if rule.get("status", "active") != "active":
             continue
-        display = f"L-{index}"
-        ctx.aliases[display] = str(rule.get("rule_id", rule.get("id", index)))
+        display = ctx.reference(str(rule.get("rule_id", rule.get("id", index))))
         path = f"learned_rules[{index - 1}]"
         lines.append(
-            f"{display} (evidence {ctx.show(path + '.evidence_count')}, "
-            f"confidence {ctx.show(path + '.confidence')}): {ctx.show(path + '.text')}"
+            ctx.annotate(
+                f"{display} (evidence {ctx.show(path + '.evidence_count')}, "
+                f"confidence {ctx.show(path + '.confidence')}): {ctx.show(path + '.text')}",
+                path,
+            )
         )
     return ctx.finish(
         "learned_rules",
@@ -67,7 +55,7 @@ def learned_rules(inp: RenderInput) -> Rendered:
 
 def exemplars(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    lines = []
+    lines: list[BlockLine] = []
     counts = {"+": 0, "-": 0}
     for index, item in enumerate(records(ctx.get("exemplars"))):
         polarity = str(item["polarity"])
@@ -75,43 +63,73 @@ def exemplars(inp: RenderInput) -> Rendered:
             3 if polarity == "+" else 1
         ):
             continue
-        counts[polarity] += 1
         path = f"exemplars[{index}]"
-        lines.append(f"{item['post_id']} ({polarity}): {ctx.show(path + '.caption')}")
-        lines.append(ctx.line("Reason", path + ".reason"))
+        payload = "\n".join(
+            [
+                ctx.annotate("Caption: " + ctx.show(path + ".caption"), path + ".caption").render(),
+                ctx.annotate("Reason: " + ctx.show(path + ".reason"), path + ".reason").render(),
+            ]
+        )
+        wrapped = ctx.untrusted(
+            "document", payload, attrs={"id": str(item["post_id"]), "polarity": polarity}
+        )
+        if wrapped.text:
+            counts[polarity] += 1
+            lines.append(wrapped)
     return ctx.finish("exemplars", lines)
 
 
 def recent_posts(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
     posts = list(enumerate(records(ctx.get("recent_posts"))))
-    # Stable tie-break when dates match; snapshot list order need not be chronological.
     posts.sort(key=lambda pair: (str(pair[1]["date"]), str(pair[1]["post_id"])), reverse=True)
-    lines = []
+    lines: list[BlockLine] = []
     for index, item in posts[:10]:
         path = f"recent_posts[{index}]"
-        lines.append(
-            f"{item['post_id']} ({ctx.show(path + '.date')}, "
-            f"{ctx.show(path + '.pillar_id')}, {ctx.show(path + '.hook_style')} hook): "
-            f"{ctx.show(path + '.first_line')}"
+        payload = ctx.untrusted(
+            "document",
+            "First line: " + ctx.show(path + ".first_line"),
+            path + ".first_line",
+            attrs={"id": str(item["post_id"])},
         )
+        if not payload.text:
+            continue
+        lines.append(
+            ctx.annotate(
+                f"{item['post_id']} ({ctx.show(path + '.date')}, "
+                f"{ctx.show(path + '.pillar_id')}, {ctx.show(path + '.hook_style')} hook)",
+                path + ".date",
+                path + ".pillar_id",
+                path + ".hook_style",
+            )
+        )
+        lines.append(payload)
     return ctx.finish("recent_posts", lines)
 
 
 def evidence(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    lines = []
-    for index, item in enumerate(records(ctx.get("retrieval_candidates.passages"))[:5]):
+    lines: list[BlockLine] = []
+    for index, item in enumerate(records(ctx.get("retrieval_candidates.passages"))):
+        if not ctx.passage_allowed(item):
+            continue
         path = f"retrieval_candidates.passages[{index}]"
         lines.append(
-            f"{item['passage_id']} ({source_text(item['source'])}): {ctx.show(path + '.text')}"
+            ctx.untrusted(
+                "evidence",
+                f"Source: {source_text(item['source'])}\nPassage: {ctx.show(path + '.text')}",
+                path,
+                attrs={"id": str(item["passage_id"])},
+            )
         )
-    return ctx.finish("evidence", [_untrusted("evidence", "\n".join(lines) or "none supplied")])
+        if len(lines) == 5:
+            break
+    return ctx.finish("evidence", lines)
 
 
 def assets(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
-    lines = []
+    lines: list[BlockLine] = []
     for kind in ("photos", "logos"):
         for index, item in enumerate(records(ctx.get("retrieval_candidates." + kind))):
             path = f"retrieval_candidates.{kind}[{index}]"
@@ -120,10 +138,16 @@ def assets(inp: RenderInput) -> Rendered:
                 details.append(ctx.show(path + ".mood"))
             if item.get("flags"):
                 details.append("flags " + ctx.show(path + ".flags"))
-            consent = "consent recorded" if item.get("people_consent") == "yes" else "no people"
-            details.append(ctx.mark(consent, path + ".people_consent"))
+            details.append(
+                "consent recorded" if item.get("people_consent") == "yes" else "no people"
+            )
             lines.append(
-                f"{item['asset_id']} ({'; '.join(details)}): {ctx.show(path + '.description')}"
+                ctx.untrusted(
+                    "document",
+                    f"{'; '.join(details)}: {ctx.show(path + '.description')}",
+                    path,
+                    attrs={"id": str(item["asset_id"])},
+                )
             )
     return ctx.finish("assets", lines)
 
@@ -134,6 +158,6 @@ def user_request(inp: RenderInput) -> Rendered:
         "user_request",
         [
             "Priority: rank 3; subject to core rules and hard constraints.",
-            "Request: " + inp.selection.brief,
+            ctx.untrusted("note", "Request: " + inp.selection.brief),
         ],
     )

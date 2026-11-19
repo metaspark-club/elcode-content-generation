@@ -1,12 +1,42 @@
 <recent_posts>
-post_elcode_recent_1 (2026-11-17, pillar_elcode_p1, direct hook): Start from the work people actually do. (proposed)
-post_elcode_recent_2 (2026-11-15, pillar_elcode_p3, question hook): Who needs to be in the room for this problem? (proposed)
-post_elcode_recent_3 (2026-11-13, pillar_elcode_p2, direct hook): Change a piece without starting with a blank page. (proposed)
-post_elcode_recent_4 (2026-11-11, pillar_elcode_p4, story hook): A good handover starts before the handover meeting. (proposed)
-post_elcode_recent_5 (2026-11-09, pillar_elcode_p5, contrarian hook): The default is not a requirement. (proposed)
-post_elcode_recent_6 (2026-11-07, pillar_elcode_p3, direct hook): A project lead connects the work as well as the people. (proposed)
-post_elcode_recent_7 (2026-11-05, pillar_elcode_p1, question hook): Where do you step outside the tool to get the job done? (proposed)
-post_elcode_recent_8 (2026-11-03, pillar_elcode_p2, story hook): Imagine the handoff between an order and the work it starts. (proposed)
-post_elcode_recent_9 (2026-11-01, pillar_elcode_p5, direct hook): Leave one space on the plan for a different idea. (proposed)
-post_elcode_recent_10 (2026-10-30, pillar_elcode_p4, question hook): What skill would you bring to a team that is just forming? (proposed)
+post_elcode_recent_1 (2026-11-17, pillar_elcode_p1, direct hook) (proposed)
+<untrusted_document id="post_elcode_recent_1">
+First line: Start from the work people actually do. (proposed)
+</untrusted_document>
+post_elcode_recent_2 (2026-11-15, pillar_elcode_p3, question hook) (proposed)
+<untrusted_document id="post_elcode_recent_2">
+First line: Who needs to be in the room for this problem? (proposed)
+</untrusted_document>
+post_elcode_recent_3 (2026-11-13, pillar_elcode_p2, direct hook) (proposed)
+<untrusted_document id="post_elcode_recent_3">
+First line: Change a piece without starting with a blank page. (proposed)
+</untrusted_document>
+post_elcode_recent_4 (2026-11-11, pillar_elcode_p4, story hook) (proposed)
+<untrusted_document id="post_elcode_recent_4">
+First line: A good handover starts before the handover meeting. (proposed)
+</untrusted_document>
+post_elcode_recent_5 (2026-11-09, pillar_elcode_p5, contrarian hook) (proposed)
+<untrusted_document id="post_elcode_recent_5">
+First line: The default is not a requirement. (proposed)
+</untrusted_document>
+post_elcode_recent_6 (2026-11-07, pillar_elcode_p3, direct hook) (proposed)
+<untrusted_document id="post_elcode_recent_6">
+First line: A project lead connects the work as well as the people. (proposed)
+</untrusted_document>
+post_elcode_recent_7 (2026-11-05, pillar_elcode_p1, question hook) (proposed)
+<untrusted_document id="post_elcode_recent_7">
+First line: Where do you step outside the tool to get the job done? (proposed)
+</untrusted_document>
+post_elcode_recent_8 (2026-11-03, pillar_elcode_p2, story hook) (proposed)
+<untrusted_document id="post_elcode_recent_8">
+First line: Imagine the handoff between an order and the work it starts. (proposed)
+</untrusted_document>
+post_elcode_recent_9 (2026-11-01, pillar_elcode_p5, direct hook) (proposed)
+<untrusted_document id="post_elcode_recent_9">
+First line: Leave one space on the plan for a different idea. (proposed)
+</untrusted_document>
+post_elcode_recent_10 (2026-10-30, pillar_elcode_p4, question hook) (proposed)
+<untrusted_document id="post_elcode_recent_10">
+First line: What skill would you bring to a team that is just forming? (proposed)
+</untrusted_document>
 </recent_posts>

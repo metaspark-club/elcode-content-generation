@@ -1,3 +1,3 @@
 <missing_context>
-p.constraints.legal: empty (be conservative; make no claims beyond the ledger)
+p.constraints.legal: partly empty (disclaimers) (be conservative; make no claims beyond the ledger)
 </missing_context>

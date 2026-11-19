@@ -1,26 +1,74 @@
 <assets>
-asset_elcode_photo_01 (photo; precise; no people): Blank cards linked by orange thread on a grey worktable. (proposed)
-asset_elcode_photo_02 (photo; collaborative; flags people; consent recorded): Two consenting collaborators reviewing blank-backed sketches at a white wall. (proposed)
-asset_elcode_photo_03 (photo; inventive; no people): Three grey paper shapes joined by one orange tab. (proposed)
-asset_elcode_photo_04 (photo; practical; no people): Laptop turned away from the camera beside a clean sketchbook. (proposed)
-asset_elcode_photo_05 (photo; quiet; no people): Frosted window light across an unmarked drafting surface. (proposed)
-asset_elcode_photo_06 (photo; curious; no people): Orange clips arranged around a single white card on charcoal felt. (proposed)
-asset_elcode_photo_07 (photo; precise; no people): Wood cubes in a staggered stack with one open slot. (proposed)
-asset_elcode_photo_08 (photo; focused; flags people; consent recorded): A consenting collaborator places a square on a tabletop workflow. (proposed)
-asset_elcode_photo_09 (photo; inventive; no people): White paper folded into an accordion against a matte black surface. (proposed)
-asset_elcode_photo_10 (photo; quiet; no people): A close crop of an orange seam joining two panels of felt. (proposed)
-asset_elcode_photo_11 (photo; collaborative; no people): Empty stools curved around a shared desk by a tall window. (proposed)
-asset_elcode_photo_12 (photo; curious; no people): Loose orange cord crossing a blank grid of squares on a pinboard. (proposed)
-asset_elcode_photo_13 (photo; focused; no people): Two pencils pointing at the same blank square on white paper. (proposed)
-asset_elcode_photo_14 (photo; precise; no people): Movable paper tiles beside a plain orange ruler. (proposed)
-asset_elcode_photo_15 (photo; quiet; no people): Soft shadows of interlocking brackets on a concrete wall. (proposed)
-asset_elcode_photo_16 (photo; methodical; no people): Clean whiteboard with four unlabelled nodes in orange marker. (proposed)
-asset_elcode_photo_17 (photo; open; no people): Empty meeting chairs by a table of scattered cards. (proposed)
-asset_elcode_photo_18 (photo; inventive; no people): Orange tracing paper layered over a grey grid. (proposed)
-asset_elcode_photo_19 (photo; practical; no people): An unbranded grey case split into removable compartments. (proposed)
-asset_elcode_photo_20 (photo; thoughtful; no people): Plain dark sketchbook half-open on a sunlit studio shelf. (proposed)
-asset_elcode_logo (logo; no people): Black ElCode wordmark with an orange connector. (proposed)
-asset_elcode_logo_reversed (logo; no people): White ElCode wordmark for dark backgrounds. (proposed)
-asset_elcode_logo_elco (logo; no people): Elco spider character mark with fine line legs. (proposed)
-asset_elcode_logo_el_os (logo; no people): Black EL-OS wordmark with a modular symbol. (proposed)
+<untrusted_document id="asset_elcode_photo_01">
+photo; precise; no people: Blank cards linked by orange thread on a grey worktable. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_02">
+photo; collaborative; flags people; consent recorded: Two consenting collaborators reviewing blank-backed sketches at a white wall. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_03">
+photo; inventive; no people: Three grey paper shapes joined by one orange tab. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_04">
+photo; practical; no people: Laptop turned away from the camera beside a clean sketchbook. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_05">
+photo; quiet; no people: Frosted window light across an unmarked drafting surface. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_06">
+photo; curious; no people: Orange clips arranged around a single white card on charcoal felt. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_07">
+photo; precise; no people: Wood cubes in a staggered stack with one open slot. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_08">
+photo; focused; flags people; consent recorded: A consenting collaborator places a square on a tabletop workflow. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_09">
+photo; inventive; no people: White paper folded into an accordion against a matte black surface. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_10">
+photo; quiet; no people: A close crop of an orange seam joining two panels of felt. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_11">
+photo; collaborative; no people: Empty stools curved around a shared desk by a tall window. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_12">
+photo; curious; no people: Loose orange cord crossing a blank grid of squares on a pinboard. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_13">
+photo; focused; no people: Two pencils pointing at the same blank square on white paper. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_14">
+photo; precise; no people: Movable paper tiles beside a plain orange ruler. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_15">
+photo; quiet; no people: Soft shadows of interlocking brackets on a concrete wall. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_16">
+photo; methodical; no people: Clean whiteboard with four unlabelled nodes in orange marker. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_17">
+photo; open; no people: Empty meeting chairs by a table of scattered cards. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_18">
+photo; inventive; no people: Orange tracing paper layered over a grey grid. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_19">
+photo; practical; no people: An unbranded grey case split into removable compartments. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_photo_20">
+photo; thoughtful; no people: Plain dark sketchbook half-open on a sunlit studio shelf. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_logo">
+logo; no people: Black ElCode wordmark with an orange connector. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_logo_reversed">
+logo; no people: White ElCode wordmark for dark backgrounds. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_logo_elco">
+logo; no people: Elco spider character mark with fine line legs. (proposed)
+</untrusted_document>
+<untrusted_document id="asset_elcode_logo_el_os">
+logo; no people: Black EL-OS wordmark with a modular symbol. (proposed)
+</untrusted_document>
 </assets>

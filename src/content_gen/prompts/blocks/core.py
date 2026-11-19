@@ -6,11 +6,27 @@ import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from html import escape
+from itertools import pairwise
 from types import MappingProxyType
 from typing import cast
 
+from content_gen.prompts.untrusted import UntrustedKind, wrap_untrusted
+
 VERSION = "1.0.0"
-_PROPOSED = "\x00proposed\x00"
+_DISPLAY_ID = re.compile(r"\b(?:F-\d+|M\d+|CTA\d+|L-\d+)\b")
+
+
+@dataclass(frozen=True)
+class Line:
+    text: str
+    proposed: bool = False
+    final: bool = False  # XML-escaped untrusted payload; never rewrite it.
+
+    def render(self) -> str:
+        return self.text + (" (proposed)" if self.proposed else "")
+
+
+BlockLine = str | Line
 
 
 @dataclass(frozen=True)
@@ -129,12 +145,44 @@ class Context:
         self.fields = mapping(inp.snapshot.get("fields"))
         self.proposed = frozenset(strings(inp.snapshot.get("proposed_keys")))
         self.fact_ids = fact_aliases(inp)
-        self.public_ids = {
-            str(fact["fact_id"])
-            for fact in records(inp.snapshot.get("fact_ledger"))
-            if eligible(fact)
-        }
+        ledger = records(inp.snapshot.get("fact_ledger"))
+        candidates = mapping(inp.snapshot.get("retrieval_candidates"))
+        all_facts = ledger + records(candidates.get("facts"))
+        denied = {str(fact["fact_id"]) for fact in all_facts if not eligible(fact)}
+        self.withheld = [fact for fact in all_facts if str(fact["fact_id"]) in denied]
+        # One selected eligible set drives both ledger lines and every citation.
+        chosen = inp.selection.fact_ids
+        self.facts = tuple(
+            fact
+            for fact in ledger
+            if str(fact["fact_id"]) not in denied
+            and eligible(fact)
+            and (
+                chosen is None
+                or fact["fact_id"] in chosen
+                or fact.get("always_on") is True
+                or any(
+                    key.startswith("p.constraints.legal")
+                    for key in strings(fact.get("linked_fields"))
+                )
+            )
+        )
+        self.public_ids = frozenset(str(fact["fact_id"]) for fact in self.facts)
+        self.allocations = {real_id: display for real_id, display in self.fact_ids.items()}
+        for key, prefix, id_key in (
+            ("s4.key_messages", "M", "id"),
+            ("s4.ctas", "CTA", "id"),
+            ("learned_rules", "L-", "rule_id"),
+        ):
+            for index, item in enumerate(records(self.get(key)), 1):
+                real_id = str(item.get(id_key, item.get("id", index)))
+                self.allocations[real_id] = f"{prefix}{index}"
         self.aliases: dict[str, str] = {}
+        self._private_phrases = (
+            set().union(*(_content_pairs(str(fact["statement"])) for fact in self.withheld))
+            if self.withheld
+            else set()
+        )
 
     def get(self, path: str) -> object:
         # Snapshot fields have dotted literal keys; suffixes use JSON-style paths.
@@ -157,9 +205,93 @@ class Context:
     def is_proposed(self, path: str) -> bool:
         return any(path == key or path.startswith((key + ".", key + "[")) for key in self.proposed)
 
+    def annotate(self, text: str, *paths: str) -> Line:
+        return Line(
+            text,
+            any(
+                self.is_proposed(path)
+                or any(key.startswith((path + ".", path + "[")) for key in self.proposed)
+                for path in paths
+            ),
+        )
+
     def mark(self, text: str, path: str) -> str:
-        # Keep proposal metadata separate until complete lines are assembled.
-        return text + (_PROPOSED if self.is_proposed(path) else "")
+        # Only the tone line deliberately retains one marker per dial.
+        return self.annotate(text, path).render()
+
+    def supports(self, ids: Iterable[str]) -> bool:
+        return set(ids) <= self.public_ids
+
+    def allowed(self, path: str) -> bool:
+        match = re.match(r"(.+?\[\d+\])", path)
+        if match:
+            item = mapping(self.get(match[1]))
+            ids = strings(item.get("fact_ids")) + strings(item.get("linked_proof"))
+            if item.get("fact_id"):
+                ids.append(str(item["fact_id"]))
+            if ids:
+                return self.supports(ids)
+        if path in (
+            "s4.value_prop",
+            "s4.positioning.statement",
+            "s4.positioning.category",
+            "s4.differentiators",
+            "s4.promise",
+        ):
+            return self.supports(str(item["fact_id"]) for item in records(self.get("s4.rtb")))
+        linked = [
+            str(fact["fact_id"])
+            for fact in self.withheld
+            if any(
+                path == key or path.startswith((key + ".", key + "["))
+                for key in strings(fact.get("linked_fields"))
+                if "[" in key or "[" not in path
+            )
+        ]
+        return not linked
+
+    def blocked_text(self, text: str) -> bool:
+        # Legacy projections can duplicate a claim without carrying its links.
+        # Fail closed on verbatim claims and shared distinctive word pairs,
+        # including singular/plural variants (e.g. multidisciplinary team[s]).
+        return any(
+            str(fact["statement"]).casefold() in text.casefold() for fact in self.withheld
+        ) or bool(_content_pairs(text) & self._private_phrases)
+
+    def passage_allowed(self, passage: Mapping[str, object]) -> bool:
+        if passage.get("instruction_like") is True or self.blocked_text(
+            str(passage.get("text", ""))
+        ):
+            return False
+        evidence_ids = set(strings(passage.get("evidence_ids")))
+        source = mapping(passage.get("source"))
+        for fact in self.withheld:
+            links = {str(fact["fact_id"]), *strings(fact.get("evidence_ids"))}
+            if evidence_ids & links:
+                return False
+            fact_source = mapping(fact.get("source"))
+            if fact_source and source.get("source_id") == fact_source.get("source_id"):
+                return False
+        return self.supports(strings(passage.get("fact_ids")))
+
+    def reference(self, real_id: str) -> str:
+        display = self.allocations[real_id]
+        self.aliases[display] = real_id
+        return display
+
+    def untrusted(
+        self,
+        kind: UntrustedKind,
+        text: str,
+        *paths: str,
+        attrs: Mapping[str, str] | None = None,
+    ) -> Line:
+        if self.blocked_text(text):
+            return Line("", final=True)
+        # Finish proposal annotation BEFORE the central wrapper removes controls
+        # and XML-escapes the final payload. No string rewriting follows it.
+        payload = self.annotate(text, *paths).render()
+        return Line(wrap_untrusted(kind, payload, attrs=attrs), final=True)
 
     def show(self, path: str, *, value: object = None) -> str:
         data = self.get(path) if value is None else value
@@ -173,50 +305,43 @@ class Context:
                 for index, item in enumerate(sequence(data))
             )
         if isinstance(data, bool):
-            return self.mark("yes" if data else "no", path)
-        text = f"{data:,}" if isinstance(data, int | float) else str(data)
-        return self.mark(text, path)
+            return "yes" if data else "no"
+        return f"{data:,}" if isinstance(data, int | float) else str(data)
 
-    def line(self, label: str, path: str) -> str:
-        return f"{label}: {self.show(path)}"
+    def line(self, label: str, path: str) -> Line:
+        if not self.allowed(path):
+            return Line("")
+        return self.annotate(f"{label}: {self.show(path)}", path)
 
-    def lines(self, fields: Iterable[tuple[str, str]]) -> list[str]:
+    def lines(self, fields: Iterable[tuple[str, str]]) -> list[BlockLine]:
         return [self.line(label, path) for label, path in fields if self.get(path) is not None]
 
     def cite(self, ids: Iterable[str]) -> str:
-        citations = []
-        for real_id in ids:
-            if real_id in self.public_ids:
-                display = self.fact_ids[real_id]
-                self.aliases[display] = real_id
-                citations.append(f"[{display}]")
-        return " ".join(citations)
+        real_ids = tuple(ids)
+        if not self.supports(real_ids):
+            return ""
+        return " ".join(f"[{self.reference(real_id)}]" for real_id in real_ids)
 
-    def finish(self, name: str, lines: Iterable[str], **attrs: str) -> Rendered:
+    def finish(self, name: str, lines: Iterable[BlockLine], **attrs: str) -> Rendered:
         attributes = "".join(
             f' {key}="{escape(value, quote=True)}"' for key, value in sorted(attrs.items())
         )
         rendered_lines = []
-        for line in lines:
-            if line.startswith(("Tone:", "Extra tone:")):
-                rendered_lines.append(line.replace(_PROPOSED, " (proposed)"))
-            else:
-                rendered_lines.append(
-                    line.replace(_PROPOSED, "").rstrip()
-                    + (" (proposed)" if _PROPOSED in line else "")
-                )
+        for item in lines:
+            line = item if isinstance(item, Line) else Line(item)
+            if line.text and (line.final or not self.blocked_text(line.text)):
+                rendered_lines.append(line.render())
         body = "\n".join(rendered_lines) or "none supplied"
-        # Defence in depth: withheld ledger text can also be duplicated in fields,
-        # passages, exemplars or the brief. Never leak it through another block.
-        candidates = mapping(self.inp.snapshot.get("retrieval_candidates"))
-        facts = records(self.inp.snapshot.get("fact_ledger")) + records(candidates.get("facts"))
-        withheld = sorted(
-            {str(fact["statement"]) for fact in facts if not eligible(fact)},
-            key=lambda statement: (-len(statement), statement),
-        )
-        for statement in withheld:
-            if statement:
-                body = body.replace(statement, "[withheld fact]")
+        # Include aliases mentioned in source locators and exclusion notes too.
+        known = {display: real_id for real_id, display in self.allocations.items()}
+        for display in _DISPLAY_ID.findall(body):
+            if display not in known:
+                raise ValueError(f"Unresolvable display id: {display}")
+            self.aliases[display] = known[display]
+        if any(
+            known[display] not in self.public_ids for display in re.findall(r"\[(F-\d+)\]", body)
+        ):
+            raise ValueError("Fact citation is not in the rendered ledger")
         return Rendered(
             name,
             VERSION,
@@ -232,7 +357,14 @@ def selected(ctx: Context, key: str, real_id: str | None) -> tuple[str, Mapping[
     return key, {}
 
 
-def _untrusted(tag: str, text: str) -> str:
-    """Local containment only; #54 owns the central injection policy."""
-    safe = re.sub(r"</untrusted_", "&lt;/untrusted_", text, flags=re.IGNORECASE)
-    return f"<untrusted_{tag}>\n{safe}\n</untrusted_{tag}>"
+def _content_pairs(text: str) -> set[tuple[str, str]]:
+    words = [
+        word.removesuffix("s") if len(word) > 4 else word
+        for word in re.findall(r"[a-z]+", text.casefold())
+    ]
+    common = {"that", "this", "their", "with", "from", "around", "have", "will", "your"}
+    return {
+        (left, right)
+        for left, right in pairwise(words)
+        if len(left) >= 4 and len(right) >= 4 and left not in common and right not in common
+    }
