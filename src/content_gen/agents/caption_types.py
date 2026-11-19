@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from collections.abc import Sequence
+from dataclasses import InitVar, dataclass
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict
@@ -88,16 +90,28 @@ class CaptionSet:
     candidates: tuple[CaptionCandidate, ...]
     warnings: tuple[str, ...]
     needs_input: tuple[str, ...]
+    expected_angles: InitVar[Sequence[str] | None] = None
 
-    def __post_init__(self) -> None:
+    def __post_init__(self, expected_angles: Sequence[str] | None) -> None:
         if len(self.candidates) != 3:
             raise ValueError("C3 must return exactly three caption candidates")
+        angles = tuple(candidate.angle_id for candidate in self.candidates)
+        if len(set(angles)) != len(angles) or any(
+            not angle or any(character.isspace() for character in angle) for angle in angles
+        ):
+            raise ValueError("Caption angle ids must be nonempty, unique and contain no whitespace")
+        if expected_angles is None:
+            if any(re.fullmatch(r"A[1-9]", angle) is None for angle in angles):
+                raise ValueError("Caption angle ids must match A[1-9]")
+        elif len(expected_angles) != len(angles) or set(angles) != set(expected_angles):
+            raise ValueError("Caption angle ids must match the expected angles exactly")
 
     @classmethod
-    def from_dict(cls, value: object) -> Self:
+    def from_dict(cls, value: object, expected_angles: Sequence[str] | None = None) -> Self:
         result = _Set.model_validate(value)
         return cls(
             candidates=tuple(CaptionCandidate.from_dict(c.model_dump()) for c in result.candidates),
             warnings=tuple(result.warnings),
             needs_input=tuple(result.needs_input),
+            expected_angles=expected_angles,
         )

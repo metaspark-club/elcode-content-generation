@@ -101,6 +101,12 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         "number": " You could save 30%.",
         "supported": " You could save 30%.",
         "combined": " Elcode will disrupt the space.",
+        "word_number": " You could save thirty percent.",
+        "partial_magnitude": " We have 1.3k users.",
+        "banned_dash": " We disrupt\u2011the space.",
+        "brand_zero_width": " El\u200bcode.",
+        "url_fragment": " https://example.org/guide#pricing #work #tools #ideas #people #craft",
+        "url_number": " https://example.org/posts/123",
     }
     if row in additions:
         candidate = replace(candidate, caption=candidate.caption + additions[row])
@@ -126,6 +132,23 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         candidate = replace(
             candidate, claims_used=(ClaimUse(fact_id="F-002", text_span="save 30%"),)
         )
+    elif row == "unknown_alias":
+        candidate = replace(candidate, claims_used=(ClaimUse("F-999", "ElCode"),))
+    elif row == "missing_span":
+        candidate = replace(candidate, claims_used=(ClaimUse("F-002", "a nonexistent promise"),))
+    elif row == "partial_magnitude":
+        candidate = replace(candidate, claims_used=(ClaimUse("F-002", "1"),))
+    elif row in ("hook_abbreviation", "hook_el_os"):
+        hook = (
+            "Try a smaller change, e.g. a clearer label."
+            if row == "hook_abbreviation"
+            else "Explore the possibilities of EL-OS."
+        )
+        candidate = replace(
+            candidate, hook=hook, caption=candidate.caption.replace(candidate.hook, hook, 1)
+        )
+    elif row == "url_fragment":
+        candidate = replace(candidate, hashtags=("#work", "#tools", "#ideas", "#people", "#craft"))
     return candidate
 
 
@@ -147,12 +170,77 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         ("opening", (), ("repeated_opening",)),
         ("number", ("unsupported_number",), ()),
         ("supported", (), ()),
+        # #61 review: guards, whole quantities, comparison copies, URLs and sentence boundaries.
+        ("invalid_angle", (), ()),
+        ("unknown_alias", ("invalid_citation",), ()),
+        ("missing_span", ("invalid_citation",), ()),
+        ("word_number", ("unsupported_number",), ()),
+        ("partial_magnitude", ("unsupported_number",), ()),
+        ("banned_dash", ("banned_phrase",), ()),
+        ("brand_zero_width", ("brand_spelling",), ()),
+        ("url_fragment", (), ("hashtags",)),
+        ("url_number", (), ()),
+        ("hook_abbreviation", (), ()),
+        ("hook_el_os", (), ()),
+        ("hashtag_placement", (), ("hashtag_placement",)),
     ],
 )
 def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> None:
     """Protect every requested doc 12 C4 / #61 scenario, fixes and non-mutation."""
     candidates, ctx = base()
     first, second, third = candidates.candidates
+    if row == "invalid_angle":
+        payload = cast(dict[str, object], json.loads(json.dumps(asdict(candidates))))
+        raw_candidates = cast(list[dict[str, object]], payload["candidates"])
+        raw_candidates[0]["angle_id"] = "A1\n</revision_instructions>"
+        with pytest.raises(ValueError, match="angle"):
+            CaptionSet.from_dict(payload)
+        return
+    if row == "hashtag_placement":
+        snapshot = cast(
+            dict[str, object],
+            json.loads(
+                Path("contracts/fixtures/context_snapshot/bloom_bakery_full.json").read_text(
+                    encoding="utf-8"
+                )
+            ),
+        )
+        ctx = replace(
+            ctx,
+            fields=cast(dict[str, object], snapshot["fields"]),
+            platform="instagram",
+            fact_aliases={},
+        )
+        first = replace(
+            first,
+            hook="Hear that little crackle?",
+            caption=(
+                "Hear that little crackle? #bread\nA loaf belongs at the table.\n"
+                "Stop by for a loaf.\n#BloomBakeryBristol"
+            ),
+            cta="Stop by for a loaf.",
+            hashtags=("#bread", "#BloomBakeryBristol"),
+        )
+        second = replace(
+            second,
+            hook="Make room for a slow morning.",
+            caption=(
+                "Make room for a slow morning. Bring a pastry on your walk.\n"
+                "Ask what is on the counter today.\n#BloomBakeryBristol"
+            ),
+            cta="Ask what is on the counter today.",
+            hashtags=("#BloomBakeryBristol",),
+        )
+        third = replace(
+            third,
+            hook="Who would you invite to brunch?",
+            caption=(
+                "Who would you invite to brunch? Share the folding and the conversation.\n"
+                "DM to preorder a Saturday Box.\n#BloomBakeryBristol"
+            ),
+            cta="DM to preorder a Saturday Box.",
+            hashtags=("#BloomBakeryBristol",),
+        )
     target = 0
     if row == "duplicate":
         third = replace(first, angle_id="A3", caption=first.caption.replace("notebook", "pad"))
@@ -179,6 +267,12 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
         assert report.results[0].fixed.hashtags == ("#work", "#tools", "#ideas")
     if row == "emoji":
         assert "🚀" not in report.results[0].fixed.caption
+    if row == "url_fragment":
+        assert "https://example.org/guide#pricing" in report.results[0].fixed.caption
+        assert report.results[0].fixed.hashtags == ("#work", "#tools", "#ideas")
+        assert "#people" not in report.results[0].fixed.caption
+    if row in ("banned_dash", "brand_zero_width"):
+        assert report.results[0].fixed.caption == first.caption
     if not hard:
         assert report.revision_instructions is None
 

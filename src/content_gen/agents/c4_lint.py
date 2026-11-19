@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass, replace
+from html import escape
 
 from content_gen.agents.c4_checks import (
     ISSUE_ORDER,
@@ -53,7 +54,7 @@ async def lint(candidates: CaptionSet, ctx: LintContext, embedder: EmbeddingPort
         )
     # Static messages deliberately never echo caption text into model instructions.
     lines = [
-        f"{result.angle_id}: {issue.code}: {issue.message}"
+        f"{escape(result.angle_id)}: {issue.code}: {issue.message}"
         for result in results
         for issue in result.hard
     ]

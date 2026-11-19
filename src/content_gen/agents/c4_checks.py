@@ -7,6 +7,7 @@ one sentence. This intentionally does not attempt paraphrase understanding.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -26,6 +27,7 @@ type IssueCode = Literal[
     "banned_phrase",
     "length",
     "hashtags",
+    "hashtag_placement",
     "emoji",
     "brand_spelling",
     "disclaimer",
@@ -35,6 +37,7 @@ type IssueCode = Literal[
     "near_duplicate",
     "repeated_opening",
     "unsupported_number",
+    "invalid_citation",
 ]
 
 # The doc 12 C4 table order is also the revision instruction order.
@@ -42,6 +45,7 @@ ISSUE_ORDER: tuple[IssueCode, ...] = (
     "banned_phrase",
     "length",
     "hashtags",
+    "hashtag_placement",
     "emoji",
     "brand_spelling",
     "disclaimer",
@@ -51,6 +55,7 @@ ISSUE_ORDER: tuple[IssueCode, ...] = (
     "near_duplicate",
     "repeated_opening",
     "unsupported_number",
+    "invalid_citation",
 )
 
 
@@ -79,6 +84,13 @@ class CandidateLint:
 
 
 _TAG = re.compile(r"#\w+")
+_URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+_COMPARISON_MAP = str.maketrans(
+    {
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u00ad", "-"),
+        **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff", ""),
+    }
+)
 # Extended_Pictographic-ish ranges, regional flags, keycaps and joined sequences.
 _PICTOGRAPH = (
     r"[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF"
@@ -87,6 +99,7 @@ _PICTOGRAPH = (
 _EMOJI_BASE = rf"(?:[0-9#*]\ufe0f?\u20e3|{_PICTOGRAPH}[\ufe0e\ufe0f]?[\U0001F3FB-\U0001F3FF]?)"
 _EMOJI = re.compile(rf"[\U0001F1E6-\U0001F1FF]{{2}}|{_EMOJI_BASE}(?:\u200d{_EMOJI_BASE})*")
 _SENTENCES = re.compile(r"(?<=[.!?])\s+")
+_ABBREVIATION = re.compile(r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.)|\b[A-Z]\.)$")
 _WORD = re.compile(r"[^\W\d_]+")
 _STOP = frozenset(
     [
@@ -135,13 +148,25 @@ _MONTH = (
     r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|"
     r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
 )
-_DIGITS = r"\d+(?:,\d{3})*(?:\.\d+)?(?:st|nd|rd|th)?"
+_DIGITS = r"\d+(?:,\d{3})*(?:\.\d+)?(?:st|nd|rd|th|[kmbt])?"
 _CURRENCY = r"(?:[$€£¥₹₽₩]|\b(?:USD|EUR|GBP|EGP|AED|SAR|CAD|AUD|JPY|CNY|INR)\b)"
+_NUMBER_WORD = (
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|"
+    r"thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+)
+_SCALE = r"(?:hundred|thousand|million|billion|trillion)"
+_WRITTEN = rf"{_NUMBER_WORD}(?:[ -]+(?:and[ -]+)?(?:{_NUMBER_WORD}|{_SCALE}))*"
+_VALUE = rf"(?:{_DIGITS}(?:\s+{_SCALE})?|{_WRITTEN})"
+_PERCENT = r"(?:%|percent\b|per\s+cent\b)"
 _NUMBER = re.compile(
-    rf"\b{_MONTH}\s+{_DIGITS}(?:,?\s+\d{{4}})?\b|"
-    rf"\b{_DIGITS}\s+(?:of\s+)?{_MONTH}(?:,?\s+\d{{4}})?\b|"
-    rf"{_CURRENCY}(?:\s*{_DIGITS})?|"
-    rf"(?<!\w){_DIGITS}(?:\s*(?:%|{_CURRENCY}))?(?!\w)",
+    # Longer expressions precede their numeric parts; the final boundary also
+    # prevents backtracking into the leading '1' of an uncovered '1.3k'.
+    rf"(?:{_CURRENCY}(?:\s*{_VALUE})?|(?<!\w)(?:"
+    rf"Q[1-4](?:\s+\d{{4}})?|\d+(?:\s*/\s*\d+){{1,2}}|"
+    rf"{_MONTH}\s+{_DIGITS}(?:,?\s+\d{{4}})?|"
+    rf"{_DIGITS}\s+(?:of\s+)?{_MONTH}(?:,?\s+\d{{4}})?|"
+    rf"{_VALUE}(?:\s*(?:{_PERCENT}|{_CURRENCY}))?))(?!\w|[.,]\d)",
     re.IGNORECASE,
 )
 
@@ -150,8 +175,29 @@ def normalize(text: str) -> str:
     return " ".join(text.split())
 
 
+def comparison_copy(text: str) -> str:
+    """Comparison-only canonical form; never rewrite the returned caption."""
+    return unicodedata.normalize("NFKC", text).translate(_COMPARISON_MAP)
+
+
+def without_urls(text: str) -> str:
+    """Mask URLs without shifting offsets used for citation coverage/tag edits."""
+    return _URL.sub(lambda match: " " * len(match[0]), text)
+
+
+def sentences(text: str) -> tuple[str, ...]:
+    text = normalize(text)
+    parts: list[str] = []
+    start = 0
+    for boundary in _SENTENCES.finditer(text):
+        if not _ABBREVIATION.search(text[: boundary.start()]):
+            parts.append(text[start : boundary.start()])
+            start = boundary.end()
+    return (*parts, text[start:])
+
+
 def first_sentence(text: str) -> str:
-    return _SENTENCES.split(normalize(text), maxsplit=1)[0]
+    return sentences(text)[0]
 
 
 def content_words(text: str) -> set[str]:
@@ -161,17 +207,19 @@ def content_words(text: str) -> set[str]:
 def phrase_present(text: str, phrase: str) -> bool:
     if not phrase:
         return False
+    # A hyphen can join the words of a banned phrase just as whitespace can.
+    text = comparison_copy(text).replace("-", " ")
+    phrase = comparison_copy(phrase).replace("-", " ")
     if banned_items({"caption": text}, [phrase]):
         return True
     words = content_words(phrase)
-    return bool(words) and any(
-        words <= content_words(sentence) for sentence in _SENTENCES.split(text)
-    )
+    return bool(words) and any(words <= content_words(sentence) for sentence in sentences(text))
 
 
 def brand_incorrect(text: str, fields: Context) -> bool:
     for variant in records(fields.get("p.name.variants")):
         spelling = variant.get("spelling")
+        spelling = comparison_copy(spelling) if isinstance(spelling, str) else spelling
         if (
             variant.get("allowed") is False
             and isinstance(spelling, str)
@@ -181,6 +229,7 @@ def brand_incorrect(text: str, fields: Context) -> bool:
             return True
     for entry in records(fields.get("p.name.glossary")):
         spelling = entry.get("write_as")
+        spelling = comparison_copy(spelling) if isinstance(spelling, str) else spelling
         if isinstance(spelling, str) and spelling:
             matches = re.finditer(r"(?<!\w)" + re.escape(spelling) + r"(?!\w)", text, re.IGNORECASE)
             if any(match[0] != spelling for match in matches):
@@ -193,12 +242,14 @@ def hashtag_fix(
 ) -> tuple[CaptionCandidate, bool]:
     """Normalize/trim structured tags and remove surplus inline copies too.
 
-    Missing required tags are reported, not invented. Branded/placement prose is
-    reported when recognisable, but never overrides the explicit keep-first rule.
+    Missing required tags are reported, not invented. Recognisable branded-tag
+    requirements never override the explicit keep-first rule. Placement is a
+    separate check so every inline occurrence is inspected.
     """
     normalized = tuple(tag if tag.startswith("#") else "#" + tag for tag in candidate.hashtags)
     valid = tuple(tag for tag in normalized if _TAG.fullmatch(tag))
-    inline = tuple(_TAG.findall(candidate.caption))
+    inline = tuple(_TAG.findall(without_urls(candidate.caption)))
+    urls = tuple(match.span() for match in _URL.finditer(candidate.caption))
     tags = valid + tuple(tag for tag in inline if tag not in valid)
     maximum = policy.get("max")
     minimum = policy.get("min")
@@ -208,6 +259,8 @@ def hashtag_fix(
     seen: set[str] = set()
 
     def trim(match: re.Match[str]) -> str:
+        if any(start <= match.start() < end for start, end in urls):
+            return match[0]
         tag = match[0]
         if tag not in tags or tag in seen:
             return ""
@@ -221,10 +274,22 @@ def hashtag_fix(
     branded = strings(policy.get("branded"))
     if branded and not any((tag if tag.startswith("#") else "#" + tag) in tags for tag in branded):
         changed = True
-    placement = policy.get("placement")
-    if placement == "end" and inline and not candidate.caption.rstrip().endswith(inline[-1]):
-        changed = True
     return replace(candidate, caption=caption, hashtags=tags), changed
+
+
+def misplaced_hashtags(caption: str, policy: Mapping[str, object]) -> bool:
+    placement = policy.get("placement")
+    if not isinstance(placement, str) or normalize(placement).casefold() not in (
+        "last line",
+        "end",
+        "end of caption",
+    ):
+        return False
+    # The final nonempty line is the final line of the post; trailing whitespace
+    # is not prose. A URL fragment is never an inline hashtag.
+    prose = without_urls(caption.rstrip())
+    final_line = prose.rfind("\n") + 1
+    return any(match.start() < final_line for match in _TAG.finditer(prose))
 
 
 def emoji_fix(
@@ -282,7 +347,7 @@ def unsupported_numbers(candidate: CaptionCandidate, aliases: Mapping[str, str])
             )
     return any(
         not any(start <= match.start() and match.end() <= end for start, end in covered)
-        for match in _NUMBER.finditer(candidate.caption)
+        for match in _NUMBER.finditer(without_urls(candidate.caption))
     )
 
 
@@ -298,10 +363,16 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
     fixed = replace(fixed, char_count=len(fixed.caption))
     # Hard guards inspect both sides of auto-fixes: stripping an emoji must not
     # erase a banned phrase/number or introduce an unchecked hard failure.
-    texts = (candidate.caption, fixed.caption)
+    texts = (comparison_copy(candidate.caption), comparison_copy(fixed.caption))
     forbidden = strings(fields.get("s5.claims.forbidden")) + strings(legal.get("forbidden_claims"))
     if any(
-        banned_items({"caption": text}, strings(fields.get("s5.vocab.banned")))
+        banned_items(
+            {"caption": text.replace("-", " ")},
+            [
+                comparison_copy(item).replace("-", " ")
+                for item in strings(fields.get("s5.vocab.banned"))
+            ],
+        )
         or any(phrase_present(text, phrase) for phrase in forbidden)
         for text in texts
     ):
@@ -319,6 +390,8 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         soft.append(
             Issue("hashtags", "Normalize hashtags and follow the configured count and style.")
         )
+    if misplaced_hashtags(candidate.caption, mapping(fields.get("s5.hashtags"))):
+        soft.append(Issue("hashtag_placement", "Keep every inline hashtag on the final line."))
     if emoji_changed:
         soft.append(Issue("emoji", "Removed emoji outside the allowed set or count."))
     if any(brand_incorrect(text, fields) for text in texts):
@@ -340,7 +413,7 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
     if (
         not hook
         or hook != first_sentence(fixed.caption)
-        or len(_SENTENCES.split(hook)) != 1
+        or len(sentences(hook)) != 1
         or (ctx.cta_required and (not fixed.cta.strip() or fixed.cta not in fixed.caption))
     ):
         hard.append(
@@ -355,6 +428,19 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
             Issue(
                 "unsupported_number",
                 "Cite every number, price or date with an eligible fact alias and verbatim span.",
+            )
+        )
+    if any(
+        claim.fact_id not in ctx.fact_aliases
+        or not claim.text_span.strip()
+        or claim.text_span not in text
+        for claim in candidate.claims_used
+        for text in (candidate.caption, fixed.caption)
+    ):
+        hard.append(
+            Issue(
+                "invalid_citation",
+                "Use a known fact alias and a nonempty verbatim caption span for every citation.",
             )
         )
     return CandidateLint(candidate.angle_id, tuple(hard), tuple(soft), fixed)
