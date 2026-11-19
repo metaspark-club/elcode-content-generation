@@ -1,0 +1,330 @@
+"""Rewrite one caption/poster field; C4 and C6 gate the exact proposed posts."""
+
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+
+from jsonschema import ValidationError as SchemaValidationError
+from pydantic import ValidationError
+
+from content_gen.agents.c4_checks import _NUMBER, first_sentence, without_urls
+from content_gen.agents.c4_lint import LintContext, LintReport, lint
+from content_gen.agents.c6_checks import _locate
+from content_gen.agents.c6_claims import C6Result, assert_displayable, audit_claims, revision_lines
+from content_gen.agents.c8_checks import field_errors, has_hidden_chars
+from content_gen.agents.c8_rewriter import C8Result, FieldRewriteInput, rewrite_field
+from content_gen.agents.caption_types import CaptionCandidate, CaptionSet, ClaimUse
+from content_gen.contracts.boundary import ContractViolation, validate_payload
+from content_gen.operations.retry import QualityBudget, QualityBudgetExceeded
+from content_gen.operations.runner import StageContext
+from content_gen.pipelines.clarify import (
+    ModelDeps,
+    OperationOutput,
+    failure,
+    output_validator,
+    unsupported_language,
+)
+from content_gen.ports.embedding import EmbeddingPort
+from content_gen.prompts.blocks import RenderInput, Selection
+from content_gen.prompts.blocks.core import Context, mapping, records, strings
+from content_gen.prompts.structured import StructuredOutputError
+from content_gen.prompts.untrusted import apply_injection_findings, detect_instructions
+
+
+@dataclass(frozen=True)
+class RewriteDeps(ModelDeps):
+    embedder: EmbeddingPort
+
+
+RewriteResult = OperationOutput
+
+
+def _posts(inp: FieldRewriteInput, draft: C8Result, cta_id: str | None) -> CaptionSet:
+    candidates = []
+    for index, option in enumerate(draft.options, 1):
+        post = (
+            inp.caption.replace(inp.current_text, option.text, 1)
+            if inp.target_kind == "caption"
+            else option.text
+        )
+        candidates.append(
+            CaptionCandidate(
+                angle_id=f"A{index}",
+                title="",
+                hook=first_sentence(post) if cta_id else option.text,
+                caption=post,
+                cta=option.text if cta_id else None,
+                cta_id=cta_id,
+                hashtags=(),
+                claims_used=tuple(ClaimUse(c.fact_id, c.text_span) for c in option.claims_used),
+                assumptions=(),
+                language=inp.language,
+                char_count=len(post),
+            )
+        )
+    return CaptionSet(tuple(candidates), (), ())
+
+
+def _field_number_uncited(
+    post: CaptionCandidate, start: int, end: int, ids: frozenset[str]
+) -> bool:
+    # C4's finding is caption-wide and carries no offsets. Use its own matcher,
+    # retaining boundary-crossing measures and masking URLs without shifting spans.
+    covered = [
+        m.span()
+        for c in post.claims_used
+        if c.fact_id in ids and c.text_span.strip()
+        for m in re.finditer(re.escape(c.text_span), post.caption)
+    ]
+    return any(
+        m.start() < end
+        and start < m.end()
+        and not any(a <= m.start() and m.end() <= b for a, b in covered)
+        for m in _NUMBER.finditer(without_urls(post.caption))
+    )
+
+
+def _field_lint(
+    inp: FieldRewriteInput,
+    draft: C8Result,
+    posts: CaptionSet,
+    report: LintReport,
+    prefix: str,
+    suffix: str,
+) -> tuple[C8Result, list[str]]:
+    options = []
+    errors = []
+    for i, (option, post, check) in enumerate(
+        zip(draft.options, posts.candidates, report.results, strict=True), 1
+    ):
+        fixed = check.fixed.caption
+        start, end = len(prefix), len(fixed) - len(suffix)
+        if start > end or not fixed.startswith(prefix) or not fixed.endswith(suffix):
+            errors.append(f"Option {i}: lint would change text outside the requested field.")
+            continue
+        options.append(option.model_copy(update={"text": fixed[start:end]}))
+        for issue in check.hard:
+            if inp.target_kind == "caption":
+                if issue.code == "near_duplicate":
+                    continue
+                if issue.code == "unsupported_number" and not (
+                    _field_number_uncited(post, start, start + len(option.text), draft.fact_ids)
+                    or _field_number_uncited(check.fixed, start, end, draft.fact_ids)
+                ):
+                    continue
+            errors.append(f"Option {i}: {issue.code}: {issue.message}")
+    if not errors:
+        errors.extend(
+            field_errors(
+                {"options": [o.model_dump() for o in options]},
+                inp.current_text,
+                inp.max_chars,
+                draft.fact_ids,
+            )
+        )
+    return replace(draft, options=tuple(options)), errors
+
+
+def _ready(
+    draft: C8Result,
+    posts: CaptionSet,
+    report: LintReport,
+    audit: C6Result,
+    warnings: tuple[str, ...],
+    start: int,
+) -> RewriteResult:
+    options = []
+    lints = []
+    audits = []
+    for index, (option, post, checked, receipt) in enumerate(
+        zip(draft.options, posts.candidates, report.results, audit.audits, strict=True), 1
+    ):
+        if checked.fixed.caption != post.caption or checked.angle_id != post.angle_id:
+            return failure("output_invalid", f"Option {index} requires a matching lint")
+        assert_displayable(post, receipt)
+        # C6 rows have no wire offsets. Use C6's occurrence assignment so an
+        # identical claim elsewhere in the body cannot certify the field.
+        claims = records(receipt["claims"])
+        citations = []
+        for claim, bounds in zip(claims, _locate(post.caption, claims), strict=True):
+            if bounds is not None and claim["verdict"] == "supported":
+                a, b = max(start, bounds[0]), min(start + len(option.text), bounds[1])
+                if a < b:
+                    citations.append(ClaimUse(str(claim["fact_id"]), post.caption[a:b]))
+        if any(
+            not any(c.fact_id == d.fact_id and d.text_span in c.text_span for c in citations)
+            for d in option.claims_used
+        ):
+            return failure(
+                "output_invalid", f"Option {index}: declared citation lacks matching audit support."
+            )
+        options.append(
+            {
+                **option.model_dump(),
+                "claims_used": [
+                    {"fact_id": c.fact_id, "text_span": c.text_span} for c in citations
+                ],
+            }
+        )
+        audits.append({**receipt, "candidate": str(index)})
+        lints.append(
+            {
+                "option_index": index,
+                "pass": True,
+                "findings": [
+                    {"code": issue.code, "message": issue.message, "severity": "soft"}
+                    for issue in checked.soft
+                ],
+            }
+        )
+    output = {
+        "options": options,
+        "warnings": list(warnings),
+        "audits": audits,
+        "lint": lints,
+    }
+    return RewriteResult("ready", output, warnings=warnings)
+
+
+async def _checked_rewrite(
+    inp: FieldRewriteInput, snapshot: Mapping[str, object], deps: RewriteDeps, ctx: StageContext
+) -> RewriteResult:
+    if inp.target_kind == "caption" and (
+        inp.current_text not in inp.caption
+        or inp.caption.find(inp.current_text) != inp.caption.rfind(inp.current_text)
+    ):
+        return failure("invalid_input", "The original field must occur exactly once in the caption")
+    prefix, _, suffix = (
+        inp.caption.partition(inp.current_text) if inp.target_kind == "caption" else ("", "", "")
+    )
+    fields = mapping(snapshot.get("fields"))
+    cta_id = None
+    warnings: tuple[str, ...] = ()
+    if inp.field_role == "cta":
+        ctas = records(fields.get("s4.ctas"))
+        if not ctas:
+            return failure("invalid_input", "A CTA rewrite requires a snapshot CTA")
+        match = next((cta for cta in ctas if cta["wording"] == inp.current_text), None)
+        if match is None:
+            warnings = ("Original CTA not found; using the first snapshot CTA.",)
+        cta_id = str((match or ctas[0])["id"])
+
+    async def rewrite(revision: str | None) -> C8Result:
+        return await deps.call(
+            ctx,
+            "rewrite",
+            lambda model: rewrite_field(
+                inp,
+                snapshot,
+                model=model,
+                prompts=deps.prompts,
+                models=deps.models,
+                revision_instructions=revision,
+            ),
+        )
+
+    async def verify(posts: CaptionSet) -> C6Result:
+        return await deps.call(
+            ctx,
+            "audit",
+            lambda model: audit_claims(
+                posts, snapshot, model=model, prompts=deps.prompts, models=deps.models
+            ),
+        )
+
+    budget = QualityBudget(1)
+    revision = None
+    done = 1
+    while True:
+        await ctx.stage("rewrite", done, 3)
+        try:
+            draft = await rewrite(revision)
+        except ValidationError:
+            return failure("output_invalid", "Invalid field rewrite options")
+        done = max(done, 2)
+        await ctx.stage("lint", done, 3)
+        posts = _posts(inp, draft, cta_id)
+        lint_ctx = LintContext(
+            fields,
+            Selection().platform,
+            cta_id is not None,
+            [str(p["first_line"]) for p in records(snapshot.get("recent_posts"))],
+            draft.fact_ids,
+        )
+        report = await lint(posts, lint_ctx, deps.embedder)
+        draft, errors = _field_lint(inp, draft, posts, report, prefix, suffix)
+        if not errors:
+            posts = _posts(inp, draft, cta_id)
+            done = 3
+            await ctx.stage("audit", done, 3)
+            scope = Context(RenderInput(snapshot, Selection()))
+            if any(
+                scope.blocked_text(text)
+                for post in posts.candidates
+                for text in (post.caption, *(c.text_span for c in post.claims_used))
+            ):
+                return failure("output_invalid", "Cannot audit withheld text")
+            try:
+                audit = await verify(posts)
+            except SchemaValidationError:
+                return failure("output_invalid", "Invalid claim audit")
+            if all(audit.passed.values()):
+                result = _ready(draft, posts, report, audit, warnings + draft.warnings, len(prefix))
+                if result.output is not None:
+                    return result
+                revision = result.error_message
+            else:
+                revision = "\n".join(
+                    line for lines in revision_lines(audit).values() for line in lines
+                )
+        else:
+            revision = "\n".join(errors)
+        try:
+            budget.spend()
+        except QualityBudgetExceeded:
+            return failure("output_invalid", revision or "Invalid field rewrite")
+
+
+async def run_rewrite_caption_field(
+    request: Mapping[str, object],
+    snapshot: Mapping[str, object],
+    deps: RewriteDeps,
+    ctx: StageContext,
+) -> RewriteResult:
+    raw = mapping(request.get("input"))
+    if "language" in raw and raw["language"] != "en":
+        return unsupported_language()
+    if not request.get("brand_id") or request["brand_id"] != snapshot.get("brand_id"):
+        return failure("invalid_input", "Snapshot brand does not match the request")
+    try:
+        validate_payload("schemas/operations/rewrite_caption_field.request.schema.json", request)
+        inp = FieldRewriteInput.model_validate(raw)
+    except (ContractViolation, ValidationError):
+        return failure("invalid_input", "Invalid field rewrite request")
+    if has_hidden_chars(inp.caption) or has_hidden_chars(inp.current_text):
+        return failure("invalid_input", "Caption and field must not contain hidden characters")
+    ctx.provenance.pin_snapshot(snapshot.get("package_version"), snapshot.get("content_hash"))
+    findings = [
+        finding
+        for ref, text in (
+            ("comment", inp.comment),
+            ("current_text", inp.current_text),
+            ("caption", inp.caption),
+        )
+        if (finding := detect_instructions(ref, text))
+    ]
+    try:
+        result = await _checked_rewrite(inp, snapshot, deps, ctx)
+    except StructuredOutputError as exc:
+        result = failure("output_invalid", str(exc))
+    flagged = apply_injection_findings({"warnings": list(result.warnings)}, findings)
+    warnings = strings(flagged["warnings"])
+    output = {**result.output, "warnings": warnings} if result.output is not None else None
+    if output is not None and not output_validator("rewrite_caption_field").is_valid(output):
+        return failure("output_invalid", "Invalid field rewrite output")
+    return replace(
+        result,
+        output=output,
+        injection_suspected=flagged.get("injection_suspected") is True,
+        warnings=tuple(warnings),
+    )
