@@ -15,7 +15,6 @@ class Settings(BaseSettings):
     database_url: str = Field(
         default="postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen",
     )
-    log_level: str = "INFO"
 
 
 @lru_cache

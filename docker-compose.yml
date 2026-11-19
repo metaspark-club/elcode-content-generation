@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: content_gen
       POSTGRES_DB: content_gen
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -21,7 +21,7 @@ services:
       CONTENT_GEN_DATABASE_URL: postgresql+psycopg://content_gen:content_gen@db:5432/content_gen
       CONTENT_GEN_ENVIRONMENT: local
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy

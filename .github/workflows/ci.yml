@@ -21,7 +21,7 @@ jobs:
       - name: Install Python 3.12
         run: uv python install 3.12
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --locked
       - name: Gates (ruff format, ruff check, mypy --strict, pytest)
         run: bash scripts/gates.sh
 
@@ -30,5 +30,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Build image
-        run: docker build -t content-gen:ci .
+      - name: Compose up (service + Postgres) and check /healthz
+        run: |
+          docker compose up --build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8000/healthz
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs
+      - name: Compose down
+        if: always()
+        run: docker compose down -v
