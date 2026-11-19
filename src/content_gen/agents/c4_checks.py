@@ -1,0 +1,446 @@
+"""Deterministic C4 checks; semantic coverage remains C5/C6's responsibility.
+
+Forbidden claims/topics use literal phrases or all distinctive content words in
+one sentence. This intentionally does not attempt paraphrase understanding.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from content_gen.agents.caption_types import CaptionCandidate
+from content_gen.prompts.blocks.core import (
+    Context,
+    RenderInput,
+    Selection,
+    mapping,
+    records,
+    strings,
+)
+from content_gen.prompts.semantic import banned_items, not_english
+
+type IssueCode = Literal[
+    "banned_phrase",
+    "length",
+    "hashtags",
+    "hashtag_placement",
+    "emoji",
+    "brand_spelling",
+    "disclaimer",
+    "banned_topic",
+    "not_english",
+    "hook_cta",
+    "near_duplicate",
+    "repeated_opening",
+    "unsupported_number",
+    "invalid_citation",
+]
+
+# The doc 12 C4 table order is also the revision instruction order.
+ISSUE_ORDER: tuple[IssueCode, ...] = (
+    "banned_phrase",
+    "length",
+    "hashtags",
+    "hashtag_placement",
+    "emoji",
+    "brand_spelling",
+    "disclaimer",
+    "banned_topic",
+    "not_english",
+    "hook_cta",
+    "near_duplicate",
+    "repeated_opening",
+    "unsupported_number",
+    "invalid_citation",
+)
+
+
+@dataclass(frozen=True)
+class LintContext:
+    fields: Mapping[str, object]
+    platform: str
+    cta_required: bool
+    recent_first_lines: Sequence[str]
+    fact_aliases: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class Issue:
+    code: IssueCode
+    message: str
+    span: str | None = None
+
+
+@dataclass(frozen=True)
+class CandidateLint:
+    angle_id: str
+    hard: tuple[Issue, ...]
+    soft: tuple[Issue, ...]
+    fixed: CaptionCandidate
+
+
+_TAG = re.compile(r"#\w+")
+_URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+_COMPARISON_MAP = str.maketrans(
+    {
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u00ad", "-"),
+        **dict.fromkeys("\u200b\u200c\u200d\u2060\ufeff", ""),
+    }
+)
+# Extended_Pictographic-ish ranges, regional flags, keycaps and joined sequences.
+_PICTOGRAPH = (
+    r"[\U0001F000-\U0001FAFF\u2300-\u23FF\u2600-\u27BF"
+    r"\u2B00-\u2BFF\u00A9\u00AE\u203C\u2049\u2122\u2139\u3030\u303D\u3297\u3299]"
+)
+_EMOJI_BASE = rf"(?:[0-9#*]\ufe0f?\u20e3|{_PICTOGRAPH}[\ufe0e\ufe0f]?[\U0001F3FB-\U0001F3FF]?)"
+_EMOJI = re.compile(rf"[\U0001F1E6-\U0001F1FF]{{2}}|{_EMOJI_BASE}(?:\u200d{_EMOJI_BASE})*")
+_SENTENCES = re.compile(r"(?<=[.!?])\s+")
+_ABBREVIATION = re.compile(r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.)|\b[A-Z]\.)$")
+_WORD = re.compile(r"[^\W\d_]+")
+_STOP = frozenset(
+    [
+        "about",
+        "after",
+        "also",
+        "before",
+        "could",
+        "does",
+        "from",
+        "have",
+        "into",
+        "just",
+        "more",
+        "must",
+        "not",
+        "only",
+        "should",
+        "than",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "through",
+        "under",
+        "very",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "will",
+        "with",
+        "without",
+        "would",
+        "your",
+    ]
+)
+_MONTH = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|"
+    r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+)
+_DIGITS = r"\d+(?:,\d{3})*(?:\.\d+)?(?:st|nd|rd|th|[kmbt])?"
+_CURRENCY = r"(?:[$€£¥₹₽₩]|\b(?:USD|EUR|GBP|EGP|AED|SAR|CAD|AUD|JPY|CNY|INR)\b)"
+_NUMBER_WORD = (
+    r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|"
+    r"thirty|forty|fifty|sixty|seventy|eighty|ninety)"
+)
+_SCALE = r"(?:hundred|thousand|million|billion|trillion)"
+_WRITTEN = rf"{_NUMBER_WORD}(?:[ -]+(?:and[ -]+)?(?:{_NUMBER_WORD}|{_SCALE}))*"
+_VALUE = rf"(?:{_DIGITS}(?:\s+{_SCALE})?|{_WRITTEN})"
+_PERCENT = r"(?:%|percent\b|per\s+cent\b)"
+_NUMBER = re.compile(
+    # Longer expressions precede their numeric parts; the final boundary also
+    # prevents backtracking into the leading '1' of an uncovered '1.3k'.
+    rf"(?:{_CURRENCY}(?:\s*{_VALUE})?|(?<!\w)(?:"
+    rf"Q[1-4](?:\s+\d{{4}})?|\d+(?:\s*/\s*\d+){{1,2}}|"
+    rf"{_MONTH}\s+{_DIGITS}(?:,?\s+\d{{4}})?|"
+    rf"{_DIGITS}\s+(?:of\s+)?{_MONTH}(?:,?\s+\d{{4}})?|"
+    rf"{_VALUE}(?:\s*(?:{_PERCENT}|{_CURRENCY}))?))(?!\w|[.,]\d)",
+    re.IGNORECASE,
+)
+
+
+def normalize(text: str) -> str:
+    return " ".join(text.split())
+
+
+def comparison_copy(text: str) -> str:
+    """Comparison-only canonical form; never rewrite the returned caption."""
+    return unicodedata.normalize("NFKC", text).translate(_COMPARISON_MAP)
+
+
+def without_urls(text: str) -> str:
+    """Mask URLs without shifting offsets used for citation coverage/tag edits."""
+    return _URL.sub(lambda match: " " * len(match[0]), text)
+
+
+def sentences(text: str) -> tuple[str, ...]:
+    text = normalize(text)
+    parts: list[str] = []
+    start = 0
+    for boundary in _SENTENCES.finditer(text):
+        if not _ABBREVIATION.search(text[: boundary.start()]):
+            parts.append(text[start : boundary.start()])
+            start = boundary.end()
+    return (*parts, text[start:])
+
+
+def first_sentence(text: str) -> str:
+    return sentences(text)[0]
+
+
+def content_words(text: str) -> set[str]:
+    return {word for word in _WORD.findall(text.casefold()) if len(word) >= 4 and word not in _STOP}
+
+
+def phrase_present(text: str, phrase: str) -> bool:
+    if not phrase:
+        return False
+    # A hyphen can join the words of a banned phrase just as whitespace can.
+    text = comparison_copy(text).replace("-", " ")
+    phrase = comparison_copy(phrase).replace("-", " ")
+    if banned_items({"caption": text}, [phrase]):
+        return True
+    words = content_words(phrase)
+    return bool(words) and any(words <= content_words(sentence) for sentence in sentences(text))
+
+
+def brand_incorrect(text: str, fields: Context) -> bool:
+    for variant in records(fields.get("p.name.variants")):
+        spelling = variant.get("spelling")
+        spelling = comparison_copy(spelling) if isinstance(spelling, str) else spelling
+        if (
+            variant.get("allowed") is False
+            and isinstance(spelling, str)
+            and spelling
+            and re.search(r"(?<!\w)" + re.escape(spelling) + r"(?!\w)", text)
+        ):
+            return True
+    for entry in records(fields.get("p.name.glossary")):
+        spelling = entry.get("write_as")
+        spelling = comparison_copy(spelling) if isinstance(spelling, str) else spelling
+        if isinstance(spelling, str) and spelling:
+            matches = re.finditer(r"(?<!\w)" + re.escape(spelling) + r"(?!\w)", text, re.IGNORECASE)
+            if any(match[0] != spelling for match in matches):
+                return True
+    return False
+
+
+def hashtag_fix(
+    candidate: CaptionCandidate, policy: Mapping[str, object]
+) -> tuple[CaptionCandidate, bool]:
+    """Normalize/trim structured tags and remove surplus inline copies too.
+
+    Missing required tags are reported, not invented. Recognisable branded-tag
+    requirements never override the explicit keep-first rule. Placement is a
+    separate check so every inline occurrence is inspected.
+    """
+    normalized = tuple(tag if tag.startswith("#") else "#" + tag for tag in candidate.hashtags)
+    valid = tuple(tag for tag in normalized if _TAG.fullmatch(tag))
+    inline = tuple(_TAG.findall(without_urls(candidate.caption)))
+    urls = tuple(match.span() for match in _URL.finditer(candidate.caption))
+    tags = valid + tuple(tag for tag in inline if tag not in valid)
+    maximum = policy.get("max")
+    minimum = policy.get("min")
+    if type(maximum) is int:
+        tags = tags[: max(0, maximum)]
+    changed = tags != candidate.hashtags
+    seen: set[str] = set()
+
+    def trim(match: re.Match[str]) -> str:
+        if any(start <= match.start() < end for start, end in urls):
+            return match[0]
+        tag = match[0]
+        if tag not in tags or tag in seen:
+            return ""
+        seen.add(tag)
+        return tag
+
+    caption = _TAG.sub(trim, candidate.caption)
+    changed = changed or caption != candidate.caption
+    if type(minimum) is int and len(tags) < minimum:
+        changed = True
+    branded = strings(policy.get("branded"))
+    if branded and not any((tag if tag.startswith("#") else "#" + tag) in tags for tag in branded):
+        changed = True
+    return replace(candidate, caption=caption, hashtags=tags), changed
+
+
+def misplaced_hashtags(caption: str, policy: Mapping[str, object]) -> bool:
+    placement = policy.get("placement")
+    if not isinstance(placement, str) or normalize(placement).casefold() not in (
+        "last line",
+        "end",
+        "end of caption",
+    ):
+        return False
+    # The final nonempty line is the final line of the post; trailing whitespace
+    # is not prose. A URL fragment is never an inline hashtag.
+    prose = without_urls(caption.rstrip())
+    final_line = prose.rfind("\n") + 1
+    return any(match.start() < final_line for match in _TAG.finditer(prose))
+
+
+def emoji_fix(
+    candidate: CaptionCandidate, policy: Mapping[str, object]
+) -> tuple[CaptionCandidate, bool]:
+    allowed = strings(policy.get("allowed"))
+    maximum = policy.get("max_per_post")
+    count = 0
+    removed: list[tuple[int, int]] = []
+
+    def strip(match: re.Match[str]) -> str:
+        nonlocal count
+        if ("allowed" in policy and match[0] not in allowed) or (
+            type(maximum) is int and count >= maximum
+        ):
+            removed.append(match.span())
+            return ""
+        count += 1
+        return match[0]
+
+    caption = _EMOJI.sub(strip, candidate.caption)
+
+    def sync(text: str) -> str:
+        # Keep the hook and CTA in sync when their occurrence in the caption is
+        # auto-fixed, rather than turning a soft emoji issue into a hard failure.
+        offset = candidate.caption.find(text)
+        if offset < 0:
+            return text
+        for start, end in reversed(removed):
+            if offset <= start and end <= offset + len(text):
+                text = text[: start - offset] + text[end - offset :]
+        return text
+
+    return replace(
+        candidate, caption=caption, hook=sync(candidate.hook), cta=sync(candidate.cta)
+    ), bool(removed)
+
+
+def repeated_opening(caption: str, recent: Sequence[str]) -> bool:
+    def grams(text: str) -> set[tuple[str, ...]]:
+        words = _WORD.findall(text.casefold())
+        return {tuple(words[index : index + 4]) for index in range(len(words) - 3)}
+
+    opening = grams(first_sentence(caption))
+    recent_grams = set().union(*(grams(line) for line in recent))
+    return bool(opening) and len(opening & recent_grams) / len(opening) >= 0.5
+
+
+def unsupported_numbers(candidate: CaptionCandidate, aliases: Mapping[str, str]) -> bool:
+    covered: list[tuple[int, int]] = []
+    for claim in candidate.claims_used:
+        if claim.fact_id in aliases and claim.text_span:
+            covered.extend(
+                match.span() for match in re.finditer(re.escape(claim.text_span), candidate.caption)
+            )
+    return any(
+        not any(start <= match.start() and match.end() <= end for start, end in covered)
+        for match in _NUMBER.finditer(without_urls(candidate.caption))
+    )
+
+
+def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateLint:
+    # Reuse the block renderer's accessor; proposed_keys annotate plain values,
+    # not a second, independently unwrapped representation of snapshot fields.
+    fields = Context(RenderInput({"fields": ctx.fields}, Selection(platform=ctx.platform)))
+    legal = mapping(fields.get("p.constraints.legal"))
+    hard: list[Issue] = []
+    soft: list[Issue] = []
+    fixed, hashtags_changed = hashtag_fix(candidate, mapping(fields.get("s5.hashtags")))
+    fixed, emoji_changed = emoji_fix(fixed, mapping(fields.get("s5.style.emoji")))
+    fixed = replace(fixed, char_count=len(fixed.caption))
+    # Hard guards inspect both sides of auto-fixes: stripping an emoji must not
+    # erase a banned phrase/number or introduce an unchecked hard failure.
+    texts = (comparison_copy(candidate.caption), comparison_copy(fixed.caption))
+    forbidden = strings(fields.get("s5.claims.forbidden")) + strings(legal.get("forbidden_claims"))
+    if any(
+        banned_items(
+            {"caption": text.replace("-", " ")},
+            [
+                comparison_copy(item).replace("-", " ")
+                for item in strings(fields.get("s5.vocab.banned"))
+            ],
+        )
+        or any(phrase_present(text, phrase) for phrase in forbidden)
+        for text in texts
+    ):
+        hard.append(Issue("banned_phrase", "Remove banned words or forbidden claims."))
+    for limits in records(fields.get("s5.length.per_channel")):
+        if limits.get("platform") != ctx.platform:
+            continue
+        minimum, maximum = limits.get("min_chars"), limits.get("max_chars")
+        if (type(minimum) is int and fixed.char_count < minimum) or (
+            type(maximum) is int and fixed.char_count > maximum
+        ):
+            hard.append(Issue("length", "Keep the caption within the platform character range."))
+            break
+    if hashtags_changed:
+        soft.append(
+            Issue("hashtags", "Normalize hashtags and follow the configured count and style.")
+        )
+    if misplaced_hashtags(candidate.caption, mapping(fields.get("s5.hashtags"))):
+        soft.append(Issue("hashtag_placement", "Keep every inline hashtag on the final line."))
+    if emoji_changed:
+        soft.append(Issue("emoji", "Removed emoji outside the allowed set or count."))
+    if any(brand_incorrect(text, fields) for text in texts):
+        hard.append(Issue("brand_spelling", "Use the exact approved brand and glossary spellings."))
+    if any(
+        disclaimer.casefold() not in fixed.caption.casefold()
+        for disclaimer in strings(legal.get("disclaimers"))
+    ):
+        hard.append(Issue("disclaimer", "Include every required disclaimer verbatim."))
+    if any(
+        phrase_present(text, topic)
+        for text in texts
+        for topic in strings(fields.get("s5.topics.avoid"))
+    ):
+        hard.append(Issue("banned_topic", "Remove discussion of banned topics."))
+    if fixed.language != "en" or not_english({"caption": fixed.caption}):
+        hard.append(Issue("not_english", "Write the caption in English and set language to en."))
+    hook = normalize(fixed.hook)
+    if (
+        not hook
+        or hook != first_sentence(fixed.caption)
+        or len(sentences(hook)) != 1
+        or (ctx.cta_required and (not fixed.cta.strip() or fixed.cta not in fixed.caption))
+    ):
+        hard.append(
+            Issue("hook_cta", "Use a single-sentence opening hook and include the required CTA.")
+        )
+    if repeated_opening(fixed.caption, ctx.recent_first_lines):
+        soft.append(Issue("repeated_opening", "Vary the opening from recent posts."))
+    if unsupported_numbers(candidate, ctx.fact_aliases) or unsupported_numbers(
+        fixed, ctx.fact_aliases
+    ):
+        hard.append(
+            Issue(
+                "unsupported_number",
+                "Cite every number, price or date with an eligible fact alias and verbatim span.",
+            )
+        )
+    if any(
+        claim.fact_id not in ctx.fact_aliases
+        or not claim.text_span.strip()
+        or claim.text_span not in text
+        for claim in candidate.claims_used
+        for text in (candidate.caption, fixed.caption)
+    ):
+        hard.append(
+            Issue(
+                "invalid_citation",
+                "Use a known fact alias and a nonempty verbatim caption span for every citation.",
+            )
+        )
+    return CandidateLint(candidate.angle_id, tuple(hard), tuple(soft), fixed)
