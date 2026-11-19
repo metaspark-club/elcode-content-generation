@@ -1,0 +1,1 @@
+"""Deterministic caption-agent checks."""

@@ -1,0 +1,197 @@
+"""Doc 12 C4 / #61: deterministic lint and machine-written revisions."""
+
+import asyncio
+import json
+from dataclasses import asdict, replace
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from content_gen.adapters.fakes import HashEmbedder
+from content_gen.agents.c4_lint import LintContext, lint
+from content_gen.agents.caption_types import CaptionCandidate, CaptionSet, ClaimUse
+
+_POSTS = (
+    (
+        "Where does your tool stop fitting the work?",
+        "Picture the task that makes you reach for a separate notebook. Perhaps the form asks "
+        "for information you do not have, or the screen hides the detail you need to see. "
+        "Before choosing another application, describe that moment in plain language. Walk "
+        "through the task with the people who do it and ask what they would keep. Their "
+        "answers can become a useful starting point for a conversation about software. "
+        "ElCode believes technology should adapt to people. EL-OS invites us to think about "
+        "software around a client's needs, rather than treating a familiar interface as a "
+        "fixed boundary. What would a better fit look like in your working day?",
+        "Bring us a problem.",
+    ),
+    (
+        "A conversation can begin with a skill you enjoy sharing.",
+        "You might be a writer who likes untangling a difficult brief, a designer drawn to "
+        "unexpected connections, or a developer curious about how others approach a puzzle. "
+        "Consider the kind of collaboration that would give that interest room to grow. "
+        "You do not need to arrive with a finished proposal to reflect on what you want to "
+        "contribute. Think about the questions you ask, the craft you practise and the "
+        "perspectives you would welcome from someone else. A shared conversation can leave "
+        "space for different disciplines without asking everyone to become alike. There "
+        "is value in listening carefully before deciding what a project ought to become.",
+        "Tell us which skill you would bring.",
+    ),
+    (
+        "Leave a little room for an unexpected route.",
+        "An empty page can be an invitation rather than a demand for an immediate answer. "
+        "Sketch a possibility, put it aside, then imagine a completely different direction. "
+        "Ask yourself which assumptions came from habit and which belong to the idea you "
+        "actually want to explore. Creative experiments do not have to resemble the default "
+        "to be worth discussing. Let a rough draft remain rough while you notice its "
+        "interesting edges. A playful question might reveal something a polished plan "
+        "would have missed. The aim here is not a promise about results, but an invitation "
+        "to stay curious about alternatives. What would you try if the usual route were "
+        "not the only direction on the map?",
+        "Collaborate on a project.",
+    ),
+)
+
+
+def base() -> tuple[CaptionSet, LintContext]:
+    snapshot = cast(
+        dict[str, object],
+        json.loads(
+            Path("contracts/fixtures/context_snapshot/elcode_full.json").read_text(encoding="utf-8")
+        ),
+    )
+    candidates = CaptionSet.from_dict(
+        {
+            "candidates": [
+                {
+                    "angle_id": f"A{index}",
+                    "title": "A practical invitation",
+                    "hook": hook,
+                    "caption": f"{hook}\n\n{body}\n\n{cta}",
+                    "cta": cta,
+                    "cta_id": f"CTA{index}",
+                    "hashtags": [],
+                    "claims_used": [],
+                    "assumptions": [],
+                    "language": "en",
+                    "char_count": 0,
+                }
+                for index, (hook, body, cta) in enumerate(_POSTS, 1)
+            ],
+            "warnings": [],
+            "needs_input": [],
+        }
+    )
+    return candidates, LintContext(
+        fields=cast(dict[str, object], snapshot["fields"]),
+        platform="linkedin",
+        cta_required=True,
+        recent_first_lines=(),
+        fact_aliases={"F-002": "fact_elcode_002"},
+    )
+
+
+def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
+    additions = {
+        "banned": " We disrupt the space.",
+        "emoji": " 🚀",
+        "spelling": " Elcode.",
+        "glossary": " Explore el-os.",
+        "topic": " Compensation for this project is private.",
+        "number": " You could save 30%.",
+        "supported": " You could save 30%.",
+        "combined": " Elcode will disrupt the space.",
+    }
+    if row in additions:
+        candidate = replace(candidate, caption=candidate.caption + additions[row])
+    if row == "short":
+        candidate = replace(candidate, caption=candidate.hook + " " + candidate.cta)
+    elif row == "hashtags":
+        candidate = replace(candidate, hashtags=("work", "#tools", "#ideas", "#people", "#craft"))
+    elif row == "french":
+        hook = "Nous vous proposons une expérience unique pour votre prochain voyage."
+        candidate = replace(
+            candidate,
+            hook=hook,
+            caption=hook
+            + " "
+            + ("Découvrez notre démarche créative pour votre prochain projet. " * 12)
+            + candidate.cta,
+        )
+    elif row == "hook":
+        candidate = replace(candidate, hook="A different opening.")
+    elif row == "cta":
+        candidate = replace(candidate, cta="")
+    elif row == "supported":
+        candidate = replace(
+            candidate, claims_used=(ClaimUse(fact_id="F-002", text_span="save 30%"),)
+        )
+    return candidate
+
+
+@pytest.mark.parametrize(
+    ("row", "hard", "soft"),
+    [
+        ("clean", (), ()),
+        ("banned", ("banned_phrase",), ()),
+        ("short", ("length",), ()),
+        ("hashtags", (), ("hashtags",)),
+        ("emoji", (), ("emoji",)),
+        ("spelling", ("brand_spelling",), ()),
+        ("glossary", ("brand_spelling",), ()),
+        ("topic", ("banned_topic",), ()),
+        ("french", ("not_english",), ()),
+        ("hook", ("hook_cta",), ()),
+        ("cta", ("hook_cta",), ()),
+        ("duplicate", ("near_duplicate",), ()),
+        ("opening", (), ("repeated_opening",)),
+        ("number", ("unsupported_number",), ()),
+        ("supported", (), ()),
+    ],
+)
+def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> None:
+    """Protect every requested doc 12 C4 / #61 scenario, fixes and non-mutation."""
+    candidates, ctx = base()
+    first, second, third = candidates.candidates
+    target = 0
+    if row == "duplicate":
+        third = replace(first, angle_id="A3", caption=first.caption.replace("notebook", "pad"))
+        target = 2
+    else:
+        first = mutate(first, row)
+    if row == "opening":
+        ctx = replace(ctx, recent_first_lines=(first.hook,))
+    candidates = replace(candidates, candidates=(first, second, third))
+    original = asdict(candidates)
+    report = asyncio.run(lint(candidates, ctx, HashEmbedder()))
+    assert report.passed is (not hard)
+    for index, result in enumerate(report.results):
+        assert tuple(issue.code for issue in result.hard) == (hard if index == target else ())
+        assert tuple(issue.code for issue in result.soft) == (soft if index == target else ())
+        assert result.fixed.char_count == len(result.fixed.caption)
+        for issue in result.hard:
+            assert report.revision_instructions is not None
+            assert (
+                f"{result.angle_id}: {issue.code}: {issue.message}" in report.revision_instructions
+            )
+    assert asdict(candidates) == original
+    if row == "hashtags":
+        assert report.results[0].fixed.hashtags == ("#work", "#tools", "#ideas")
+    if row == "emoji":
+        assert "🚀" not in report.results[0].fixed.caption
+    if not hard:
+        assert report.revision_instructions is None
+
+
+def test_revision_instructions() -> None:
+    """Protect doc 12 C4 / #61: exact deterministic table-row ordering of revisions."""
+    candidates, ctx = base()
+    first, second, third = candidates.candidates
+    candidates = replace(candidates, candidates=(mutate(first, "combined"), second, third))
+    report = asyncio.run(lint(candidates, ctx, HashEmbedder()))
+    assert report.revision_instructions == (
+        "<revision_instructions>\n"
+        "A1: banned_phrase: Remove banned words or forbidden claims.\n"
+        "A1: brand_spelling: Use the exact approved brand and glossary spellings.\n"
+        "</revision_instructions>"
+    )
