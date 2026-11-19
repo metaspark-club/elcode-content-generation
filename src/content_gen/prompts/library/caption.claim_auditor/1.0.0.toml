@@ -19,7 +19,10 @@ Slogans and statements of belief are not claims, but they must not be phrased as
 A claim is supported only if one fact in <fact_ledger> says the same thing at the same scope; a claim that
 goes beyond its fact in amount, scope, time or certainty is partial, not supported.
 Audit every candidate in <candidates>. For each candidate list every claim you find, including every span in
-<detected_spans> for that candidate, with the exact words from the caption as span.
+<detected_spans> for that candidate. Each claim is one atomic assertion: span is the exact words from the
+caption for that single assertion, including its qualifiers (who, what, how much, when), never two
+assertions in one span. A guarantee, price, number, date, ownership statement, superlative, credential,
+award or endorsement is always a factual claim, never belief_ok.
 For each claim give: type; verdict (supported, unsupported, partial or belief_ok); fact_id as the F number
 that supports it, or null when none does; fix (keep for supported or belief_ok claims, otherwise remove,
 rephrase_as_belief or add_fact); and suggested_rewrite in at most 25 words, or null when fix is keep.
