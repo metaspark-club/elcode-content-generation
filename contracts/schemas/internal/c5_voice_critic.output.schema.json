@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c5_voice_critic.output.schema.json",
+  "title": "C5 voice critic model output",
+  "description": "INTERNAL — not an app contract. The raw C5 model answer: one voice score per candidate in the shape of the generate_captions voice_score.",
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": {
+        "$ref": "../operations/generate_captions.result.schema.json#/$defs/voice_score"
+      },
+      "minItems": 1,
+      "maxItems": 3
+    }
+  },
+  "required": ["scores"],
+  "additionalProperties": false
+}

@@ -3,5 +3,6 @@
   "caption.copywriter@1.0.0": "14b6cf4325a1e49761b1b4f5e64db4f78b5ac452d6950cd73dd6ac4ba77929d8",
   "caption.evidence_selector@1.0.0": "bacd3c900e7cd7b876b689b7028d704f00273daf16aeeddf4abbf2c57e27acc9",
   "caption.intent_parser@1.0.0": "ae8766e033fc354467a5601715fcb5678f5885979b168c01294d0eb08dfe87b7",
-  "caption.strategist@1.0.0": "7b230e86a233019163abcda17127a5174634f659d9caa45229d7bd385691fdef"
+  "caption.strategist@1.0.0": "7b230e86a233019163abcda17127a5174634f659d9caa45229d7bd385691fdef",
+  "caption.voice_critic@1.0.0": "d449b7cbf3d849cf1bb2649cb5f71c6162dafa9dfca202b400191c9b7eb59865"
 }
