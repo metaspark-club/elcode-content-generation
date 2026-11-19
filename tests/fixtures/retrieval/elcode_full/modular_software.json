@@ -1,0 +1,1007 @@
+{
+  "brief": "Introduce EL-OS modular custom software designed around a client's needs.",
+  "retrieval_candidates": {
+    "facts": [
+      {
+        "fact_id": "fact_elcode_012",
+        "statement": "EL-OS is designed as modular custom software.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_012-d9",
+        "statement": "Brand context: EL-OS is designed as modular custom software.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_002",
+        "statement": "EL-OS gives clients software designed around their needs.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.items"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_005",
+        "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.items"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_005-d3",
+        "statement": "Brand context: ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.items"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_002-d2",
+        "statement": "From the brand: EL-OS gives clients software designed around their needs.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.items"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_001",
+        "statement": "ElCode is a collaborative network connecting people, skills and technology.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.oneliner"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_001-d1",
+        "statement": "In brief: ElCode is a collaborative network connecting people, skills and technology.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.offer.oneliner"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_009",
+        "statement": "ElCode believes technology should adapt to people.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s4.key_messages"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_009-d7",
+        "statement": "In brief: ElCode believes technology should adapt to people.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s4.key_messages"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_008",
+        "statement": "ElCode publishes on LinkedIn and Instagram.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.channels"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_008-d6",
+        "statement": "Brand context: ElCode publishes on LinkedIn and Instagram.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.channels"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_014",
+        "statement": "Volunteers can collaborate on ElCode projects.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s3.segments"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_011",
+        "statement": "ElCode believes talent deserves opportunity.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s4.key_messages"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_013",
+        "statement": "Independent professionals can join the ElCode network.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s4.ctas"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_011-d8",
+        "statement": "From the brand: ElCode believes talent deserves opportunity.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "s4.key_messages"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_007",
+        "statement": "Elco is also the project-lead role in the network.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_006-d4",
+        "statement": "In brief: Elco is the spider character in the ElCode brand.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_007-d5",
+        "statement": "From the brand: Elco is also the project-lead role in the network.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      },
+      {
+        "fact_id": "fact_elcode_006",
+        "statement": "Elco is the spider character in the ElCode brand.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": [
+          "p.name.glossary"
+        ]
+      }
+    ],
+    "passages": [
+      {
+        "passage_id": "passage_elcode_02",
+        "text": "The network assembles multidisciplinary teams for clients. EL-OS is software built around a client’s needs.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 offer"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_02"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_20",
+        "text": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.4 F-005"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_20"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_04",
+        "text": "EL-OS is described as modular, expandable custom software. That description does not establish licence or ownership terms.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 glossary"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_04"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_05",
+        "text": "Small businesses and independent entrepreneurs look for websites, custom software, automation and marketing strategy without building a large team.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_05"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_01",
+        "text": "ElCode is a collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 profile"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_01"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_18",
+        "text": "ElCode is the network name. Elco is a distinct name, not an alternate spelling of ElCode.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.2 naming"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_18"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_13",
+        "text": "A client can access the capabilities of a multidisciplinary team without having to build one themselves.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 positioning"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_13"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_09",
+        "text": "Volunteer collaborators are invited to collaborate on projects.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment C"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_09"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_07",
+        "text": "Owners want a better digital presence, more control over technology and less time spent working around tools.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_07"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_11",
+        "text": "The collective voice makes complex ideas simple and demonstrates rather than exaggerates.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_11"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_06",
+        "text": "Fragmented tools, generic software and several providers to coordinate make it harder to get digital work done.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_06"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_14",
+        "text": "Technology should adapt to people. People should own what they build. Talent deserves opportunity.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 positioning"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_14"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_15",
+        "text": "The Network and Collaboration is a pillar that can speak to small businesses and independent entrepreneurs.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "Appendix A"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_15"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_19",
+        "text": "Transparent pricing is an untested hypothesis; the package supplies no pricing information.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.2 pricing"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_19"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_12",
+        "text": "“Build alternatives.” and “Connect people. Create possibilities.” are recurring phrases.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_12"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_08",
+        "text": "Independent professionals are invited to join the network.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment B"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_08"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_17",
+        "text": "The brand palette is described in words: grey, black, orange and white.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.1 palette"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_17"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_10",
+        "text": "The brand voice is curious, collaborative, inventive, independent, thoughtful, optimistic and slightly unconventional.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_10"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_16",
+        "text": "The supplied package describes three identities: ElCode, Elco and EL-OS. It covers Instagram and LinkedIn.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.1 profile"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_16"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_03",
+        "text": "Elco connects people and resources. The name refers to both the spider character and the project-lead role.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 glossary"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_elcode_03"
+        ],
+        "instruction_like": false
+      }
+    ],
+    "photos": [
+      {
+        "asset_id": "asset_elcode_photo_08_d15",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_08_r1",
+        "description": "Library view: A consenting collaborator places a square on a tabletop workflow.",
+        "mood": [
+          "focused"
+        ],
+        "tags": [
+          "workshop"
+        ],
+        "flags": [
+          "people",
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_08_d16",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_08_r1",
+        "description": "Library view: A consenting collaborator places a square on a tabletop workflow.",
+        "mood": [
+          "focused"
+        ],
+        "tags": [
+          "workshop"
+        ],
+        "flags": [
+          "people",
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_08",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_08_r1",
+        "description": "A consenting collaborator places a square on a tabletop workflow.",
+        "mood": [
+          "focused"
+        ],
+        "tags": [
+          "workshop"
+        ],
+        "flags": [
+          "people"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_17_d33",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_17_r1",
+        "description": "Library view: Empty meeting chairs by a table of scattered cards.",
+        "mood": [
+          "open"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_17_d34",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_17_r1",
+        "description": "Library view: Empty meeting chairs by a table of scattered cards.",
+        "mood": [
+          "open"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_11_d21",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_11_r1",
+        "description": "Library view: Empty stools curved around a shared desk by a tall window.",
+        "mood": [
+          "collaborative"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_11_d22",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_11_r1",
+        "description": "Library view: Empty stools curved around a shared desk by a tall window.",
+        "mood": [
+          "collaborative"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_06",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_06_r1",
+        "description": "Orange clips arranged around a single white card on charcoal felt.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "network"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_11",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_11_r1",
+        "description": "Empty stools curved around a shared desk by a tall window.",
+        "mood": [
+          "collaborative"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_12",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_12_r1",
+        "description": "Loose orange cord crossing a blank grid of squares on a pinboard.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "workflow"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_14_d27",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_14_r1",
+        "description": "Library view: Movable paper tiles beside a plain orange ruler.",
+        "mood": [
+          "precise"
+        ],
+        "tags": [
+          "prototype"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_14_d28",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_14_r1",
+        "description": "Library view: Movable paper tiles beside a plain orange ruler.",
+        "mood": [
+          "precise"
+        ],
+        "tags": [
+          "prototype"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_02_d3",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_02_r1",
+        "description": "Library view: Two consenting collaborators reviewing blank-backed sketches at a white wall.",
+        "mood": [
+          "collaborative"
+        ],
+        "tags": [
+          "workshop"
+        ],
+        "flags": [
+          "people",
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_02_d4",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_02_r1",
+        "description": "Library view: Two consenting collaborators reviewing blank-backed sketches at a white wall.",
+        "mood": [
+          "collaborative"
+        ],
+        "tags": [
+          "workshop"
+        ],
+        "flags": [
+          "people",
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_06_d11",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_06_r1",
+        "description": "Image detail: Orange clips arranged around a single white card on charcoal felt.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "network"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_06_d12",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_06_r1",
+        "description": "Image detail: Orange clips arranged around a single white card on charcoal felt.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "network"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_12_d23",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_12_r1",
+        "description": "Image detail: Loose orange cord crossing a blank grid of squares on a pinboard.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "workflow"
+        ],
+        "flags": [
+          "minors_possible"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_12_d24",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_12_r1",
+        "description": "Image detail: Loose orange cord crossing a blank grid of squares on a pinboard.",
+        "mood": [
+          "curious"
+        ],
+        "tags": [
+          "workflow"
+        ],
+        "flags": [
+          "consent_needed"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_17",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_17_r1",
+        "description": "Empty meeting chairs by a table of scattered cards.",
+        "mood": [
+          "open"
+        ],
+        "tags": [
+          "workspace"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_15",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_15_r1",
+        "description": "Soft shadows of interlocking brackets on a concrete wall.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ],
+    "logos": [
+      {
+        "asset_id": "asset_elcode_logo_el_os_d8",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Library view: Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os_d12",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Image detail: Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os_d16",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Visual reference: Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os_d4",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Visual reference: Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed_d14",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "Library view: White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed_d2",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "Library view: White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_d5",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Library view: Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed_d10",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "Visual reference: White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed_d6",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "Image detail: White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_d1",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Visual reference: Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_d13",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Visual reference: Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_d9",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Image detail: Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco_d11",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Library view: Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco_d15",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Image detail: Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco_d3",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Image detail: Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco_d7",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Visual reference: Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ]
+  }
+}
