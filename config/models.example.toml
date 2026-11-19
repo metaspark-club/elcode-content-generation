@@ -1,0 +1,104 @@
+# Replace these placeholders with your OpenAI-compatible endpoints and served model names.
+# Set capabilities to match the serving stack; no requests are made when loading this file.
+
+[[endpoints]]
+alias = "text-main"
+kind = "text"
+base_url = "http://localhost:8001/v1"
+model_name = "replace-with-text-model"
+supports_guided_json = true
+supports_reasoning = true
+timeout_s = 60.0
+
+[[endpoints]]
+alias = "vision-main"
+kind = "vision"
+base_url = "http://localhost:8001/v1"
+model_name = "replace-with-vision-model"
+supports_guided_json = true
+supports_reasoning = false
+timeout_s = 60.0
+
+# Only agent is required. Omitted model_alias, reasoning, temperature (0–2),
+# top_p (>0 and <=1), and max_tokens (>0) use the prompt's values. Seed always
+# comes from the prompt. Reasoning is enabled only on endpoints that support it.
+
+[[agents]]
+agent = "C0"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C1"
+model_alias = "text-main"
+reasoning = true
+
+[[agents]]
+agent = "C2"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C3"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C4"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C5"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C6"
+model_alias = "text-main"
+reasoning = true
+
+[[agents]]
+agent = "C7"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C8"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "C9"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "V0"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "V1"
+model_alias = "text-main"
+reasoning = true
+
+[[agents]]
+agent = "V2"
+model_alias = "text-main"
+reasoning = false
+
+[[agents]]
+agent = "V3"
+model_alias = "vision-main"
+reasoning = false
+
+[[agents]]
+agent = "V4"
+model_alias = "vision-main"
+reasoning = false
+
+[[agents]]
+agent = "R1"
+model_alias = "text-main"
+reasoning = false
