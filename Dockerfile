@@ -17,4 +17,4 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"
-CMD ["uvicorn", "content_gen.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "--factory", "content_gen.main:create_app", "--host", "0.0.0.0", "--port", "8000"]

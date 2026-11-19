@@ -1,4 +1,7 @@
-"""FastAPI application factory. Run with ``uvicorn content_gen.main:app``."""
+"""FastAPI application factory. Run with ``uvicorn --factory content_gen.main:create_app``.
+
+The app is built on demand (no import-time instance) so a missing service secret fails
+at startup, not on import."""
 
 import logging
 
@@ -61,6 +64,3 @@ def create_app(
     app.include_router(health_router)
     app.include_router(v1_router)
     return app
-
-
-app = create_app()
