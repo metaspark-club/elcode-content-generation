@@ -1,0 +1,13 @@
+.git
+.venv
+.worktrees
+.pi-sessions
+.work-orders
+.mypy_cache
+.ruff_cache
+.pytest_cache
+**/__pycache__
+tests
+evals
+docs
+.env
