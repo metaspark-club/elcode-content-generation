@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime
 from typing import Self, cast
 from uuid import UUID, uuid4
@@ -27,13 +28,16 @@ _RECORDS = select(operations, operation_results.c.result, operation_results.c.er
 )
 
 
-def _record_values(record: OperationRecord) -> dict[str, object]:
+def _parse_operation_id(value: str) -> UUID | None:
+    try:
+        key = UUID(value)
+    except ValueError:
+        return None
+    return key if str(key) == value else None
+
+
+def _state_values(record: OperationRecord) -> dict[str, object]:
     return {
-        "request_id": record.request_id,
-        "input_hash": record.input_hash,
-        "operation_type": record.operation_type,
-        "brand_id": record.brand_id,
-        "request": record.request,
         "status": record.status,
         "stage": record.stage,
         "progress_done": record.progress.done,
@@ -41,7 +45,6 @@ def _record_values(record: OperationRecord) -> dict[str, object]:
         "warnings": record.warnings,
         "needs_input": record.needs_input,
         "cancel_requested": record.cancel_requested,
-        "created_at": record.created_at,
         "updated_at": record.updated_at,
         "started_at": record.started_at,
         "completed_at": record.completed_at,
@@ -93,7 +96,7 @@ def _write(conn: Connection, operation_id: UUID, record: OperationRecord) -> Non
     conn.execute(
         operations.update()
         .where(operations.c.operation_id == operation_id)
-        .values(_record_values(record))
+        .values(_state_values(record))
     )
     if record.result is None and record.error is None:
         conn.execute(
@@ -168,7 +171,18 @@ class PostgresOperationStore:
         with self._engine.begin() as conn:
             inserted = conn.execute(
                 insert(operations)
-                .values({**_record_values(record), "operation_id": operation_id})
+                .values(
+                    {
+                        **_state_values(record),
+                        "operation_id": operation_id,
+                        "request_id": record.request_id,
+                        "input_hash": record.input_hash,
+                        "operation_type": record.operation_type,
+                        "brand_id": record.brand_id,
+                        "request": record.request,
+                        "created_at": record.created_at,
+                    }
+                )
                 .on_conflict_do_nothing(index_elements=[operations.c.request_id])
                 .returning(operations.c.operation_id)
             ).scalar_one_or_none()
@@ -186,9 +200,8 @@ class PostgresOperationStore:
             return existing, False
 
     async def get(self, operation_id: str) -> OperationRecord | None:
-        try:
-            key = UUID(operation_id)
-        except ValueError:
+        key = _parse_operation_id(operation_id)
+        if key is None:
             return None
         return await asyncio.to_thread(self._get, key)
 
@@ -200,10 +213,9 @@ class PostgresOperationStore:
         await asyncio.to_thread(self._update, record)
 
     def _update(self, record: OperationRecord) -> None:
-        try:
-            operation_id = UUID(record.operation_id)
-        except ValueError as exc:
-            raise KeyError(record.operation_id) from exc
+        operation_id = _parse_operation_id(record.operation_id)
+        if operation_id is None:
+            raise KeyError(record.operation_id)
         with self._engine.begin() as conn:
             existing = _read(conn, operations.c.operation_id == operation_id, lock=True)
             if existing is None:
@@ -212,16 +224,24 @@ class PostgresOperationStore:
                 existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
             ):
                 return
-            updated = deepcopy(record)
-            updated.cancel_requested |= existing.cancel_requested
+            # Use the locked submission identity for cancellation result validation.
+            updated = replace(
+                deepcopy(record),
+                request_id=existing.request_id,
+                input_hash=existing.input_hash,
+                operation_type=existing.operation_type,
+                brand_id=existing.brand_id,
+                request=existing.request,
+                created_at=existing.created_at,
+                cancel_requested=record.cancel_requested or existing.cancel_requested,
+            )
             if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
                 _cancel(updated, existing)
             _write(conn, operation_id, updated)
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
-        try:
-            key = UUID(operation_id)
-        except ValueError:
+        key = _parse_operation_id(operation_id)
+        if key is None:
             return None, False
         return await asyncio.to_thread(self._request_cancel, key)
 
