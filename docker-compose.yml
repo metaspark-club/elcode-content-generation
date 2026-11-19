@@ -20,6 +20,8 @@ services:
     environment:
       CONTENT_GEN_DATABASE_URL: postgresql+psycopg://content_gen:content_gen@db:5432/content_gen
       CONTENT_GEN_ENVIRONMENT: local
+      # Clearly fake local-only secret; never use outside local development.
+      CONTENT_GEN_SERVICE_SECRET: ${CONTENT_GEN_SERVICE_SECRET:-fake-local-development-secret-do-not-use-in-production}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

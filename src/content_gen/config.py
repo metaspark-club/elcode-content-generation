@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CONTENT_GEN_", env_file=".env", extra="ignore")
 
     environment: str = "local"
+    service_secret: SecretStr | None = None
+    service_secret_previous: SecretStr | None = None
+    auth_disabled: bool = False
     database_url: str = Field(
         default="postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen",
     )

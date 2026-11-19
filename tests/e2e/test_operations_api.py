@@ -9,13 +9,19 @@ from uuid import uuid4
 import pytest
 from fastapi import BackgroundTasks
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
+from content_gen.config import Settings
 from content_gen.contracts import validate_payload
 from content_gen.main import create_app
 from content_gen.operations.executor import Executor, StubExecutor
 from content_gen.operations.models import OperationRecord
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
+
+SERVICE_SECRET = "fake-operations-test-secret-not-for-production"
+AUTH_SETTINGS = Settings(service_secret=SecretStr(SERVICE_SECRET), auth_disabled=False)
+AUTH_HEADERS = {"Authorization": f"Bearer {SERVICE_SECRET}"}
 
 FIXTURES = Path(__file__).resolve().parents[2] / "contracts" / "fixtures"
 OPERATION_TYPES = (
@@ -42,7 +48,9 @@ def test_contract_round(operation_type: str) -> None:
     """Protects #37 Done when / architecture §7: asynchronous, contract-valid identity echo."""
     payload = request_fixture(operation_type)
     payload["request_id"] = str(uuid4())
-    with TestClient(create_app(store=InMemoryOperationStore())) as client:
+    with TestClient(
+        create_app(settings=AUTH_SETTINGS, store=InMemoryOperationStore()), headers=AUTH_HEADERS
+    ) as client:
         submitted = client.post("/v1/operations", json=payload)
         assert submitted.status_code == 202
         assert submitted.json()["status"] == "queued"
@@ -120,7 +128,12 @@ def test_operations_scenario(scenario: str) -> None:
 
     payload = request_fixture()
     with TestClient(
-        create_app(store=InMemoryOperationStore(), executor_factory=executor_factory)
+        create_app(
+            settings=AUTH_SETTINGS,
+            store=InMemoryOperationStore(),
+            executor_factory=executor_factory,
+        ),
+        headers=AUTH_HEADERS,
     ) as client:
         if scenario == "unknown_id":
             for method, suffix in (("GET", ""), ("GET", "/result"), ("POST", "/cancel")):

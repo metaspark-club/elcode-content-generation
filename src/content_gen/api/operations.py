@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
+from content_gen.api.auth import require_service_auth
 from content_gen.api.errors import APIError, ErrorBody, ErrorCode, ErrorDetail
 from content_gen.contracts import (
     ClarifyRequest,
@@ -26,7 +27,7 @@ from content_gen.operations.models import (
 from content_gen.operations.store import IdempotencyConflict, OperationStore
 from content_gen.operations.stubs import finalize_result
 
-v1_router = APIRouter(prefix="/v1")
+v1_router = APIRouter(prefix="/v1", dependencies=[Depends(require_service_auth)])
 
 REQUEST_MODELS: dict[str, type[BaseModel]] = {
     "generate_captions": GenerateCaptionsRequest,
