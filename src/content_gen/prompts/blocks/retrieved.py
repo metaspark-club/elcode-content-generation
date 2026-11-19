@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
-from typing import Unpack
+from dataclasses import replace
+from html import unescape
+from typing import Literal, Unpack
+
+from content_gen.prompts.untrusted import neutralize
 
 from .core import (
     BlockLine,
+    CandidateRow,
     Context,
     Line,
     Rendered,
     RenderInput,
     RenderOptions,
+    mapping,
     records,
     source_text,
+    strings,
 )
 
 
@@ -22,15 +29,30 @@ def fact_ledger(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         "selected_facts_only", False
     )
     ctx = Context(inp, {**options, "selected_facts_only": selected_only})
+    candidates = mapping(inp.snapshot.get("retrieval_candidates"))
+    retrieved = {str(f["fact_id"]) for f in records(candidates.get("facts"))}
     lines: list[BlockLine] = [
-        Line(row, option_alias=ctx.reference(real_id)) for real_id, row in ctx.ledger_rows.items()
+        Line(
+            text,
+            option_alias=ctx.reference(key),
+            candidates=(CandidateRow(ctx.fact_ids[key], key, "fact", key in retrieved),),
+        )
+        for key, text in ctx.ledger_rows.items()
     ]
     excluded: list[str] = []
     if not selected_only:
         withheld_ids = {str(fact["fact_id"]) for fact in ctx.withheld}
         excluded = [display for real_id, display in ctx.fact_ids.items() if real_id in withheld_ids]
         if excluded:
-            lines.append(f"({', '.join(excluded)} excluded: public_use=no / not confirmed)")
+            lines.append(
+                Line(
+                    f"({', '.join(excluded)} excluded: public_use=no / not confirmed)",
+                    candidates=tuple(
+                        CandidateRow(alias, ctx.fact_ids_by_display[alias], "fact", False)
+                        for alias in excluded
+                    ),
+                )
+            )
     removable = ctx.removable_fact_ids
     return ctx.finish(
         "fact_ledger",
@@ -205,6 +227,24 @@ def recent_posts(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered
     return ctx.finish("recent_posts", lines, removable=kept)
 
 
+def _candidate_line(
+    ctx: Context,
+    kind: Literal["passage", "asset"],
+    real_id: str,
+    text: str,
+    path: str,
+    *,
+    selectable: bool,
+) -> Line:
+    # Bind the logical (pre-XML-escaping) attribute to this record, even when
+    # stripping controls changes the id. Never infer its identity from the payload.
+    display = unescape(neutralize(real_id))
+    line = ctx.untrusted(
+        "evidence" if kind == "passage" else "document", text, path, attrs={"id": display}
+    )
+    return replace(line, candidates=(CandidateRow(display, real_id, kind, selectable),))
+
+
 def evidence(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     """selected keeps only explicitly selected eligible passage IDs; absent selection is empty."""
     ctx = Context(inp, options)
@@ -217,11 +257,13 @@ def evidence(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         ):
             continue
         path = f"retrieval_candidates.passages[{index}]"
-        line = ctx.untrusted(
-            "evidence",
+        line = _candidate_line(
+            ctx,
+            "passage",
+            str(item["passage_id"]),
             f"Source: {source_text(item['source'])}\nPassage: {ctx.show(path + '.text')}",
             path,
-            attrs={"id": str(item["passage_id"])},
+            selectable=True,
         )
         if not line.text:
             continue
@@ -250,12 +292,16 @@ def assets(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
             details.append(
                 "consent recorded" if item.get("people_consent") == "yes" else "no people"
             )
+            flags = strings(item.get("flags"))
             lines.append(
-                ctx.untrusted(
-                    "document",
+                _candidate_line(
+                    ctx,
+                    "asset",
+                    str(item["asset_id"]),
                     f"{'; '.join(details)}: {ctx.show(path + '.description')}",
                     path,
-                    attrs={"id": str(item["asset_id"])},
+                    selectable="minors_possible" not in flags
+                    and ("consent_needed" not in flags or item.get("people_consent") == "yes"),
                 )
             )
     return ctx.finish("assets", lines)
