@@ -111,10 +111,12 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
     if row in additions:
         candidate = replace(candidate, caption=candidate.caption + additions[row])
     if row == "short":
+        assert candidate.cta is not None
         candidate = replace(candidate, caption=candidate.hook + " " + candidate.cta)
     elif row == "hashtags":
         candidate = replace(candidate, hashtags=("work", "#tools", "#ideas", "#people", "#craft"))
     elif row == "french":
+        assert candidate.cta is not None
         hook = "Nous vous proposons une expérience unique pour votre prochain voyage."
         candidate = replace(
             candidate,
@@ -156,6 +158,7 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
     ("row", "hard", "soft"),
     [
         ("clean", (), ()),
+        ("optional_cta", (), ()),
         ("banned", ("banned_phrase",), ()),
         ("short", ("length",), ()),
         ("hashtags", (), ("hashtags",)),
@@ -247,6 +250,9 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
         target = 2
     else:
         first = mutate(first, row)
+    if row == "optional_cta":
+        ctx = replace(ctx, cta_required=False)
+        first = replace(first, cta=None, cta_id=None)
     if row == "opening":
         ctx = replace(ctx, recent_first_lines=(first.hook,))
     candidates = replace(candidates, candidates=(first, second, third))

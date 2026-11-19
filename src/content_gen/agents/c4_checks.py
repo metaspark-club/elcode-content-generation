@@ -324,7 +324,10 @@ def emoji_fix(
         return text
 
     return replace(
-        candidate, caption=caption, hook=sync(candidate.hook), cta=sync(candidate.cta)
+        candidate,
+        caption=caption,
+        hook=sync(candidate.hook),
+        cta=sync(candidate.cta) if candidate.cta is not None else None,
     ), bool(removed)
 
 
@@ -414,7 +417,10 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         not hook
         or hook != first_sentence(fixed.caption)
         or len(sentences(hook)) != 1
-        or (ctx.cta_required and (not fixed.cta.strip() or fixed.cta not in fixed.caption))
+        or (
+            ctx.cta_required
+            and (not fixed.cta or not fixed.cta.strip() or fixed.cta not in fixed.caption)
+        )
     ):
         hard.append(
             Issue("hook_cta", "Use a single-sentence opening hook and include the required CTA.")
