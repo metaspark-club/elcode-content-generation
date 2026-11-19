@@ -2,13 +2,28 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c3_copywriter.output.schema.json",
   "title": "C3 copywriter model output",
-  "description": "INTERNAL — not an app contract. The raw C3 model answer: exactly three candidates in the shape of the generate_captions candidate. fact_id values are display aliases (F-###) until code maps them.",
+  "description": "INTERNAL — not an app contract. The raw C3 model answer: exactly three candidates in the shape of the generate_captions candidate. fact_id values are display aliases (F-###) until code maps them. claims_used.fact_id must be a display alias (F-###).",
   "type": "object",
   "properties": {
     "candidates": {
       "type": "array",
       "items": {
-        "$ref": "../operations/generate_captions.result.schema.json#/$defs/candidate"
+        "allOf": [
+          {
+            "$ref": "../operations/generate_captions.result.schema.json#/$defs/candidate"
+          }
+        ],
+        "properties": {
+          "claims_used": {
+            "items": {
+              "properties": {
+                "fact_id": {
+                  "pattern": "^F-[0-9]{3,}$"
+                }
+              }
+            }
+          }
+        }
       },
       "minItems": 3,
       "maxItems": 3
@@ -26,6 +41,10 @@
       }
     }
   },
-  "required": ["candidates", "warnings", "needs_input"],
+  "required": [
+    "candidates",
+    "warnings",
+    "needs_input"
+  ],
   "additionalProperties": false
 }
