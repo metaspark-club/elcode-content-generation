@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c6_claim_auditor.output.schema.json",
+  "title": "C6 claim auditor model output",
+  "description": "INTERNAL — not an app contract. The raw C6 model answer: one audit per candidate in the shape of the generate_captions audit. fact_id values are display aliases (F-###) until code maps them.",
+  "type": "object",
+  "properties": {
+    "audits": {
+      "type": "array",
+      "items": {
+        "$ref": "../operations/generate_captions.result.schema.json#/$defs/audit"
+      },
+      "minItems": 1,
+      "maxItems": 3
+    }
+  },
+  "required": ["audits"],
+  "additionalProperties": false
+}
