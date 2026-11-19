@@ -1,0 +1,1840 @@
+{
+  "schema_version": "0.1.0",
+  "brand_id": "brand_bloom_bakery",
+  "language": "en",
+  "package_version": 1,
+  "fields": {
+    "p.channels": [
+      {
+        "platform": "instagram",
+        "handle": "@bloombakery_fixture",
+        "language": "en",
+        "goal": "Encourage Saturday Box enquiries and visits.",
+        "frequency": "Three posts a week"
+      }
+    ],
+    "p.constraints.competitor_policy": "No comparisons with named bakeries.",
+    "p.constraints.legal": {
+      "forbidden_claims": [
+        "Never claim an item is allergen-free or safe for an allergy.",
+        "No nutrition, health or organic certification claims."
+      ],
+      "disclaimers": []
+    },
+    "p.constraints.people_privacy": "Show identifiable adults only with recorded permission. Do not use images of children.",
+    "p.constraints.sensitive": [
+      "Allergens and cross-contact",
+      "Unapproved customer names or custom order details"
+    ],
+    "p.geo": [
+      "Bristol",
+      "St Werburghs"
+    ],
+    "p.languages": [
+      "en"
+    ],
+    "p.name.display": "Bloom Bakery",
+    "p.name.glossary": [
+      {
+        "name": "Saturday Box",
+        "definition": "A preordered box of four pastries for Saturday pickup.",
+        "write_as": "Saturday Box"
+      }
+    ],
+    "p.offer.items": [
+      {
+        "id": "offer_bloom_country_loaf",
+        "name": "Country sourdough",
+        "description": "A country sourdough loaf from the counter.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": [
+          "fact_bloom_002"
+        ]
+      },
+      {
+        "id": "offer_bloom_saturday_box",
+        "name": "Saturday Box",
+        "description": "A preordered four-pastry box for Saturday pickup.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": [
+          "fact_bloom_003",
+          "fact_bloom_004",
+          "fact_bloom_005",
+          "fact_bloom_010"
+        ]
+      },
+      {
+        "id": "offer_bloom_butter_croissant",
+        "name": "Butter croissant",
+        "description": "A plain croissant from the pastry counter.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": [
+          "fact_bloom_006"
+        ]
+      },
+      {
+        "id": "offer_bloom_seeded_rye",
+        "name": "Seeded rye",
+        "description": "A seeded rye loaf.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": [
+          "fact_bloom_007"
+        ]
+      }
+    ],
+    "p.offer.oneliner": "A neighbourhood bakery in Bristol for crusty loaves, flaky pastries and a Saturday box to share.",
+    "p.purpose": "Make it easy to put good bread on a neighbour’s table.",
+    "p.values": [
+      {
+        "name": "Neighbourliness",
+        "meaning": "Talk like the person who hands you the loaf."
+      },
+      {
+        "name": "Care",
+        "meaning": "Give dough its time and describe food plainly."
+      },
+      {
+        "name": "Honesty",
+        "meaning": "Be clear about ingredients, stock and collection."
+      }
+    ],
+    "s3.segments": [
+      {
+        "id": "seg_bloom_regulars",
+        "name": "Neighbourhood regulars",
+        "priority": 1,
+        "type": "individual_customers",
+        "needs": [
+          "Bread within walking distance"
+        ],
+        "pains": [
+          "A grocery loaf that goes stale before it is finished"
+        ],
+        "motivations": [
+          "A reliable loaf for weekday meals"
+        ],
+        "desired_action": "Stop by for a loaf."
+      },
+      {
+        "id": "seg_bloom_hosts",
+        "name": "Weekend hosts",
+        "priority": 2,
+        "type": "individual_customers",
+        "needs": [
+          "Something easy to share at brunch"
+        ],
+        "pains": [
+          "Not enough time to bake before guests arrive"
+        ],
+        "motivations": [
+          "Pastries ready to collect on Saturday"
+        ],
+        "desired_action": "DM to preorder a Saturday Box."
+      },
+      {
+        "id": "seg_bloom_walkers",
+        "name": "Morning walkers",
+        "priority": 3,
+        "type": "individual_customers",
+        "needs": [
+          "Something small on the way through"
+        ],
+        "pains": [
+          "Little time for a long stop"
+        ],
+        "motivations": [
+          "A pastry to take on the walk"
+        ],
+        "desired_action": "Ask what is on the counter today."
+      }
+    ],
+    "s4.competitive_framing": "Talk about Bloom’s own bread and counter. Do not rank other bakeries.",
+    "s4.ctas": [
+      {
+        "id": "cta_bloom_cta1",
+        "wording": "Stop by for a loaf.",
+        "priority": "primary",
+        "destination": "Shop counter",
+        "audience": [
+          "seg_bloom_regulars"
+        ]
+      },
+      {
+        "id": "cta_bloom_cta2",
+        "wording": "DM to preorder a Saturday Box.",
+        "priority": "primary",
+        "destination": "Instagram DM",
+        "audience": [
+          "seg_bloom_hosts"
+        ]
+      },
+      {
+        "id": "cta_bloom_cta3",
+        "wording": "Ask what is on the counter today.",
+        "priority": "primary",
+        "destination": "Shop counter",
+        "audience": [
+          "seg_bloom_walkers"
+        ]
+      }
+    ],
+    "s4.differentiators": [
+      "A Saturday pickup box alongside the walk-in counter",
+      "Bread, pastries and clear ingredient information in the neighbourhood"
+    ],
+    "s4.key_messages": [
+      {
+        "id": "msg_bloom_m1",
+        "message": "A good loaf earns its place at the table."
+      },
+      {
+        "id": "msg_bloom_m2",
+        "message": "Bring the pastries; we’ll do the folding."
+      },
+      {
+        "id": "msg_bloom_m3",
+        "message": "There’s room for a question at the counter."
+      }
+    ],
+    "s4.kpi.channel": [
+      {
+        "platform": "instagram",
+        "kpi": "Saturday Box enquiries via DM"
+      }
+    ],
+    "s4.objectives": [
+      {
+        "id": "obj_bloom_loaves",
+        "statement": "Invite neighbours to visit for a loaf.",
+        "channel": [
+          "instagram"
+        ]
+      },
+      {
+        "id": "obj_bloom_box",
+        "statement": "Drive Saturday Box enquiries.",
+        "channel": [
+          "instagram"
+        ]
+      },
+      {
+        "id": "obj_bloom_counter",
+        "statement": "Help first-time visitors know what to expect at the counter.",
+        "channel": [
+          "instagram"
+        ]
+      }
+    ],
+    "s4.philosophy": "Bread belongs on the table, not on a pedestal.",
+    "s4.positioning.category": "Neighbourhood bakery",
+    "s4.positioning.statement": "For neighbours who want bread for the table or something to take to brunch, Bloom puts a small menu within reach at the counter or by preorder.",
+    "s4.pricing_policy": "Quote only prices supported by current approved menu facts.",
+    "s4.promise": "Offer a straightforward way to take a loaf or a pastry box home.",
+    "s4.rtb": [
+      {
+        "statement": "Bloom Bakery sells country sourdough loaves at the counter.",
+        "fact_id": "fact_bloom_002"
+      },
+      {
+        "statement": "Saturday Box pickup is at the Bloom Bakery counter on Saturdays.",
+        "fact_id": "fact_bloom_005"
+      },
+      {
+        "statement": "Ingredient and allergen information is available at the counter.",
+        "fact_id": "fact_bloom_008"
+      }
+    ],
+    "s4.value_prop": "Pick up a loaf on the way home or reserve pastries ahead when you’re feeding a table.",
+    "s5.claims.allowed": [
+      "fact_bloom_001",
+      "fact_bloom_002",
+      "fact_bloom_003",
+      "fact_bloom_004",
+      "fact_bloom_005",
+      "fact_bloom_006",
+      "fact_bloom_007",
+      "fact_bloom_008",
+      "fact_bloom_009",
+      "fact_bloom_010"
+    ],
+    "s5.claims.forbidden": [
+      "Allergen-safe labels or guaranteed absence of cross-contact",
+      "Guaranteed availability",
+      "Claims that bread improves health"
+    ],
+    "s5.cta.library": [
+      {
+        "text": "Stop by for a loaf."
+      },
+      {
+        "text": "DM to preorder a Saturday Box."
+      },
+      {
+        "text": "Ask what is on the counter today."
+      }
+    ],
+    "s5.hashtags": {
+      "min": 0,
+      "max": 2,
+      "branded": [
+        "#BloomBakeryBristol"
+      ],
+      "placement": "Last line"
+    },
+    "s5.hooks.library": [
+      {
+        "text": "Hear that little crackle?",
+        "pillar_id": "pillar_bloom_p1"
+      },
+      {
+        "text": "Who’s coming round on Saturday?",
+        "pillar_id": "pillar_bloom_p2"
+      },
+      {
+        "text": "The quiet bit before the shutters go up.",
+        "pillar_id": "pillar_bloom_p3"
+      }
+    ],
+    "s5.hooks.styles": [
+      {
+        "style": "direct",
+        "allowed": true
+      },
+      {
+        "style": "question",
+        "allowed": true
+      },
+      {
+        "style": "story",
+        "allowed": true
+      },
+      {
+        "style": "bold_claim",
+        "allowed": false
+      }
+    ],
+    "s5.language.rules": [
+      "Write Saturday Box with both words capitalised. Use UK spelling."
+    ],
+    "s5.language.variety": "UK",
+    "s5.length.per_channel": [
+      {
+        "platform": "instagram",
+        "min_chars": 40,
+        "max_chars": 420
+      }
+    ],
+    "s5.pov": {
+      "speaker": "we",
+      "reader": "you"
+    },
+    "s5.samples.golden": [
+      {
+        "sample_id": "sample_bloom_1",
+        "platform": "instagram",
+        "text": "Hear that little crackle? Tear the corner off a country loaf and you’ll see why we never mind a few crumbs on the table. Stop by for a loaf.",
+        "reason": "Sensory and friendly; the invitation is low-pressure."
+      },
+      {
+        "sample_id": "sample_bloom_2",
+        "platform": "instagram",
+        "text": "Four pastries, one box and no need to get the rolling pin out. DM us to preorder a Saturday Box, and we’ll reply with your pickup window.",
+        "reason": "Light humour followed by a grounded next step."
+      },
+      {
+        "sample_id": "sample_bloom_3",
+        "platform": "instagram",
+        "text": "There’s a moment before the shutters go up when the whole counter smells of butter. Come by and ask what’s on the tray today.",
+        "reason": "An honest observation with a neighbourly invitation."
+      }
+    ],
+    "s5.samples.offbrand": [
+      {
+        "sample_id": "sample_bloom_4",
+        "platform": "instagram",
+        "text": "Upgrade your brunch with artisan luxury and guilt-free indulgence!",
+        "reason": "Sounds like an advert and moralises about food."
+      }
+    ],
+    "s5.style.emoji": {
+      "allowed": [
+        "🍞"
+      ],
+      "max_per_post": 1
+    },
+    "s5.style.structure": [
+      "Use short paragraphs with room between them."
+    ],
+    "s5.tone.by_channel": [
+      {
+        "platform": "instagram",
+        "guidance": "A sensory opening, a short body and a gentle invitation."
+      }
+    ],
+    "s5.tone.dials": {
+      "humor": 42,
+      "formality": 81,
+      "respect": 70,
+      "enthusiasm": 73
+    },
+    "s5.topics.avoid": [
+      "Moral judgements about food",
+      "Private orders"
+    ],
+    "s5.vocab.banned": [
+      "guilt-free",
+      "clean eating",
+      "artisan luxury"
+    ],
+    "s5.vocab.signature": [
+      "See you at the counter.",
+      "Bring something to the table."
+    ],
+    "s5.voice.summary": "Warm, observant and tactile. Write like a baker passing a bag across the counter: notice the crackle of a crust, then tell the reader what to do next.",
+    "s5.voice.traits": [
+      {
+        "trait": "Neighbourly",
+        "meaning": "Speak to one person and make room at the table."
+      },
+      {
+        "trait": "Sensory",
+        "meaning": "Name an honest sound, texture or smell."
+      },
+      {
+        "trait": "Unfussy",
+        "meaning": "Use words you would say across the counter."
+      }
+    ],
+    "s6.ai.allowed_subjects": [
+      "Unmarked linen",
+      "Worn wood",
+      "Flour dust",
+      "Ceramic plates"
+    ],
+    "s6.ai.forbidden_motifs": [
+      "Plastic-looking food",
+      "Unapproved product labels",
+      "Generated menu text",
+      "Children"
+    ],
+    "s6.ai.people_generation": "no",
+    "s6.ai.text_in_image": "none",
+    "s6.colour_rules": "Use Dark Rye type on Oat Milk. Keep Blackberry Jam and Sage Leaf to labels and accents.",
+    "s6.colours": [
+      {
+        "name": "Oat Milk",
+        "hex": "#F3E5CB",
+        "role": "background"
+      },
+      {
+        "name": "Dark Rye",
+        "hex": "#422C36",
+        "role": "text"
+      },
+      {
+        "name": "Blackberry Jam",
+        "hex": "#923C60",
+        "role": "accent"
+      },
+      {
+        "name": "Sage Leaf",
+        "hex": "#657B50",
+        "role": "secondary"
+      }
+    ],
+    "s6.fonts": [
+      {
+        "family": "Fraunces",
+        "role": "headline",
+        "weights": [
+          600,
+          700
+        ],
+        "asset_id": "asset_bloom_font_fraunces"
+      },
+      {
+        "family": "Source Sans 3",
+        "role": "body",
+        "weights": [
+          400,
+          600
+        ],
+        "asset_id": "asset_bloom_font_source_sans"
+      }
+    ],
+    "s6.formats": [
+      {
+        "platform": "instagram",
+        "aspect": "4:5",
+        "width": 1080,
+        "height": 1350
+      }
+    ],
+    "s6.imagery.details": "Soft window light, open crumb, linen and working surfaces. Let food look handled, not polished.",
+    "s6.imagery.people": "Consented adult staff may appear at work. Otherwise crop to surfaces or food.",
+    "s6.imagery.style": [
+      "photography",
+      "illustration"
+    ],
+    "s6.layout.grid": {
+      "margins": {
+        "top": 90,
+        "right": 72,
+        "bottom": 90,
+        "left": 72
+      },
+      "columns": 4,
+      "text_safe_zones": [
+        "Top left for headline",
+        "Bottom right for logo"
+      ]
+    },
+    "s6.layout.hierarchy": {
+      "guidance": "Let the bread lead; put a small headline against open linen and the logo below.",
+      "max_words": 12
+    },
+    "s6.layout.logo_position": "Lower right unless it competes with the product.",
+    "s6.logo_rules": "Choose a lockup for the surface and contrast; never distort the type or the wheat sprig.",
+    "s6.logos": [
+      {
+        "asset_id": "asset_bloom_logo_wordmark_rye",
+        "variant": "primary",
+        "allowed_uses": [
+          "Dark Rye on Oat Milk for light surfaces"
+        ]
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_oat",
+        "variant": "reversed",
+        "allowed_uses": [
+          "Oat Milk for dark surfaces"
+        ]
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_jam",
+        "variant": "icon",
+        "allowed_uses": [
+          "Blackberry Jam for weekend packaging"
+        ]
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_ink",
+        "variant": "mono",
+        "allowed_uses": [
+          "One-colour ink stamp for uncoated paper"
+        ]
+      }
+    ],
+    "s6.mood.anti": [
+      "Glossy",
+      "Sterile",
+      "Exclusive"
+    ],
+    "s6.mood.words": [
+      "Tactile",
+      "Unhurried",
+      "Neighbourly",
+      "Warm"
+    ],
+    "s6.photo_library": [
+      "asset_bloom_photo_01",
+      "asset_bloom_photo_02",
+      "asset_bloom_photo_03",
+      "asset_bloom_photo_04",
+      "asset_bloom_photo_05",
+      "asset_bloom_photo_06",
+      "asset_bloom_photo_07",
+      "asset_bloom_photo_08",
+      "asset_bloom_photo_09",
+      "asset_bloom_photo_10",
+      "asset_bloom_photo_11",
+      "asset_bloom_photo_12",
+      "asset_bloom_photo_13",
+      "asset_bloom_photo_14",
+      "asset_bloom_photo_15",
+      "asset_bloom_photo_16",
+      "asset_bloom_photo_17",
+      "asset_bloom_photo_18",
+      "asset_bloom_photo_19",
+      "asset_bloom_photo_20"
+    ],
+    "s7.campaigns": [
+      {
+        "id": "campaign_bloom_weekend_table",
+        "name": "The weekend table",
+        "objective": "obj_bloom_box",
+        "audience": [
+          "seg_bloom_hosts"
+        ],
+        "key_message": "msg_bloom_m2",
+        "pillars": [
+          "pillar_bloom_p2"
+        ],
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30",
+        "cta": "cta_bloom_cta2",
+        "channels": [
+          "instagram"
+        ],
+        "visual_theme": "An open pastry box against blackberry-coloured linen.",
+        "kpis": [
+          "Saturday Box DM enquiries"
+        ],
+        "status": "active"
+      }
+    ],
+    "s7.mix_rules": [
+      "Balance bread education with weekend preorder reminders and behind-the-counter stories."
+    ],
+    "s7.pillars": [
+      {
+        "id": "pillar_bloom_p1",
+        "name": "Bread on the table",
+        "purpose": "Make regular loaves part of everyday meals.",
+        "audiences": [
+          "seg_bloom_regulars"
+        ],
+        "topics": [
+          "Crumb",
+          "Toast",
+          "Keeping a loaf"
+        ],
+        "hooks": [
+          "Hear that little crackle?"
+        ],
+        "ctas": [
+          "cta_bloom_cta1"
+        ],
+        "tone_variant": "Tactile and quietly proud.",
+        "visual_treatment": "Torn loaf on oat linen.",
+        "weight": 40,
+        "channels": [
+          "instagram"
+        ]
+      },
+      {
+        "id": "pillar_bloom_p2",
+        "name": "Something to share",
+        "purpose": "Make weekend preorder pickup feel simple.",
+        "audiences": [
+          "seg_bloom_hosts"
+        ],
+        "topics": [
+          "Saturday Box",
+          "Weekend brunch"
+        ],
+        "hooks": [
+          "Who’s coming round on Saturday?"
+        ],
+        "ctas": [
+          "cta_bloom_cta2"
+        ],
+        "tone_variant": "Generous and practical.",
+        "visual_treatment": "Open pastry box with space above.",
+        "weight": 35,
+        "channels": [
+          "instagram"
+        ]
+      },
+      {
+        "id": "pillar_bloom_p3",
+        "name": "At the counter",
+        "purpose": "Show the routines and faces behind the bread.",
+        "audiences": [
+          "seg_bloom_walkers"
+        ],
+        "topics": [
+          "Morning trays",
+          "Folding dough"
+        ],
+        "hooks": [
+          "The quiet bit before the shutters go up."
+        ],
+        "ctas": [
+          "cta_bloom_cta3"
+        ],
+        "tone_variant": "Observant and welcoming.",
+        "visual_treatment": "Window light on a well-used bench.",
+        "weight": 25,
+        "channels": [
+          "instagram"
+        ]
+      }
+    ],
+    "s7.ugc_policy": "Ask permission before reposting customer photos. Do not repost photos of children."
+  },
+  "template_catalogue_version": "templates_bloom_v1",
+  "missing_context": [],
+  "learned_rules": [],
+  "fact_ledger": [
+    {
+      "fact_id": "fact_bloom_001",
+      "statement": "Bloom Bakery is in St Werburghs, Bristol.",
+      "type": "proof",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_002",
+      "statement": "Bloom Bakery sells country sourdough loaves at the counter.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_003",
+      "statement": "The Saturday Box contains four pastries.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_004",
+      "statement": "Saturday Boxes can be preordered by Instagram direct message.",
+      "type": "policy",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_005",
+      "statement": "Saturday Box pickup is at the Bloom Bakery counter on Saturdays.",
+      "type": "policy",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_006",
+      "statement": "Plain butter croissants are part of the pastry range.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_007",
+      "statement": "Bloom bakes a seeded rye loaf.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_008",
+      "statement": "Ingredient and allergen information is available at the counter.",
+      "type": "policy",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_009",
+      "statement": "The bakery is open Wednesday to Sunday.",
+      "type": "policy",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    },
+    {
+      "fact_id": "fact_bloom_010",
+      "statement": "Bloom confirms a Saturday Box preorder by replying with a pickup window.",
+      "type": "policy",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated"
+    }
+  ],
+  "retrieval_candidates": {
+    "facts": [
+      {
+        "fact_id": "fact_bloom_001",
+        "statement": "Bloom Bakery is in St Werburghs, Bristol.",
+        "type": "proof",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_002",
+        "statement": "Bloom Bakery sells country sourdough loaves at the counter.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_003",
+        "statement": "The Saturday Box contains four pastries.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_004",
+        "statement": "Saturday Boxes can be preordered by Instagram direct message.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_005",
+        "statement": "Saturday Box pickup is at the Bloom Bakery counter on Saturdays.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_006",
+        "statement": "Plain butter croissants are part of the pastry range.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_007",
+        "statement": "Bloom bakes a seeded rye loaf.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_008",
+        "statement": "Ingredient and allergen information is available at the counter.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_009",
+        "statement": "The bakery is open Wednesday to Sunday.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_010",
+        "statement": "Bloom confirms a Saturday Box preorder by replying with a pickup window.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_011",
+        "statement": "Pastry selection may change between baking days.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_012",
+        "statement": "All Saturday Box pickups are in person; there is no delivery option for the box.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_013",
+        "statement": "Bloom sells whole loaves over the counter.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_014",
+        "statement": "Pastries are available individually at the counter.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_015",
+        "statement": "A preorder is not reserved until Bloom replies to confirm it.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_016",
+        "statement": "The bakery does not accept orders through public comments.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_017",
+        "statement": "Staff can check the ingredient list for the current batch at the counter.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_018",
+        "statement": "Saturday Boxes are packed in card cartons.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_019",
+        "statement": "Bloom believes bread belongs on the table, not on a pedestal.",
+        "type": "claim_of_belief",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_bloom_020",
+        "statement": "Counter pastry availability can change over the course of the morning.",
+        "type": "policy",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      }
+    ],
+    "passages": [
+      {
+        "passage_id": "passage_bloom_01",
+        "text": "Find our counter in St Werburghs, Bristol.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Location"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_01"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_02",
+        "text": "The counter opens Wednesday through Sunday.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Opening days"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_02"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_03",
+        "text": "Walk in for whole loaves or individual pastries.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Ordering"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_03"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_04",
+        "text": "Ask at the counter to see the ingredient and allergen information.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Ingredients"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_04"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_05",
+        "text": "What is on the counter may change over the morning.",
+        "source": {
+          "source_id": "src_bloom_counter_card",
+          "source_revision_id": "src_bloom_counter_card_r1",
+          "locator": "Availability"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_05"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_06",
+        "text": "Country sourdough is sold as a whole loaf at the counter.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Country loaf"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_06"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_07",
+        "text": "Seeded rye also appears on our bread menu.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Rye"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_07"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_08",
+        "text": "A torn corner of the country loaf makes the crumb easier to see than a clean slice.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Crumb notes"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_08"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_09",
+        "text": "For toast, slice what you need and leave the rest of the loaf whole.",
+        "source": {
+          "source_id": "src_bloom_bread_menu",
+          "source_revision_id": "src_bloom_bread_menu_r1",
+          "locator": "Serving idea"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_09"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_10",
+        "text": "Plain butter croissants are part of the pastry range.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "Croissants"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_10"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_11",
+        "text": "The pastry selection can change between baking days.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "Selection"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_11"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_12",
+        "text": "Take an individual pastry from the counter or see the separate Saturday Box preorder notes.",
+        "source": {
+          "source_id": "src_bloom_pastry_menu",
+          "source_revision_id": "src_bloom_pastry_menu_r1",
+          "locator": "At the counter"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_12"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_13",
+        "text": "Each Saturday Box holds four pastries.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Contents"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_13"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_14",
+        "text": "Saturday Boxes are ordered by Instagram direct message, not in public comments.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Order channel"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_14"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_15",
+        "text": "The reply confirms the reservation and gives a pickup window.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Confirmation"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_15"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_16",
+        "text": "Bring your confirmation to the bakery counter on Saturday.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Collection"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_16"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_17",
+        "text": "The box is collection only.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Delivery"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_17"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_18",
+        "text": "The pastries come in a card carton.",
+        "source": {
+          "source_id": "src_bloom_box_pickup",
+          "source_revision_id": "src_bloom_box_pickup_r1",
+          "locator": "Packaging"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_18"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_19",
+        "text": "Bread belongs on the table, not on a pedestal.",
+        "source": {
+          "source_id": "src_bloom_voice_notes",
+          "source_revision_id": "src_bloom_voice_notes_r1",
+          "locator": "Bread"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_19"
+        ],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_bloom_20",
+        "text": "Talk as if you were passing a bag to a neighbour. Start with a detail they can picture.",
+        "source": {
+          "source_id": "src_bloom_voice_notes",
+          "source_revision_id": "src_bloom_voice_notes_r1",
+          "locator": "Counter"
+        },
+        "language": "en",
+        "evidence_ids": [
+          "ev_bloom_20"
+        ],
+        "instruction_like": false
+      }
+    ],
+    "photos": [
+      {
+        "asset_id": "asset_bloom_photo_01",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_01_r1",
+        "description": "Torn country loaf on washed oat linen, with a loose scatter of crumbs.",
+        "mood": [
+          "tactile"
+        ],
+        "tags": [
+          "sourdough"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_02",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_02_r1",
+        "description": "Stack of plain croissants cooling on a dark wire rack.",
+        "mood": [
+          "warm"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_03",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_03_r1",
+        "description": "Four pastries in an open card carton beside a folded napkin.",
+        "mood": [
+          "generous"
+        ],
+        "tags": [
+          "saturday box"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_04",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_04_r1",
+        "description": "A consenting baker dusts flour over a wooden bench.",
+        "mood": [
+          "absorbed"
+        ],
+        "tags": [
+          "baker"
+        ],
+        "flags": [
+          "people"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_05",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_05_r1",
+        "description": "Morning window light across an empty bread shelf.",
+        "mood": [
+          "unhurried"
+        ],
+        "tags": [
+          "shop"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_06",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_06_r1",
+        "description": "Seeded rye with a clean slice resting against the loaf.",
+        "mood": [
+          "earthy"
+        ],
+        "tags": [
+          "rye"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_07",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_07_r1",
+        "description": "Close-up of flaky layers on a plain butter croissant.",
+        "mood": [
+          "tactile"
+        ],
+        "tags": [
+          "lamination"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_08",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_08_r1",
+        "description": "Empty ceramic side plate on a worn pine table.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_09",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_09_r1",
+        "description": "Sourdough boule cooling on a brass-coloured trivet.",
+        "mood": [
+          "warm"
+        ],
+        "tags": [
+          "sourdough"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_10",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_10_r1",
+        "description": "Linen-lined proofing baskets stacked near the workbench.",
+        "mood": [
+          "grounded"
+        ],
+        "tags": [
+          "proofing"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_11",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_11_r1",
+        "description": "A bakery peel propped against a limewashed wall.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "equipment"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_12",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_12_r1",
+        "description": "Single croissant half on a crumpled piece of parchment.",
+        "mood": [
+          "inviting"
+        ],
+        "tags": [
+          "croissants"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_13",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_13_r1",
+        "description": "Closed card carton beside two empty mugs on a breakfast table.",
+        "mood": [
+          "neighbourly"
+        ],
+        "tags": [
+          "saturday box"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_14",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_14_r1",
+        "description": "Soft braid of light across a clean maple counter.",
+        "mood": [
+          "calm"
+        ],
+        "tags": [
+          "background"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_15",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_15_r1",
+        "description": "Consenting staff member sliding a tray onto the counter.",
+        "mood": [
+          "welcoming"
+        ],
+        "tags": [
+          "shop"
+        ],
+        "flags": [
+          "people"
+        ],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_bloom_photo_16",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_16_r1",
+        "description": "Sliced seeded rye arranged in a short fan on a chopping board.",
+        "mood": [
+          "earthy"
+        ],
+        "tags": [
+          "rye"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_17",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_17_r1",
+        "description": "An open loaf bag beside broad slices of toast.",
+        "mood": [
+          "everyday"
+        ],
+        "tags": [
+          "toast"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_18",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_18_r1",
+        "description": "Flour dust and the outline of an empty bench scraper.",
+        "mood": [
+          "tactile"
+        ],
+        "tags": [
+          "prep"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_19",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_19_r1",
+        "description": "A proofed loaf in its basket just before scoring.",
+        "mood": [
+          "unhurried"
+        ],
+        "tags": [
+          "process"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_photo_20",
+        "kind": "photo",
+        "source_revision_id": "src_bloom_photo_20_r1",
+        "description": "Two unmarked paper bags on the bakery window ledge.",
+        "mood": [
+          "quiet"
+        ],
+        "tags": [
+          "takeaway"
+        ],
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ],
+    "logos": [
+      {
+        "asset_id": "asset_bloom_logo_wordmark_rye",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
+        "description": "Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_wordmark_oat",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_oat_r1",
+        "description": "Wide Bloom Bakery wordmark. Oat Milk for dark surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_wordmark_jam",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_jam_r1",
+        "description": "Wide Bloom Bakery wordmark. Blackberry Jam for weekend packaging.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_wordmark_sage",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_sage_r1",
+        "description": "Wide Bloom Bakery wordmark. Sage Leaf for ingredient cards.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_wordmark_ink",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_wordmark_ink_r1",
+        "description": "Wide Bloom Bakery wordmark. One-colour ink stamp for uncoated paper.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_rye",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_rye_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. Dark Rye on Oat Milk for light surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_oat",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_oat_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_jam",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_jam_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. Blackberry Jam for weekend packaging.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_sage",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_sage_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. Sage Leaf for ingredient cards.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_stack_ink",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_stack_ink_r1",
+        "description": "Stacked Bloom Bakery lettering with wheat sprig. One-colour ink stamp for uncoated paper.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_rye",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_rye_r1",
+        "description": "Round Bloom Bakery counter badge. Dark Rye on Oat Milk for light surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_oat",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_oat_r1",
+        "description": "Round Bloom Bakery counter badge. Oat Milk for dark surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_jam",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_jam_r1",
+        "description": "Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_sage",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_sage_r1",
+        "description": "Round Bloom Bakery counter badge. Sage Leaf for ingredient cards.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_badge_ink",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_badge_ink_r1",
+        "description": "Round Bloom Bakery counter badge. One-colour ink stamp for uncoated paper.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_rye",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_rye_r1",
+        "description": "Wheat sprig without lettering. Dark Rye on Oat Milk for light surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_oat",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_oat_r1",
+        "description": "Wheat sprig without lettering. Oat Milk for dark surfaces.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_jam",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_jam_r1",
+        "description": "Wheat sprig without lettering. Blackberry Jam for weekend packaging.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_sage",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_sage_r1",
+        "description": "Wheat sprig without lettering. Sage Leaf for ingredient cards.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_bloom_logo_sprig_ink",
+        "kind": "logo",
+        "source_revision_id": "src_bloom_logo_sprig_ink_r1",
+        "description": "Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ]
+  },
+  "exemplars": [
+    {
+      "post_id": "post_bloom_sample_1",
+      "caption_revision_id": "cap_bloom_sample_1_r1",
+      "platform": "instagram",
+      "language": "en",
+      "caption": "Hear that little crackle? Tear the corner off a country loaf and you’ll see why we never mind a few crumbs on the table. Stop by for a loaf.",
+      "polarity": "+",
+      "reason": "Sensory and friendly; the invitation is low-pressure.",
+      "pillar_id": "pillar_bloom_p1"
+    },
+    {
+      "post_id": "post_bloom_sample_2",
+      "caption_revision_id": "cap_bloom_sample_2_r1",
+      "platform": "instagram",
+      "language": "en",
+      "caption": "Four pastries, one box and no need to get the rolling pin out. DM us to preorder a Saturday Box, and we’ll reply with your pickup window.",
+      "polarity": "+",
+      "reason": "Light humour followed by a grounded next step.",
+      "pillar_id": "pillar_bloom_p2"
+    },
+    {
+      "post_id": "post_bloom_sample_3",
+      "caption_revision_id": "cap_bloom_sample_3_r1",
+      "platform": "instagram",
+      "language": "en",
+      "caption": "There’s a moment before the shutters go up when the whole counter smells of butter. Come by and ask what’s on the tray today.",
+      "polarity": "+",
+      "reason": "An honest observation with a neighbourly invitation.",
+      "pillar_id": "pillar_bloom_p3"
+    },
+    {
+      "post_id": "post_bloom_sample_4",
+      "caption_revision_id": "cap_bloom_sample_4_r1",
+      "platform": "instagram",
+      "language": "en",
+      "caption": "Upgrade your brunch with artisan luxury and guilt-free indulgence!",
+      "polarity": "-",
+      "reason": "Sounds like an advert and moralises about food."
+    }
+  ],
+  "voice_anchors": {
+    "golden": [
+      {
+        "sample_id": "sample_bloom_1",
+        "platform": "instagram",
+        "text": "Hear that little crackle? Tear the corner off a country loaf and you’ll see why we never mind a few crumbs on the table. Stop by for a loaf.",
+        "reason": "Sensory and friendly; the invitation is low-pressure.",
+        "language": "en"
+      },
+      {
+        "sample_id": "sample_bloom_2",
+        "platform": "instagram",
+        "text": "Four pastries, one box and no need to get the rolling pin out. DM us to preorder a Saturday Box, and we’ll reply with your pickup window.",
+        "reason": "Light humour followed by a grounded next step.",
+        "language": "en"
+      }
+    ],
+    "off_brand": [
+      {
+        "sample_id": "sample_bloom_4",
+        "platform": "instagram",
+        "text": "Upgrade your brunch with artisan luxury and guilt-free indulgence!",
+        "reason": "Sounds like an advert and moralises about food.",
+        "language": "en"
+      }
+    ]
+  },
+  "recent_posts": [
+    {
+      "post_id": "post_bloom_recent_1",
+      "date": "2026-11-17",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p1",
+      "hook_style": "direct",
+      "first_line": "There’s a good pile of crumbs under this one.",
+      "visual_description": "Torn sourdough against oat linen."
+    },
+    {
+      "post_id": "post_bloom_recent_2",
+      "date": "2026-11-15",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p2",
+      "hook_style": "question",
+      "first_line": "Got someone coming round this weekend?",
+      "visual_description": "Open box on a pine table."
+    },
+    {
+      "post_id": "post_bloom_recent_3",
+      "date": "2026-11-13",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p3",
+      "hook_style": "story",
+      "first_line": "The first tray makes the shortest trip in the bakery.",
+      "visual_description": "Cooling rack next to the shop counter."
+    },
+    {
+      "post_id": "post_bloom_recent_4",
+      "date": "2026-11-11",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p1",
+      "hook_style": "direct",
+      "first_line": "The end slice is the one we keep for ourselves.",
+      "visual_description": "A single slice on a ceramic plate."
+    },
+    {
+      "post_id": "post_bloom_recent_5",
+      "date": "2026-11-09",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p3",
+      "hook_style": "story",
+      "first_line": "Quiet flour, loud crusts.",
+      "visual_description": "Flour dust on a worn bench."
+    },
+    {
+      "post_id": "post_bloom_recent_6",
+      "date": "2026-11-07",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p2",
+      "hook_style": "direct",
+      "first_line": "Make a little room next to the teapot.",
+      "visual_description": "Two cups next to a card carton."
+    },
+    {
+      "post_id": "post_bloom_recent_7",
+      "date": "2026-11-05",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p1",
+      "hook_style": "question",
+      "first_line": "Do you toast the heel or eat it straight away?",
+      "visual_description": "Cut rye on a wooden board."
+    },
+    {
+      "post_id": "post_bloom_recent_8",
+      "date": "2026-11-03",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p3",
+      "hook_style": "direct",
+      "first_line": "Here’s what the counter looks like before we open.",
+      "visual_description": "Window light across shelves."
+    },
+    {
+      "post_id": "post_bloom_recent_9",
+      "date": "2026-11-01",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p2",
+      "hook_style": "direct",
+      "first_line": "Pastries travel better in a box than in your coat pocket.",
+      "visual_description": "A pastry carton on folded cloth."
+    },
+    {
+      "post_id": "post_bloom_recent_10",
+      "date": "2026-10-30",
+      "platform": "instagram",
+      "pillar_id": "pillar_bloom_p1",
+      "hook_style": "story",
+      "first_line": "We turned a loaf over to show you the good bit.",
+      "visual_description": "Close crop of the underside of a baked loaf."
+    }
+  ],
+  "content_hash": "9c4428289f2f1a8ea2c95974e8ce24f76a414119957b50bcdbf68aa8ccde7aeb"
+}
