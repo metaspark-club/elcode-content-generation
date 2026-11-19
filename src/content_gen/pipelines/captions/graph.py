@@ -222,7 +222,7 @@ class _CaptionGraph:
     async def copywriter(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "copywriter")
         revision = state.get("revision")
-        previous = state["draft"].captions if revision else self.request.previous
+        previous = state["draft"].captions.candidates if revision else self.request.previous
         result = await self._call(
             "copywriter",
             lambda model: write_captions(
@@ -529,7 +529,7 @@ async def run_caption_graph(
         fact_ids = _ledger_fact_ids(request.snapshot)
         fields = mapping(request.snapshot.get("fields"))
         cta_ids = {row["id"] for row in records(fields.get("s4.ctas"))}
-        for candidate in request.previous.candidates:
+        for candidate in request.previous:
             if candidate.cta_id is not None and candidate.cta_id not in cta_ids:
                 return _invalid_request("Previous caption CTA is outside the snapshot scope")
             if any(claim.fact_id not in fact_ids for claim in candidate.claims_used):

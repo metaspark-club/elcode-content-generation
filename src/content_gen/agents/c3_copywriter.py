@@ -3,13 +3,13 @@
 import json
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
 from content_gen.agents.c3_checks import caption_errors, map_captions
-from content_gen.agents.caption_types import CaptionSet
+from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import ContractViolation, validate_payload
 from content_gen.contracts.generated.internal.c3_copywriter_output_schema import (
     C3CopywriterModelOutput,
@@ -126,7 +126,9 @@ _QUOTED = re.compile(
 )
 
 
-def _revision(ctx: Context, instruction: str | None, previous: CaptionSet | None) -> str:
+def _revision(
+    ctx: Context, instruction: str | None, previous: Sequence[CaptionCandidate] | None
+) -> str:
     block = ""
     if instruction:
         # C4 supplies a complete section, whereas C5/C6 can supply bare fix lines.
@@ -150,7 +152,7 @@ def _revision(ctx: Context, instruction: str | None, previous: CaptionSet | None
                     if not _blocked(ctx, text)
                 ),
             )
-            for c in previous.candidates
+            for c in previous
         ]
         block += "<previous_candidates>\n" + "\n".join(previews) + "\n</previous_candidates>\n"
     return block
@@ -166,7 +168,7 @@ async def write_captions(
     prompts: PromptRegistry,
     models: ModelRegistry,
     revision_instructions: str | None = None,
-    previous: CaptionSet | None = None,
+    previous: Sequence[CaptionCandidate] | CaptionSet | None = None,
 ) -> C3Result:
     plan = Brief.model_validate(brief)
     picks = _Evidence.model_validate(evidence)
@@ -194,7 +196,9 @@ async def write_captions(
         raise ValueError("Unknown objective_id in snapshot")
     prompt = prompts.resolve("caption.copywriter@1.0.0")
     template = prompt.user_template.rstrip().removesuffix("\nReturn JSON only.")
-    revision = _revision(ctx, revision_instructions, previous)
+    # Preserve existing direct C3 callers that pass a complete draft.
+    prior_candidates = previous.candidates if isinstance(previous, CaptionSet) else previous
+    revision = _revision(ctx, revision_instructions, prior_candidates)
     assets = {
         str(item["asset_id"])
         for group in ("photos", "logos")
