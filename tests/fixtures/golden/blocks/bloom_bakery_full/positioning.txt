@@ -10,7 +10,7 @@ Reason to believe: Ingredient and allergen information is available at the count
 M1 A good loaf earns its place at the table.
 M2 Bring the pastries; we’ll do the folding.
 M3 There’s room for a question at the counter.
-CTA1 Stop by for a loaf. (priority: primary; destination: Shop counter; audience: seg_bloom_regulars)
-CTA2 DM to preorder a Saturday Box. (priority: primary; destination: Instagram DM; audience: seg_bloom_hosts)
-CTA3 Ask what is on the counter today. (priority: primary; destination: Shop counter; audience: seg_bloom_walkers)
+CTA1 Stop by for a loaf. (primary; via Shop counter; for seg_bloom_regulars)
+CTA2 DM to preorder a Saturday Box. (primary; via Instagram DM; for seg_bloom_hosts)
+CTA3 Ask what is on the counter today. (primary; via Shop counter; for seg_bloom_walkers)
 </positioning>

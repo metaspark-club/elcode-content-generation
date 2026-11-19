@@ -91,9 +91,9 @@ def recent_posts(inp: RenderInput) -> Rendered:
     for index, item in posts[:10]:
         path = f"recent_posts[{index}]"
         lines.append(
-            f"{item['post_id']} ({ctx.show(path + '.date')}): "
-            f"pillar {ctx.show(path + '.pillar_id')}; hook {ctx.show(path + '.hook_style')}; "
-            f"first line: {ctx.show(path + '.first_line')}"
+            f"{item['post_id']} ({ctx.show(path + '.date')}, "
+            f"{ctx.show(path + '.pillar_id')}, {ctx.show(path + '.hook_style')} hook): "
+            f"{ctx.show(path + '.first_line')}"
         )
     return ctx.finish("recent_posts", lines)
 
@@ -115,10 +115,15 @@ def assets(inp: RenderInput) -> Rendered:
     for kind in ("photos", "logos"):
         for index, item in enumerate(records(ctx.get("retrieval_candidates." + kind))):
             path = f"retrieval_candidates.{kind}[{index}]"
+            details = [ctx.show(path + ".kind")]
+            if item.get("mood"):
+                details.append(ctx.show(path + ".mood"))
+            if item.get("flags"):
+                details.append("flags " + ctx.show(path + ".flags"))
+            consent = "consent recorded" if item.get("people_consent") == "yes" else "no people"
+            details.append(ctx.mark(consent, path + ".people_consent"))
             lines.append(
-                f"{item['asset_id']} [{item['kind']}]: {ctx.show(path + '.description')}; "
-                f"mood: {ctx.show(path + '.mood')}; flags: {ctx.show(path + '.flags')}; "
-                f"people consent: {ctx.show(path + '.people_consent')}"
+                f"{item['asset_id']} ({'; '.join(details)}): {ctx.show(path + '.description')}"
             )
     return ctx.finish("assets", lines)
 

@@ -1,11 +1,8 @@
 <audience selected="A">
 Segment A, Small businesses and independent entrepreneurs (priority 1).
-Description: none supplied
 Needs: Websites; Custom software; Automation; Marketing strategy; Specialist expertise without a large team
 Pains: Limited budget; Finding reliable developers and creatives; Fragmented tools; Dependence on generic software; Coordinating several providers
 Motivations: Grow the business; Save time and cost; Improve digital presence; Gain control over technology
-Objections: none supplied
-VoC phrases: none supplied
 Desired action: Bring a problem or idea to ElCode.
 Type: business_customers
 Others:

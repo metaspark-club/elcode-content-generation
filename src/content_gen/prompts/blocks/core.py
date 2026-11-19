@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import cast
 
 VERSION = "1.0.0"
+_PROPOSED = "\x00proposed\x00"
 
 
 @dataclass(frozen=True)
@@ -157,17 +158,15 @@ class Context:
         return any(path == key or path.startswith((key + ".", key + "[")) for key in self.proposed)
 
     def mark(self, text: str, path: str) -> str:
-        return text + (" (proposed)" if self.is_proposed(path) else "")
+        # Keep proposal metadata separate until complete lines are assembled.
+        return text + (_PROPOSED if self.is_proposed(path) else "")
 
     def show(self, path: str, *, value: object = None) -> str:
         data = self.get(path) if value is None else value
         if data is None or data == "" or data == [] or data == {}:
             return "none supplied"
         if isinstance(data, Mapping):
-            return "; ".join(
-                f"{key.replace('_', ' ')}: {self.show(path + '.' + key, value=item)}"
-                for key, item in sorted(mapping(data).items())
-            )
+            raise ValueError(f"Structured field {path} requires an explicit renderer")
         if isinstance(data, list):
             return "; ".join(
                 self.show(f"{path}[{index}]", value=item)
@@ -175,7 +174,8 @@ class Context:
             )
         if isinstance(data, bool):
             return self.mark("yes" if data else "no", path)
-        return self.mark(str(data), path)
+        text = f"{data:,}" if isinstance(data, int | float) else str(data)
+        return self.mark(text, path)
 
     def line(self, label: str, path: str) -> str:
         return f"{label}: {self.show(path)}"
@@ -196,7 +196,16 @@ class Context:
         attributes = "".join(
             f' {key}="{escape(value, quote=True)}"' for key, value in sorted(attrs.items())
         )
-        body = "\n".join(lines) or "none supplied"
+        rendered_lines = []
+        for line in lines:
+            if line.startswith(("Tone:", "Extra tone:")):
+                rendered_lines.append(line.replace(_PROPOSED, " (proposed)"))
+            else:
+                rendered_lines.append(
+                    line.replace(_PROPOSED, "").rstrip()
+                    + (" (proposed)" if _PROPOSED in line else "")
+                )
+        body = "\n".join(rendered_lines) or "none supplied"
         # Defence in depth: withheld ledger text can also be duplicated in fields,
         # passages, exemplars or the brief. Never leak it through another block.
         candidates = mapping(self.inp.snapshot.get("retrieval_candidates"))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .core import Context, Rendered, RenderInput, dial_words, mapping, records, selected, strings
+from .visual import format_size
 
 
 def brand_profile(inp: RenderInput) -> Rendered:
@@ -32,7 +33,7 @@ def brand_profile(inp: RenderInput) -> Rendered:
             continue
         offers.append(
             f"{ctx.show(path + '.name')} = {ctx.show(path + '.description')} "
-            f"{ctx.cite(ids)} (status: {ctx.show(path + '.status')})".strip()
+            f"{ctx.cite(ids)} ({ctx.show(path + '.status')})".strip()
         )
     glossary = []
     for index, _ in enumerate(records(ctx.get("p.name.glossary"))):
@@ -45,6 +46,13 @@ def brand_profile(inp: RenderInput) -> Rendered:
         ctx.show(f"p.channels[{index}].platform")
         for index, _ in enumerate(records(ctx.get("p.channels")))
     ]
+    values = []
+    for index, value in enumerate(records(ctx.get("p.values"))):
+        path = f"p.values[{index}]"
+        detail = ctx.show(path + ".meaning")
+        if value.get("proof"):
+            detail += "; demonstrated by " + ctx.show(path + ".proof")
+        values.append(f"{ctx.show(path + '.name')} ({detail})")
     return ctx.finish(
         "brand_profile",
         [
@@ -53,9 +61,10 @@ def brand_profile(inp: RenderInput) -> Rendered:
             "Offerings: " + ("; ".join(offers) or "none supplied"),
             "Glossary: " + ("; ".join(glossary) or "none supplied"),
             "Channels: " + (", ".join(channels) or "none supplied"),
-            f"Geography: {ctx.show('p.geo')}. Languages: {ctx.show('p.languages')}.",
+            ctx.line("Geography", "p.geo"),
+            ctx.line("Languages", "p.languages"),
             ctx.line("Purpose", "p.purpose"),
-            ctx.line("Values", "p.values"),
+            "Values: " + ("; ".join(values) or "none supplied"),
         ],
     )
 
@@ -85,20 +94,27 @@ def audience(inp: RenderInput) -> Rendered:
             ("motivations", "Motivations"),
             ("objections", "Objections"),
         ):
-            lines.append(ctx.line(label, path + "." + key))
+            if segment.get(key):
+                lines.append(ctx.line(label, path + "." + key))
         phrases = records(mapping(segment.get("voc")).get("phrases"))[:6]
-        lines.append(
-            "VoC phrases: "
-            + (
-                "; ".join(
+        if phrases:
+            lines.append(
+                "VoC phrases: "
+                + "; ".join(
                     f"{ctx.show(f'{path}.voc.phrases[{n}].text')} "
                     f"({ctx.show(f'{path}.voc.phrases[{n}].evidence_id')})"
                     for n, _ in enumerate(phrases)
                 )
-                or "none supplied"
             )
-        )
-        lines.append(ctx.line("Desired action", path + ".desired_action"))
+        if segment.get("desired_action"):
+            lines.append(ctx.line("Desired action", path + ".desired_action"))
+        for key, label in (
+            ("functional", "Functional job"),
+            ("emotional", "Emotional job"),
+            ("social", "Social job"),
+        ):
+            if mapping(segment.get("jobs")).get(key):
+                lines.append(ctx.line(label, path + ".jobs." + key))
         excluded = {
             "id",
             "name",
@@ -110,11 +126,12 @@ def audience(inp: RenderInput) -> Rendered:
             "objections",
             "voc",
             "desired_action",
+            "jobs",
         }
         lines.extend(
             ctx.line(key.replace("_", " ").capitalize(), path + "." + key)
             for key in sorted(segment)
-            if key not in excluded
+            if key not in excluded and segment[key]
         )
     if others:
         lines.append("Others:")
@@ -152,15 +169,13 @@ def positioning(inp: RenderInput) -> Rendered:
                 citation = ctx.cite(strings(item["linked_proof"]))
                 if citation:
                     line += " " + citation
-            metadata = [
-                ctx.line(label, path + "." + field)
-                for field, label in (
-                    ("priority", "priority"),
-                    ("destination", "destination"),
-                    ("audience", "audience"),
-                )
-                if field in item
-            ]
+            metadata = []
+            if item.get("priority"):
+                metadata.append(ctx.show(path + ".priority"))
+            if item.get("destination"):
+                metadata.append("via " + ctx.show(path + ".destination"))
+            if item.get("audience"):
+                metadata.append("for " + ctx.show(path + ".audience"))
             if metadata:
                 line += " (" + "; ".join(metadata) + ")"
             lines.append(line)
@@ -186,10 +201,20 @@ def voice(inp: RenderInput) -> Rendered:
     lines = ctx.lines(
         [
             ("Personality", "s5.voice.summary"),
-            ("Traits", "s5.voice.traits"),
             ("Archetype", "s5.voice.archetype"),
         ]
     )
+    traits = []
+    for index, trait in enumerate(records(ctx.get("s5.voice.traits"))):
+        path = f"s5.voice.traits[{index}]"
+        detail = ctx.show(path + ".meaning")
+        if trait.get("sounds_like"):
+            detail += "; sounds like " + ctx.show(path + ".sounds_like")
+        if trait.get("never_like"):
+            detail += "; never " + ctx.show(path + ".never_like")
+        traits.append(f"{ctx.show(path + '.trait')} ({detail})")
+    if traits:
+        lines.append("Traits: " + "; ".join(traits))
     for key, dials in (("s5.tone.dials", _DIALS), ("s5.tone.extra_dials", _EXTRA_DIALS)):
         tones = []
         for field, label, left, right in dials:
@@ -230,14 +255,28 @@ def voice(inp: RenderInput) -> Rendered:
                 ("Structure", "s5.style.structure"),
                 ("Punctuation", "s5.style.punctuation"),
                 ("Reading level", "s5.style.reading_level"),
-                ("Hook styles", "s5.hooks.styles"),
                 ("English spelling", "s5.language.variety"),
                 ("Language rules", "s5.language.rules"),
                 ("Humour rules", "s5.humor_rules"),
-                ("Context shifts", "s5.tone.by_context"),
             ]
         )
     )
+    hook_styles: dict[bool, list[str]] = {True: [], False: []}
+    for index, hook in enumerate(records(ctx.get("s5.hooks.styles"))):
+        path = f"s5.hooks.styles[{index}]"
+        hook_styles[hook.get("allowed") is True].append(
+            ctx.mark(ctx.show(path + ".style"), path + ".allowed")
+        )
+    if any(hook_styles.values()):
+        lines.append(
+            "Hook styles: "
+            + (", ".join(hook_styles[True]) or "none")
+            + "."
+            + (" Avoid: " + ", ".join(hook_styles[False]) + "." if hook_styles[False] else "")
+        )
+    for index, _ in enumerate(records(ctx.get("s5.tone.by_context"))):
+        path = f"s5.tone.by_context[{index}]"
+        lines.append(f"Context {ctx.show(path + '.context')}: {ctx.show(path + '.guidance')}")
     for index, item in enumerate(records(ctx.get("s5.tone.by_channel"))):
         if item.get("platform") == inp.selection.platform:
             lines.append(
@@ -255,20 +294,27 @@ def channel_lines(ctx: Context) -> list[str]:
         if item.get("platform") == platform:
             path = f"s5.length.per_channel[{index}]"
             minimum = ctx.show(path + ".min_chars") if "min_chars" in item else "0"
-            lines.append(f"Length {platform}: {minimum}-{ctx.show(path + '.max_chars')} characters")
+            lines.append(
+                f"Length {platform}: {minimum}\N{EN DASH}{ctx.show(path + '.max_chars')} characters"
+            )
     hashtags = mapping(ctx.get("s5.hashtags"))
     if hashtags:
         minimum = ctx.show("s5.hashtags.min") if "min" in hashtags else "0"
-        lines.append(
-            f"Hashtags: {minimum}-{ctx.show('s5.hashtags.max')}; "
-            f"branded: {ctx.show('s5.hashtags.branded')}; "
-            f"placement: {ctx.show('s5.hashtags.placement')}"
-        )
-    if ctx.get("s5.style.emoji"):
-        lines.append(
-            f"Emoji: maximum {ctx.show('s5.style.emoji.max_per_post')}; "
-            f"allowed: {ctx.show('s5.style.emoji.allowed')}"
-        )
+        line = f"Hashtags: {minimum}\N{EN DASH}{ctx.show('s5.hashtags.max')}."
+        if hashtags.get("branded"):
+            line += " Use " + ctx.show("s5.hashtags.branded") + "."
+        if hashtags.get("placement"):
+            line += " " + ctx.show("s5.hashtags.placement") + "."
+        lines.append(line)
+    emoji = mapping(ctx.get("s5.style.emoji"))
+    if emoji:
+        if emoji.get("max_per_post") == 0:
+            lines.append("Emoji: " + ctx.mark("none", "s5.style.emoji.max_per_post"))
+        else:
+            lines.append(
+                f"Emoji: up to {ctx.show('s5.style.emoji.max_per_post')} per post"
+                + ("; use " + ctx.show("s5.style.emoji.allowed") if emoji.get("allowed") else "")
+            )
     return lines
 
 
@@ -332,53 +378,6 @@ def campaign(inp: RenderInput) -> Rendered:
     return ctx.finish("campaign", lines, selected=str(item["id"]))
 
 
-def visual_identity(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
-    lines = []
-    for index, item in enumerate(records(ctx.get("s6.colours"))):
-        path = f"s6.colours[{index}]"
-        colour = (
-            f"Colour: {ctx.show(path + '.name')}; hex: {ctx.show(path + '.hex')}; "
-            f"role: {ctx.show(path + '.role')}"
-        )
-        if "share" in item:
-            colour += f"; share: {ctx.show(path + '.share')}%"
-        lines.append(colour)
-    # These structured values retain asset ids, role and numeric layout tokens.
-    labels = {
-        "logos": "Logos",
-        "logo_rules": "Logo rules",
-        "fonts": "Fonts",
-        "type_rules": "Type rules",
-        "colour_rules": "Colour rules",
-        "mood.words": "Mood",
-        "mood.anti": "Anti-mood",
-        "imagery.style": "Imagery",
-        "imagery.details": "Imagery details",
-        "imagery.people": "People",
-        "imagery.stock": "Stock",
-        "layout.grid": "Grid",
-        "layout.hierarchy": "Hierarchy",
-        "layout.logo_position": "Logo position",
-        "ai.allowed_subjects": "AI allowed subjects",
-        "ai.forbidden_motifs": "HARD: AI forbidden motifs",
-        "ai.text_in_image": "AI text in image",
-        "ai.people_generation": "AI people generation",
-        "ai.palette_strictness": "AI palette",
-        "formats": "Formats",
-        "characters": "Characters",
-        "graphic_elements": "Graphic elements",
-        "references": "References",
-        "templates": "Templates",
-        "accessibility": "Accessibility",
-        "motion": "Motion",
-        "pillar_visuals": "Pillar visuals",
-        "photo_library": "Photo asset ids",
-    }
-    lines.extend(ctx.lines((label, "s6." + key) for key, label in labels.items()))
-    return ctx.finish("visual_identity", lines)
-
-
 def constraints(inp: RenderInput) -> Rendered:
     ctx = Context(inp)
     lines = []
@@ -405,9 +404,20 @@ def channel_spec(inp: RenderInput) -> Rendered:
     lines = []
     for index, item in enumerate(records(ctx.get("p.channels"))):
         if item.get("platform") == inp.selection.platform:
-            lines.append(ctx.line("Account", f"p.channels[{index}]"))
+            path = f"p.channels[{index}]"
+            account = ctx.show(path + ".platform")
+            if item.get("handle"):
+                account += " " + ctx.show(path + ".handle")
+            if item.get("url"):
+                account += " (" + ctx.show(path + ".url") + ")"
+            account += " in " + ctx.show(path + ".language")
+            if item.get("goal"):
+                account += "; aim to " + ctx.show(path + ".goal")
+            if item.get("frequency"):
+                account += "; " + ctx.show(path + ".frequency")
+            lines.append("Account: " + account)
     for index, item in enumerate(records(ctx.get("s6.formats"))):
         if item.get("platform") == inp.selection.platform:
-            lines.append(ctx.line("Format", f"s6.formats[{index}]"))
+            lines.append("Format: " + format_size(ctx, f"s6.formats[{index}]"))
     lines.extend(channel_lines(ctx))
     return ctx.finish("channel_spec", lines, platform=inp.selection.platform)

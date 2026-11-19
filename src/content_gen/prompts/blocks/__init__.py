@@ -11,7 +11,6 @@ from .brand import (
     constraints,
     pillar,
     positioning,
-    visual_identity,
     voice,
 )
 from .core import Rendered, Renderer, RenderInput, Selection
@@ -25,6 +24,7 @@ from .retrieved import (
     recent_posts,
     user_request,
 )
+from .visual import visual_identity
 
 __all__ = ["RENDERERS", "RenderInput", "Rendered", "Renderer", "Selection", "render"]
 

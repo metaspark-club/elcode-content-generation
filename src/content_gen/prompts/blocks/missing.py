@@ -1,10 +1,27 @@
-"""Known gaps and proposed-only values (doc 12 §2.7)."""
+"""Compact field-level gaps and proposed-only values (doc 12 §2.7)."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 from .core import Context, Rendered, RenderInput, mapping, records, sequence, strings
+
+# Object fields without array indexes still need their property paths grouped.
+_OBJECT_FIELDS = (
+    "p.constraints.legal",
+    "s5.hashtags",
+    "s5.pov",
+    "s5.style.emoji",
+    "s5.tone.dials",
+    "s5.tone.extra_dials",
+    "s6.layout.grid",
+    "s6.layout.hierarchy",
+    "s6.graphic_elements",
+    "s6.accessibility",
+    "voice_anchors",
+)
+_HARD_KEYS = ("p.constraints.", "s5.claims.", "s5.topics.", "s4.offers", "s4.pricing_policy")
 
 
 def _empty_paths(value: object, path: str) -> set[str]:
@@ -25,20 +42,53 @@ def _empty_paths(value: object, path: str) -> set[str]:
     return set()
 
 
-def _guidance(key: str) -> str:
-    if key.startswith("s5.vocab.banned"):
+def _guidance(key: str, paths: set[str]) -> str:
+    if key == "s5.vocab.banned":
         return "use only core rules; avoid generic marketing clichés"
-    if key.startswith("s4.offers"):
+    if key == "s4.offers":
         return "do not mention any offer, price or promotion"
-    if ".voc.phrases" in key:
+    if any(".voc.phrases" in path for path in paths):
         return "do not quote as customer words"
-    if key.startswith("s5.samples") or key.startswith("voice_anchors"):
+    if key.startswith(("s5.samples", "voice_anchors")):
         return "follow dials and traits only; warn that voice confidence is low"
-    if key.startswith("s6.colours") and (key.endswith(".hex") or key == "s6.colours"):
+    if key == "s6.colours" and any(path.endswith(".hex") or path == key for path in paths):
         return "return needs_input for colours rather than guessing"
-    if key.startswith(("p.constraints.", "s5.claims.forbidden", "s5.topics.avoid")):
+    if key.startswith(_HARD_KEYS):
         return "be conservative; make no claims beyond the ledger"
     return "do not invent; ask if needed"
+
+
+def _field_key(ctx: Context, path: str) -> str:
+    candidates = [
+        key
+        for key in (*ctx.fields, *_OBJECT_FIELDS)
+        if path == key or path.startswith((key + ".", key + "["))
+    ]
+    # Without a supplied field, the first array boundary still identifies it.
+    return max(candidates, key=len) if candidates else path.split("[", 1)[0]
+
+
+def _status(ctx: Context, key: str, paths: set[str]) -> str:
+    value = ctx.get(key)
+    if value is None:
+        return "missing"
+    if value == "" or value == [] or value == {}:
+        return "empty"
+    if ctx.is_proposed(key):
+        return "proposed only"
+    proposed = [path for path in paths if ctx.is_proposed(path)]
+    if proposed:
+        subfields = sorted(
+            {re.sub(r"\[\d+\]", "", path[len(key) :]).lstrip(".") or "entries" for path in proposed}
+        )
+        detail = ", ".join(subfields[:4])
+        if len(subfields) > 4:
+            detail += f", +{len(subfields) - 4} more"
+        return f"partly proposed ({detail})"
+    if any(ctx.get(path) in ("", [], {}) for path in paths):
+        return "empty"
+    # A non-empty value on the explicit gap list still lacks confirmed context.
+    return "missing"
 
 
 def missing_context(inp: RenderInput) -> Rendered:
@@ -49,18 +99,14 @@ def missing_context(inp: RenderInput) -> Rendered:
     for index, colour in enumerate(records(ctx.get("s6.colours"))):
         if not colour.get("hex"):
             gaps.add(f"s6.colours[{index}].hex")
-    lines = []
-    for key in sorted(gaps):
-        value = ctx.get(key)
-        if value is None:
-            state = "missing"
-        elif value == "" or value == [] or value == {}:
-            state = "empty"
-        elif ctx.is_proposed(key):
-            state = "proposed only"
-        else:
-            # The projection may flag a non-empty value needing clarification,
-            # for example the source's 'modular software and attractions' typo.
-            state = "missing confirmation"
-        lines.append(f"{key}: {state} ({_guidance(key)})")
+    grouped: dict[str, set[str]] = {}
+    for path in sorted(gaps):
+        grouped.setdefault(_field_key(ctx, path), set()).add(path)
+    keys = sorted(grouped, key=lambda key: (not key.startswith(_HARD_KEYS), key))
+    lines = [
+        f"{key}: {_status(ctx, key, grouped[key])} ({_guidance(key, grouped[key])})"
+        for key in keys[:12]
+    ]
+    if len(keys) > 12:
+        lines.append(f"+{len(keys) - 12} more fields incomplete")
     return ctx.finish("missing_context", lines or ["none"])

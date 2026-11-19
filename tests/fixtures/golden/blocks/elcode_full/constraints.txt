@@ -4,7 +4,7 @@ Handle with care: Internal compensation arrangements; Unconfirmed pricing and li
 Follow competitor policy: Discuss categories of alternatives, not named competitors, and avoid claims of superiority. (proposed)
 Respect people privacy: Use identifiable people only in approved photos with recorded consent. (proposed)
 Never state: Perpetual EL-OS ownership without terms; Unsupported pricing, savings or client outcomes
-Avoid topics: Private project compensation (proposed); Identifiable client details without permission (proposed)
+Avoid topics: Private project compensation; Identifiable client details without permission (proposed)
 Follow competitive framing: Explain choices without named comparisons or unsupported rankings. (proposed)
 Follow pricing policy: Do not publish prices, savings or transparent pricing claims without approved supporting facts.
 </constraints>

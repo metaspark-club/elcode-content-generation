@@ -1,17 +1,17 @@
 <voice>
 Personality: Curious, collaborative, inventive, independent, thoughtful, optimistic and slightly unconventional. Explain complex ideas simply; demonstrate rather than exaggerate.
-Traits: meaning: Ask how the work is done.; trait: Curious; meaning: Speak collectively and show what shared skills make possible.; trait: Collaborative; meaning: Think independently and show workable alternatives.; trait: Inventive; meaning: Explain complex ideas simply.; trait: Thoughtful; meaning: Show possibilities without inflating outcomes.; trait: Optimistic
+Traits: Curious (Ask how the work is done.); Collaborative (Speak collectively and show what shared skills make possible.); Inventive (Think independently and show workable alternatives.); Thoughtful (Explain complex ideas simply.); Optimistic (Show possibilities without inflating outcomes.)
 Tone: mostly serious [humour 25] (proposed); balanced, leaning casual [formality 55] (proposed); mostly respectful [respect 65] (proposed); balanced, leaning enthusiastic [enthusiasm 60] (proposed)
 Point of view: "we"; address the reader as "you".
 Principles: Explain complex ideas simply; use at most one signature phrase per post.
 Signature phrases (use at most one per post): Build alternatives.; Connect people. Create possibilities.; A network, not just an agency.
 HARD: banned words/clichés: none supplied (use core rules).
 Structure: Short paragraphs (proposed)
-Hook styles: allowed: yes (proposed); style: direct (proposed); allowed: yes (proposed); style: question (proposed); allowed: yes (proposed); style: story (proposed); allowed: yes (proposed); style: contrarian (proposed); allowed: no (proposed); style: bold_claim (proposed); allowed: no (proposed); style: number (proposed)
 English spelling: UK (proposed)
 Language rules: Write ElCode, Elco and EL-OS exactly as shown in the brand name and glossary.
+Hook styles: direct, question, story, contrarian. Avoid: bold_claim, number. (proposed)
 Channel linkedin: Develop one practical idea in short paragraphs. (proposed)
-Length linkedin: 600 (proposed)-1300 (proposed) characters
-Hashtags: 0 (proposed)-3 (proposed); branded: none supplied; placement: none supplied
-Emoji: maximum 0 (proposed); allowed: none supplied
+Length linkedin: 600–1,300 characters (proposed)
+Hashtags: 0–3. (proposed)
+Emoji: none (proposed)
 </voice>

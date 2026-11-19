@@ -70,7 +70,7 @@ def load_input(brand: str) -> RenderInput:
     + [(brand, block) for brand in ("bloom_bakery_full", "elcode_sparse") for block in CORE_BLOCKS],
 )
 def test_golden(brand: str, block: str) -> None:
-    """Protect doc 12 §2.8 / #52: fixture-grounded, byte-stable versioned blocks."""
+    """Protect doc 12 §2.8 / #52 fix 1: readable, compact, versioned blocks."""
     inp = load_input(brand)
     result = render(f"{block}@1.0.0", inp)
     path = GOLDENS / brand / f"{block}.txt"
@@ -82,6 +82,25 @@ def test_golden(brand: str, block: str) -> None:
     assert render(f"{block}@1.0.0", inp) == result
     assert result.name == block
     assert result.version == "1.0.0"
+    for line in result.text.splitlines():
+        assert not any(raw in line for raw in ("meaning:", "trait:", "allowed:", "max per post:"))
+        if not line.startswith(("Tone:", "Extra tone:")):
+            assert line.count("(proposed)") <= 1
+            if "(proposed)" in line:
+                assert line.endswith("(proposed)")
+    if block == "audience":
+        assert "none supplied" not in result.text
+    if block == "missing_context":
+        fields = [line for line in result.text.splitlines()[1:-1] if ": " in line]
+        assert len(fields) <= 12
+        assert all("[" not in line.split(": ")[0] for line in fields)
+    if block == "voice" and brand != "bloom_bakery_full":
+        assert "Length linkedin: 600\u20131,300 characters" in result.text
+        assert "Emoji: none" in result.text
+        assert (
+            "Hook styles: direct, question, story, contrarian. Avoid: bold_claim, number."
+            in result.text
+        )
     if block == "fact_ledger":
         assert result.aliases["F-002"] == (
             "fact_bloom_002" if brand == "bloom_bakery_full" else "fact_elcode_002"

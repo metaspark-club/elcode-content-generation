@@ -11,11 +11,11 @@ M2 Technology should adapt to people.
 M3 People should own what they build.
 M4 Talent deserves opportunity.
 M5 Alternatives are possible.
-CTA1 Bring us a problem. (priority: primary (proposed); audience: seg_elcode_a (proposed))
-CTA2 Join the network. (priority: primary (proposed); audience: seg_elcode_b (proposed))
-CTA3 Explore EL-OS. (priority: secondary (proposed); audience: seg_elcode_a (proposed))
-CTA4 Tell us what you're trying to build. (priority: primary (proposed); audience: seg_elcode_a (proposed))
-CTA5 Collaborate on a project. (proposed) (priority: primary (proposed); audience: seg_elcode_c (proposed))
-CTA6 Tell us which skill you would bring. (proposed) (priority: secondary (proposed); audience: seg_elcode_b (proposed))
-CTA7 Share a tool that gets in your way. (proposed) (priority: secondary (proposed); audience: seg_elcode_a (proposed))
+CTA1 Bring us a problem. (primary; for seg_elcode_a) (proposed)
+CTA2 Join the network. (primary; for seg_elcode_b) (proposed)
+CTA3 Explore EL-OS. (secondary; for seg_elcode_a) (proposed)
+CTA4 Tell us what you're trying to build. (primary; for seg_elcode_a) (proposed)
+CTA5 Collaborate on a project. (primary; for seg_elcode_c) (proposed)
+CTA6 Tell us which skill you would bring. (secondary; for seg_elcode_b) (proposed)
+CTA7 Share a tool that gets in your way. (secondary; for seg_elcode_a) (proposed)
 </positioning>
