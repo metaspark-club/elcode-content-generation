@@ -20,14 +20,15 @@ class ErrorCode(StrEnum):
     unsupported_language   422   no         Only English is supported
     needs_input            422   no         Required context is missing
     cancelled              409   no         Work was cancelled
-    model_unavailable      503   yes        Model service is unavailable
+    model_unavailable      503   yes        Model unavailable or internal pipeline error
     output_invalid         500   no         Output failed contract validation
     timeout                504   yes        Execution exceeded its deadline
     idempotency_conflict   409   no         Request ID reused with a different hash
     not_found              404   no         Unknown operation (transport-only)
 
     Terminal operation errors travel in a result envelope with HTTP 200, not
-    these transport statuses.
+    these transport statuses. Unexpected pipeline exceptions are logged with a
+    traceback and mapped to model_unavailable with message "internal pipeline error".
     """
 
     INVALID_INPUT = "invalid_input"
@@ -51,6 +52,11 @@ HTTP_STATUS: dict[ErrorCode, int] = {
     ErrorCode.TIMEOUT: 504,
     ErrorCode.IDEMPOTENCY_CONFLICT: 409,
     ErrorCode.NOT_FOUND: 404,
+}
+
+
+RETRYABLE: dict[ErrorCode, bool] = {
+    code: code in (ErrorCode.MODEL_UNAVAILABLE, ErrorCode.TIMEOUT) for code in ErrorCode
 }
 
 
@@ -78,7 +84,7 @@ class APIError(Exception):
         self.error = ErrorBody(
             code=code,
             message=message,
-            retryable=code in (ErrorCode.MODEL_UNAVAILABLE, ErrorCode.TIMEOUT),
+            retryable=RETRYABLE[code],
             details=details,
         )
 

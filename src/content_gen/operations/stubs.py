@@ -3,11 +3,19 @@
 import json
 from collections.abc import Callable, Mapping
 from copy import deepcopy
+from hashlib import sha256
 from pathlib import Path
 from typing import cast
 
-from content_gen.api.errors import ErrorCode
-from content_gen.operations.models import OperationRecord, OperationStatus
+from content_gen.api.errors import RETRYABLE, ErrorCode
+from content_gen.contracts import validate_payload
+from content_gen.operations.models import (
+    TERMINAL_STATUSES,
+    OperationRecord,
+    OperationStatus,
+    Progress,
+    utc_now,
+)
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
 IDENTITY_FIELDS = (
@@ -41,26 +49,41 @@ def _fixture(operation_type: str) -> dict[str, object]:
     )
 
 
-def _envelope(record: OperationRecord, status: OperationStatus) -> dict[str, object]:
+def _envelope(
+    record: OperationRecord,
+    status: OperationStatus,
+    provenance: Mapping[str, object] | None = None,
+) -> dict[str, object]:
     request = record.request
     result = {key: deepcopy(request[key]) for key in IDENTITY_FIELDS if key in request}
     input_data = cast(Mapping[str, object], request["input"])
-    provenance = deepcopy(cast(dict[str, object], _fixture(record.operation_type)["provenance"]))
-    provenance["pipeline_version"] = "stub-0"
+    # Failure/cancellation provenance must not depend on fixture I/O succeeding.
+    result_provenance: dict[str, object] = {
+        "nodes": [],
+        "models": [],
+        "seeds": [],
+        "bundle_version": 1,
+        "content_hash": sha256(b"stub-0").hexdigest(),
+    }
+    if provenance is not None:
+        result_provenance.update(deepcopy(provenance))
+    result_provenance["pipeline_version"] = "stub-0"
     if "snapshot_id" not in request:
         context = cast(Mapping[str, object], request["context"])
         result["snapshot_content_hash"] = context["content_hash"]
-    if status != "succeeded":
-        provenance.update(nodes=[], models=[], seeds=[])
     result.update(
         operation_id=record.operation_id,
         language=input_data["language"],
         status=status,
-        stage="stub",
-        progress={"done": 1, "total": 1},
-        warnings=[],
-        needs_input=[],
-        provenance=provenance,
+        stage="stub" if status == "succeeded" else record.stage,
+        progress=(
+            {"done": 1, "total": 1}
+            if status == "succeeded"
+            else {"done": record.progress.done, "total": record.progress.total}
+        ),
+        warnings=deepcopy(record.warnings),
+        needs_input=deepcopy(record.needs_input),
+        provenance=result_provenance,
     )
     return result
 
@@ -73,8 +96,35 @@ def failure_result(
     status: OperationStatus = "failed",
 ) -> dict[str, object]:
     result = _envelope(record, status)
-    result["error"] = {"code": code.value, "message": message, "retryable": False}
+    result["error"] = {"code": code.value, "message": message, "retryable": RETRYABLE[code]}
+    validate_payload(result_schema(record.operation_type), result)
     return result
+
+
+def finalize_result(record: OperationRecord, result: dict[str, object] | None) -> bool:
+    """Validate terminal output; return whether it needed replacement with a failure."""
+    replaced = False
+    try:
+        validate_payload(result_schema(record.operation_type), result)
+        if result is None or result["brand_id"] != record.brand_id:
+            raise StubError(ErrorCode.OUTPUT_INVALID, "Result brand_id does not match request")
+        if result["status"] not in TERMINAL_STATUSES:
+            raise StubError(ErrorCode.OUTPUT_INVALID, "Executor returned a nonterminal result")
+        progress = cast(Mapping[str, int], result["progress"])
+        Progress(done=progress["done"], total=progress["total"])
+    except ValueError:
+        result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Result failed output validation")
+        replaced = True
+    record.result = result
+    record.status = cast(OperationStatus, result["status"])
+    record.stage = cast(str, result["stage"])
+    progress = cast(Mapping[str, int], result["progress"])
+    record.progress = Progress(done=progress["done"], total=progress["total"])
+    record.error = cast(dict[str, object] | None, result.get("error"))
+    record.warnings = cast(list[str], result["warnings"])
+    record.needs_input = cast(list[str], result["needs_input"])
+    record.completed_at = record.completed_at or utc_now()
+    return replaced
 
 
 def _check_brand(value: object, brand_id: str) -> None:
@@ -92,7 +142,7 @@ def _fixture_result(record: OperationRecord, operation_type: str) -> dict[str, o
     fixture = _fixture(operation_type)
     if record.brand_id != fixture["brand_id"]:
         raise StubError(ErrorCode.INVALID_INPUT, "stub has no fixture for brand")
-    result = _envelope(record, "succeeded")
+    result = _envelope(record, "succeeded", cast(Mapping[str, object], fixture["provenance"]))
     result["output"] = deepcopy(fixture["output"])
     _check_brand(result, record.brand_id)
     return result

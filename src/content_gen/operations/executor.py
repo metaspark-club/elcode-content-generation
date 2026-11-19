@@ -1,21 +1,18 @@
 """Background-task stub executor; the real runner can replace the Executor port."""
 
-from collections.abc import Callable, Mapping
-from typing import Protocol, cast
+import logging
+from collections.abc import Callable
+from typing import Protocol
 
 from fastapi import BackgroundTasks
+from fastapi.concurrency import run_in_threadpool
 
 from content_gen.api.errors import ErrorCode
-from content_gen.contracts import ContractViolation, validate_payload
-from content_gen.operations.models import (
-    TERMINAL_STATUSES,
-    OperationRecord,
-    OperationStatus,
-    Progress,
-    utc_now,
-)
+from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, utc_now
 from content_gen.operations.store import OperationStore
-from content_gen.operations.stubs import StubError, failure_result, result_schema, run_stub
+from content_gen.operations.stubs import StubError, failure_result, finalize_result, run_stub
+
+logger = logging.getLogger(__name__)
 
 
 class Executor(Protocol):
@@ -24,31 +21,6 @@ class Executor(Protocol):
 
 Pipeline = Callable[[OperationRecord], dict[str, object]]
 ExecutorFactory = Callable[[OperationStore, BackgroundTasks], Executor]
-
-
-def finalize_result(record: OperationRecord, result: dict[str, object] | None) -> None:
-    """Validate every terminal result, replacing invalid output with a validated failure."""
-    try:
-        validate_payload(result_schema(record.operation_type), result)
-        if result is None or result["brand_id"] != record.brand_id:
-            raise StubError(ErrorCode.OUTPUT_INVALID, "Result brand_id does not match request")
-        if result["status"] not in TERMINAL_STATUSES:
-            raise StubError(ErrorCode.OUTPUT_INVALID, "Executor returned a nonterminal result")
-        progress = cast(Mapping[str, int], result["progress"])
-        Progress(done=progress["done"], total=progress["total"])
-    except (ContractViolation, StubError, ValueError):
-        result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Result failed output validation")
-        # Validate the replacement too: never let an invalid result cross the boundary.
-        validate_payload(result_schema(record.operation_type), result)
-    record.result = result
-    record.status = cast(OperationStatus, result["status"])
-    record.stage = cast(str, result["stage"])
-    progress = cast(Mapping[str, int], result["progress"])
-    record.progress = Progress(done=progress["done"], total=progress["total"])
-    record.error = cast(dict[str, object] | None, result.get("error"))
-    record.warnings = cast(list[str], result["warnings"])
-    record.needs_input = cast(list[str], result["needs_input"])
-    record.completed_at = record.completed_at or utc_now()
 
 
 class StubExecutor:
@@ -66,25 +38,28 @@ class StubExecutor:
         record = await self._store.get(operation_id)
         if record is None or record.status in TERMINAL_STATUSES:
             return
+        record.status = "running"
+        record.stage = "stub"
+        record.started_at = utc_now()
+        await self._store.update(record)
+        # A queued cancellation may have finalized the operation during startup.
+        record = await self._store.get(operation_id)
+        if record is None or record.status in TERMINAL_STATUSES:
+            return
         if record.cancel_requested:
             result = failure_result(
                 record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
             )
         else:
-            record.status = "running"
-            record.stage = "stub"
-            record.started_at = utc_now()
-            await self._store.update(record)
-            # Re-read after the state transition so a concurrent cancel is not lost.
-            latest = await self._store.get(operation_id)
-            if latest is not None and latest.cancel_requested:
+            try:
+                result = await run_in_threadpool(self._pipeline, record)
+            except StubError as exc:
+                result = failure_result(record, exc.code, str(exc))
+            except Exception:
+                logger.exception("Internal pipeline error for operation %s", operation_id)
                 result = failure_result(
-                    record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
+                    record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error"
                 )
-            else:
-                try:
-                    result = self._pipeline(record)
-                except StubError as exc:
-                    result = failure_result(record, exc.code, str(exc))
         finalize_result(record, result)
+        # The store atomically gives an accepted running cancellation precedence.
         await self._store.update(record)

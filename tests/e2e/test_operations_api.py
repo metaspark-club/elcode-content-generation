@@ -1,10 +1,10 @@
 """Operations API contract and scenario coverage for #37 and architecture §7."""
 
-import asyncio
 import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import cast
+from uuid import uuid4
 
 import pytest
 from fastapi import BackgroundTasks
@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from content_gen.contracts import validate_payload
 from content_gen.main import create_app
-from content_gen.operations.executor import StubExecutor
+from content_gen.operations.executor import Executor, StubExecutor
 from content_gen.operations.models import OperationRecord
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
@@ -28,10 +28,12 @@ OPERATION_TYPES = (
 )
 
 
-def request_fixture(operation_type: str = "clarify") -> dict[str, object]:
+def request_fixture(
+    operation_type: str = "clarify", scenario: str = "happy_path"
+) -> dict[str, object]:
     return cast(
         dict[str, object],
-        json.loads((FIXTURES / operation_type / "happy_path.request.json").read_text("utf-8")),
+        json.loads((FIXTURES / operation_type / f"{scenario}.request.json").read_text("utf-8")),
     )
 
 
@@ -39,6 +41,7 @@ def request_fixture(operation_type: str = "clarify") -> dict[str, object]:
 def test_contract_round(operation_type: str) -> None:
     """Protects #37 Done when / architecture §7: asynchronous, contract-valid identity echo."""
     payload = request_fixture(operation_type)
+    payload["request_id"] = str(uuid4())
     with TestClient(create_app(store=InMemoryOperationStore())) as client:
         submitted = client.post("/v1/operations", json=payload)
         assert submitted.status_code == 202
@@ -57,10 +60,33 @@ def test_contract_round(operation_type: str) -> None:
         assert body["provenance"]["pipeline_version"] == "stub-0"
 
 
-def invalid_stub(record: OperationRecord) -> dict[str, object]:
-    result = run_stub(record)
-    del result["output"]
-    return result
+class StoppedExecutor:
+    def schedule(self, operation_id: str) -> None:
+        """Accept scheduling without ever executing the pipeline."""
+
+
+class UnvalidatedExecutor:
+    """Exercise the outgoing guard using only the Executor and OperationStore ports."""
+
+    def __init__(self, store: OperationStore, tasks: BackgroundTasks) -> None:
+        self.store = store
+        self.tasks = tasks
+
+    def schedule(self, operation_id: str) -> None:
+        self.tasks.add_task(self.run, operation_id)
+
+    async def run(self, operation_id: str) -> None:
+        record = await self.store.get(operation_id)
+        assert record is not None
+        result = run_stub(record)
+        del result["output"]
+        record.result = result
+        record.status = "succeeded"
+        await self.store.update(record)
+
+
+def raising_stub(record: OperationRecord) -> dict[str, object]:
+    raise RuntimeError("Unexpected pipeline failure")
 
 
 SCENARIOS = (
@@ -72,19 +98,24 @@ SCENARIOS = (
     pytest.param("cancel_after", id="37-terminal-cancel-is-idempotent"),
     pytest.param("unknown_id", id="37-unknown-id-transport-404"),
     pytest.param("invalid_result", id="AGENTS-2-invalid-output-guard"),
+    pytest.param("conflict_brand", id="37-review-1-replay-brand-isolation"),
+    pytest.param("context_brand", id="37-review-3-inline-brand-isolation"),
+    pytest.param("trailing_newline", id="37-review-4-pydantic-boundary-error"),
+    pytest.param("pipeline_exception", id="37-review-5-unexpected-pipeline-error"),
 )
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
 def test_operations_scenario(scenario: str) -> None:
     """Protects the requirement cited by each scenario-table row, through public boundaries."""
-    held_tasks = BackgroundTasks()
 
-    def executor_factory(store: OperationStore, tasks: BackgroundTasks) -> StubExecutor:
+    def executor_factory(store: OperationStore, tasks: BackgroundTasks) -> Executor:
+        if scenario == "cancel_before":
+            return StoppedExecutor()
+        if scenario == "invalid_result":
+            return UnvalidatedExecutor(store, tasks)
         return StubExecutor(
-            store,
-            held_tasks if scenario == "cancel_before" else tasks,
-            pipeline=invalid_stub if scenario == "invalid_result" else run_stub,
+            store, tasks, pipeline=raising_stub if scenario == "pipeline_exception" else run_stub
         )
 
     payload = request_fixture()
@@ -97,15 +128,21 @@ def test_operations_scenario(scenario: str) -> None:
                 assert response.status_code == 404
                 assert response.json()["error"]["code"] == "not_found"
             return
-        if scenario in ("missing_brand", "unknown_type"):
+        if scenario in ("missing_brand", "unknown_type", "context_brand", "trailing_newline"):
             if scenario == "missing_brand":
                 del payload["brand_id"]
-            else:
+            elif scenario == "unknown_type":
                 payload["operation_type"] = "unknown"
+            elif scenario == "trailing_newline":
+                payload["request_id"] = "req1\n"
+            else:
+                payload = request_fixture("generate_captions", "low_voice_confidence")
+                context = cast(dict[str, object], payload["context"])
+                context["brand_id"] = "brand_other"
             response = client.post("/v1/operations", json=payload)
             assert response.status_code == 422
             assert response.json()["error"]["code"] == "invalid_input"
-            if scenario == "missing_brand":
+            if scenario in ("missing_brand", "trailing_newline"):
                 assert 1 <= len(response.json()["error"]["details"]) <= 10
             return
 
@@ -113,8 +150,10 @@ def test_operations_scenario(scenario: str) -> None:
         assert submitted.status_code == 202
         operation_id = submitted.json()["operation_id"]
         url = f"/v1/operations/{operation_id}"
-        if scenario in ("duplicate", "conflict"):
-            if scenario == "conflict":
+        if scenario in ("duplicate", "conflict", "conflict_brand"):
+            if scenario == "conflict_brand":
+                payload["brand_id"] = "brand_other"
+            elif scenario == "conflict":
                 input_data = dict(cast(Mapping[str, object], payload["input"]))
                 input_data["ambiguity"] = "A different ambiguity."
                 payload["input"] = input_data
@@ -133,8 +172,6 @@ def test_operations_scenario(scenario: str) -> None:
                 assert pending.json()["status"] == "queued"
             response = client.post(f"{url}/cancel")
             assert response.status_code == (202 if scenario == "cancel_before" else 200)
-            if scenario == "cancel_before":
-                asyncio.run(held_tasks())
             expected = "cancelled" if scenario == "cancel_before" else "succeeded"
             assert client.get(url).json()["status"] == expected
             result = client.get(f"{url}/result")
@@ -142,11 +179,23 @@ def test_operations_scenario(scenario: str) -> None:
             assert result.json()["status"] == expected
             validate_payload("schemas/operations/clarify.result.schema.json", result.json())
             if scenario == "cancel_before":
+                assert response.json()["status"] == "cancelled"
                 assert result.json()["error"]["code"] == "cancelled"
+                assert result.json()["stage"] == "queued"
+                assert result.json()["progress"] == {"done": 0, "total": 0}
+                repeated = client.post(f"{url}/cancel")
+                assert repeated.status_code == 200
+                assert repeated.json()["status"] == "cancelled"
         else:
             result = client.get(f"{url}/result")
             assert result.status_code == 200
             assert result.json()["status"] == "failed"
-            assert result.json()["error"]["code"] == "output_invalid"
+            expected_code = (
+                "model_unavailable" if scenario == "pipeline_exception" else "output_invalid"
+            )
+            assert result.json()["error"]["code"] == expected_code
+            if scenario == "pipeline_exception":
+                assert result.json()["error"]["retryable"] is True
+                assert result.json()["error"]["message"] == "internal pipeline error"
             validate_payload("schemas/operations/clarify.result.schema.json", result.json())
             assert client.get(url).json()["status"] == "failed"

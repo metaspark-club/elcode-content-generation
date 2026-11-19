@@ -4,9 +4,9 @@ from typing import Annotated, cast
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from content_gen.api.errors import APIError, ErrorBody, ErrorCode
+from content_gen.api.errors import APIError, ErrorBody, ErrorCode, ErrorDetail
 from content_gen.contracts import (
     ClarifyRequest,
     GenerateCaptionsRequest,
@@ -16,7 +16,7 @@ from content_gen.contracts import (
     RewriteCaptionFieldRequest,
     parse,
 )
-from content_gen.operations.executor import Executor, ExecutorFactory, finalize_result
+from content_gen.operations.executor import Executor, ExecutorFactory
 from content_gen.operations.models import (
     TERMINAL_STATUSES,
     OperationRecord,
@@ -24,6 +24,7 @@ from content_gen.operations.models import (
     Progress,
 )
 from content_gen.operations.store import IdempotencyConflict, OperationStore
+from content_gen.operations.stubs import finalize_result
 
 v1_router = APIRouter(prefix="/v1")
 
@@ -101,8 +102,21 @@ async def submit_operation(
     operation_type = payload.get("operation_type") if isinstance(payload, dict) else None
     if not isinstance(operation_type, str) or operation_type not in REQUEST_MODELS:
         raise APIError(ErrorCode.INVALID_INPUT, "Missing or unknown operation_type")
-    parse(REQUEST_MODELS[operation_type], payload)
+    try:
+        parse(REQUEST_MODELS[operation_type], payload)
+    except ValidationError as exc:
+        raise APIError(
+            ErrorCode.INVALID_INPUT,
+            "Request does not meet the contract",
+            [
+                ErrorDetail(path=".".join(str(part) for part in error["loc"]), message=error["msg"])
+                for error in exc.errors()[:10]
+            ],
+        ) from exc
     request = cast(dict[str, object], payload)
+    context = request.get("context")
+    if isinstance(context, dict) and context["brand_id"] != request["brand_id"]:
+        raise APIError(ErrorCode.INVALID_INPUT, "Inline context brand_id does not match request")
     try:
         record, created = await store.create_or_get(
             request_id=cast(str, request["request_id"]),
@@ -132,8 +146,8 @@ async def get_result(operation_id: str, store: StoreDependency) -> JSONResponse:
         return JSONResponse(
             status_code=202, content=status_body(record).model_dump(mode="json", exclude_none=True)
         )
-    finalize_result(record, record.result)
-    await store.update(record)
+    if finalize_result(record, record.result):
+        await store.update(record)
     return JSONResponse(content=record.result)
 
 
@@ -141,8 +155,8 @@ async def get_result(operation_id: str, store: StoreDependency) -> JSONResponse:
 async def cancel_operation(
     operation_id: str, response: Response, store: StoreDependency
 ) -> OperationStatusBody:
-    record = await store.request_cancel(operation_id)
+    record, accepted = await store.request_cancel(operation_id)
     if record is None:
         raise APIError(ErrorCode.NOT_FOUND, "Operation not found")
-    response.status_code = 200 if record.status in TERMINAL_STATUSES else 202
+    response.status_code = 202 if accepted else 200
     return status_body(record)

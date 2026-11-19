@@ -6,12 +6,14 @@ from copy import deepcopy
 from typing import Protocol
 from uuid import uuid4
 
+from content_gen.api.errors import ErrorCode
 from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, utc_now
+from content_gen.operations.stubs import failure_result, finalize_result
 
 
 # The public exception name is required by the OperationStore interface (#37).
 class IdempotencyConflict(ValueError):  # noqa: N818
-    """A request ID already belongs to a different input hash."""
+    """A request ID already belongs to different input, brand, or operation type."""
 
 
 class OperationStore(Protocol):
@@ -28,9 +30,13 @@ class OperationStore(Protocol):
 
     async def get(self, operation_id: str) -> OperationRecord | None: ...
 
-    async def update(self, record: OperationRecord) -> None: ...
+    async def update(self, record: OperationRecord) -> None:
+        """Persist state, atomically honoring cancellation before a terminal commit."""
+        ...
 
-    async def request_cancel(self, operation_id: str) -> OperationRecord | None: ...
+    async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
+        """Return (record, accepted); queued work is finalized atomically."""
+        ...
 
 
 class InMemoryOperationStore:
@@ -50,8 +56,14 @@ class InMemoryOperationStore:
         async with self._lock:
             if request_id in self._request_ids:
                 existing = self._records[self._request_ids[request_id]]
-                if existing.input_hash != input_hash:
-                    raise IdempotencyConflict("Request ID already used with a different input hash")
+                if (
+                    existing.input_hash != input_hash
+                    or existing.brand_id != brand_id
+                    or existing.operation_type != operation_type
+                ):
+                    raise IdempotencyConflict(
+                        "Request ID already used with different input or scope"
+                    )
                 return deepcopy(existing), False
             record = OperationRecord(
                 operation_id=str(uuid4()),
@@ -72,16 +84,34 @@ class InMemoryOperationStore:
     async def update(self, record: OperationRecord) -> None:
         async with self._lock:
             existing = self._records[record.operation_id]
+            if existing.status == "cancelled" or (
+                existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
+            ):
+                return
             updated = deepcopy(record)
-            # A stale executor copy must not lose a concurrent cancellation request.
             updated.cancel_requested |= existing.cancel_requested
+            if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
+                finalize_result(
+                    updated,
+                    failure_result(
+                        existing, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
+                    ),
+                )
             updated.updated_at = utc_now()
             self._records[record.operation_id] = updated
 
-    async def request_cancel(self, operation_id: str) -> OperationRecord | None:
+    async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         async with self._lock:
             record = self._records.get(operation_id)
-            if record is not None and record.status not in TERMINAL_STATUSES:
-                record.cancel_requested = True
-                record.updated_at = utc_now()
-            return deepcopy(record)
+            if record is None or record.status in TERMINAL_STATUSES:
+                return deepcopy(record), False
+            record.cancel_requested = True
+            if record.status == "queued":
+                finalize_result(
+                    record,
+                    failure_result(
+                        record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
+                    ),
+                )
+            record.updated_at = utc_now()
+            return deepcopy(record), True
