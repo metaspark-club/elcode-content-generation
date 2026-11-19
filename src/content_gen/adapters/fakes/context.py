@@ -4,12 +4,9 @@ import json
 from pathlib import Path
 
 from content_gen.contracts import ContextSnapshot, parse
+from content_gen.ports.context import SnapshotNotFoundError
 
 _FIXTURES = Path(__file__).resolve().parents[4] / "contracts" / "fixtures" / "context_snapshot"
-
-
-class SnapshotNotFoundError(LookupError):
-    """No context snapshot exists for the requested brand and reference."""
 
 
 class FixtureContextPort:

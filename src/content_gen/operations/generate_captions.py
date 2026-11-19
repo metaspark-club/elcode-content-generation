@@ -6,7 +6,6 @@ from hashlib import sha256
 from typing import cast
 
 from content_gen import __version__
-from content_gen.adapters.fakes.context import SnapshotNotFoundError
 from content_gen.agents.caption_types import CaptionCandidate
 from content_gen.api.errors import RETRYABLE, ErrorCode
 from content_gen.contracts import validate_payload
@@ -19,7 +18,7 @@ from content_gen.pipelines.captions import (
     CaptionRequest,
     run_caption_graph,
 )
-from content_gen.ports.context import ContextPort
+from content_gen.ports.context import ContextPort, SnapshotNotFoundError
 from content_gen.prompts.blocks.core import mapping, records
 
 _BUTTON_PINS = ("segment_id", "pillar_id", "campaign_id", "objective_id", "cta_id")
