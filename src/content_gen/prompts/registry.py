@@ -119,7 +119,8 @@ def compute_lock(library_dir: Path) -> dict[str, str]:
     return dict(sorted(entries.items()))
 
 
-def _check_lock(lock_path: Path, current: Mapping[str, str], *, updating: bool = False) -> None:
+def check_lock(lock_path: Path, current: Mapping[str, str], *, updating: bool = False) -> None:
+    """Verify locked versions, allowing only new refs when updating."""
     try:
         content = lock_path.read_bytes()
     except FileNotFoundError as exc:
@@ -146,10 +147,10 @@ def _check_lock(lock_path: Path, current: Mapping[str, str], *, updating: bool =
             f"{ref}: missing from lock (run --update)"
             for ref in sorted(current.keys() - locked.keys())
         )
-        errors.extend(
-            f"{ref}: locked prompt no longer exists (run --update)"
-            for ref in sorted(locked.keys() - current.keys())
-        )
+    errors.extend(
+        f"{ref}: locked prompt no longer exists (restore the version file)"
+        for ref in sorted(locked.keys() - current.keys())
+    )
     if errors:
         raise PromptRegistryError(f"{lock_path}:\n" + "\n".join(errors))
 
@@ -171,6 +172,10 @@ def _follow_pointer(document: object, pointer: str) -> None:
 
 
 def _check_schema(path: Path, schemas_dir: Path, schema_ref: str) -> None:
+    if "\\" in schema_ref:
+        raise PromptRegistryError(
+            f"{path}: output_schema must use '/' separators, not backslashes: {schema_ref!r}"
+        )
     name, separator, fragment = schema_ref.partition("#")
     relative_path = Path(name)
     try:
@@ -272,7 +277,7 @@ class PromptRegistry:
             prompt = _load_prompt(path, schemas_dir)
             prompts[prompt.ref] = prompt
         if lock_path is not None:
-            _check_lock(lock_path, {ref: prompt.content_hash for ref, prompt in prompts.items()})
+            check_lock(lock_path, {ref: prompt.content_hash for ref, prompt in prompts.items()})
         return cls(prompts)
 
     def resolve(self, ref: str) -> PromptVersion:
