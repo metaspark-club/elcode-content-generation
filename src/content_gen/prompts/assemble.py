@@ -75,10 +75,11 @@ class PromptParts:
     output_schema: Mapping[str, object]
 
 
-def _system_text(prompt: PromptVersion) -> str:
+def render_system_message(system_text: str) -> str:
+    """Format and validate the system message shared by budgeting and assembly."""
     # Role and agent rules come only from the locked prompt file (never tenant data); CORE_RULES
     # leads so the precedence rule is read first. The scan below is defence in depth.
-    system = f"{CORE_RULES_V1}\n\n{prompt.system_text.strip()}".rstrip()
+    system = f"{CORE_RULES_V1}\n\n{system_text.strip()}".rstrip()
     for match in _CLOSING_TAG.finditer(system):
         tag = match.group(1).lower()
         if tag in BRAND_BLOCKS or tag.startswith("untrusted_"):
@@ -95,17 +96,26 @@ def _ordered(blocks: Mapping[str, Rendered]) -> Sequence[str]:
     return [blocks[name].text for name in (*STATIC_ORDER, *DYNAMIC_ORDER) if name in blocks]
 
 
+def render_user_message(
+    blocks: Mapping[str, Rendered], task: str, output_schema: Mapping[str, object]
+) -> str:
+    """Format the exact user message shared by budgeting and assembly."""
+    schema = json.dumps(dict(output_schema), ensure_ascii=False, sort_keys=True, indent=1)
+    return "\n\n".join(
+        [
+            *_ordered(blocks),
+            f"<task>\n{task.strip()}\n</task>",
+            f"<output_schema>\n{schema}\n</output_schema>",
+            FINAL_REMINDER,
+        ]
+    )
+
+
 def assemble(parts: PromptParts) -> list[ChatMessage]:
     """Build [system, user] messages in the fixed order; the output spec is always last."""
-    system = _system_text(parts.prompt)
-    schema = json.dumps(parts.output_schema, ensure_ascii=False, sort_keys=True, indent=1)
-    sections = [
-        *_ordered(parts.blocks),
-        f"<task>\n{parts.task.strip()}\n</task>",
-        f"<output_schema>\n{schema}\n</output_schema>",
-        FINAL_REMINDER,
-    ]
     return [
-        ChatMessage(role="system", content=system),
-        ChatMessage(role="user", content="\n\n".join(sections)),
+        ChatMessage(role="system", content=render_system_message(parts.prompt.system_text)),
+        ChatMessage(
+            role="user", content=render_user_message(parts.blocks, parts.task, parts.output_schema)
+        ),
     ]

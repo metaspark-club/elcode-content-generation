@@ -114,14 +114,17 @@ def audience(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
             continue
         chosen = alias
         if summary:
-            description = (
-                f": {ctx.show(path + '.description')}" if segment.get("description") else ""
-            )
+            name_path, description_path = path + ".name", path + ".description"
+            parts = [
+                (separator, source)
+                for separator, source in ((", ", name_path), (": ", description_path))
+                if ctx.get(source) and ctx.allowed(source)
+            ]
             lines.append(
                 ctx.annotate(
-                    f"Segment {alias}, {ctx.show(path + '.name')}{description}",
-                    path + ".name",
-                    path + ".description",
+                    f"Segment {alias}"
+                    + "".join(prefix + ctx.show(source) for prefix, source in parts),
+                    *(source for _, source in parts),
                 )
             )
             if segment.get("desired_action"):
@@ -292,6 +295,12 @@ def hard_voice(ctx: Context) -> BlockLine:
     )
 
 
+def voice_hard_citations(inp: RenderInput) -> frozenset[str]:
+    """Resolve the protected line's citations before the compiler selects facts."""
+    ctx = Context(inp)
+    return ctx.finish("voice", [hard_voice(ctx)]).fact_dependencies
+
+
 def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     """tone_hard keeps primary tone, banned words, spelling and platform length.
 
@@ -299,7 +308,7 @@ def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     max_hooks retains the first N hook-library entries for the selected pillar or any pillar;
     hook-style policies are never reduced. With no limit option, render the legacy full view.
     """
-    ctx = Context(inp)
+    ctx = Context(inp, options)
     variant = options.get("variant")
     if variant == "mood":
         return ctx.finish(
@@ -396,13 +405,19 @@ def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
                 )
             )
     lines.extend(channel_lines(ctx))
-    hooks = []
+    hooks: list[BlockLine] = []
     if "max_hooks" in options:
-        hooks = [
-            ctx.line("Hook example", f"s5.hooks.library[{index}].text")
-            for index, hook in enumerate(records(ctx.get("s5.hooks.library")))
-            if hook.get("pillar_id") in (None, inp.selection.pillar_id)
-        ][: options["max_hooks"]]
+        for index, hook in enumerate(records(ctx.get("s5.hooks.library"))):
+            if len(hooks) >= options["max_hooks"]:
+                break
+            path = f"s5.hooks.library[{index}].text"
+            if hook.get("pillar_id") not in (None, inp.selection.pillar_id) or not ctx.allowed(
+                path
+            ):
+                continue
+            line = ctx.untrusted("document", "Hook example: " + ctx.show(path), path)
+            if line.text and ctx.supports_citations(line.text):
+                hooks.append(line)
     return ctx.finish("voice", [*lines, *hooks], removable=len(hooks))
 
 
@@ -536,14 +551,16 @@ def campaign(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     if not item:
         return ctx.finish("campaign", ["none selected"])
     if variant == "selected":
-        theme = (
-            f"; visual theme: {ctx.show(path + '.visual_theme')}"
-            if item.get("visual_theme")
-            else ""
-        )
+        name_path, theme_path = path + ".name", path + ".visual_theme"
+        parts = [
+            (label, source)
+            for label, source in (("", name_path), ("visual theme: ", theme_path))
+            if ctx.get(source) and ctx.allowed(source)
+        ]
+        summary = "; ".join(label + ctx.show(source) for label, source in parts)
         return ctx.finish(
             "campaign",
-            [ctx.annotate(ctx.show(path + ".name") + theme, path)],
+            [ctx.annotate(summary, *(source for _, source in parts))],
             selected=str(item["id"]),
         )
     lines: list[BlockLine] = []
@@ -568,7 +585,7 @@ def campaign(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
 
 def constraints(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     """visual keeps legal lines plus AI subjects, forbidden motifs, text, people and palette."""
-    ctx = Context(inp)
+    ctx = Context(inp, options)
     visual = options.get("variant") == "visual"
     lines: list[BlockLine] = []
     for label, path in (

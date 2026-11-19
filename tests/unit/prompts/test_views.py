@@ -1,5 +1,6 @@
 """Agent views and context budgets (doc 12 §§2.4-2.6)."""
 
+import re
 from dataclasses import dataclass, field, replace
 from typing import cast
 
@@ -11,6 +12,8 @@ from content_gen.prompts.views import AGENT_VIEWS, DEFAULT_CAPS, ContextBudgetEr
 from .test_blocks import load_input
 
 SYSTEM = "Plan the next post."
+TASK = "Draft one caption."
+SCHEMA: dict[str, object] = {"type": "object"}
 
 
 @pytest.mark.parametrize(
@@ -154,8 +157,31 @@ def test_agent_views(agent: str, expected: dict[str, str]) -> None:
         name: view.mode + (f"/{view.variant}" if view.variant else "")
         for name, view in AGENT_VIEWS[agent].items()
     } == expected
-    compiled = compile_context(agent, load_input("elcode_full"), system_text=SYSTEM)
+    compiled = compile_context(
+        agent, load_input("elcode_full"), system_text=SYSTEM, task=TASK, output_schema=SCHEMA
+    )
     assert set(compiled.blocks) == expected.keys()
+    if agent == "C5":
+        exemplars = compiled.blocks["exemplars"].text
+        assert re.findall(r'<untrusted_document id="([^"]+)"', exemplars) == [
+            "sample_elcode_full_1",
+            "sample_elcode_full_2",
+            "sample_elcode_full_4",
+        ]
+        assert exemplars.count("Golden: ") == 2
+        assert exemplars.count("Off-brand: ") == 1
+    if expected.get("voice") == "slice/tone_hard":
+        voice = compiled.blocks["voice"].text
+        assert "Tone: " in voice
+        assert "HARD: " in voice
+        assert "Length linkedin: " in voice
+        assert not any(
+            label in voice for label in ("Personality:", "Traits:", "Hook styles:", "Hashtags:")
+        )
+    if expected.get("channel_spec") == "slice/length":
+        channel = compiled.blocks["channel_spec"].text
+        assert all(label in channel for label in ("Length linkedin:", "Hashtags:", "Emoji:"))
+        assert not any(label in channel for label in ("Account:", "Format:"))
 
 
 @dataclass
@@ -193,7 +219,15 @@ def test_truncation(row: str) -> None:
     inp = replace(inp, snapshot=snapshot)
     caps = {name: cap * 5 for name, cap in DEFAULT_CAPS.items()}
     tokenizer = CountingTokenizer()
-    baseline = compile_context("C3", inp, system_text=SYSTEM, tokenizer=tokenizer, caps=caps)
+    baseline = compile_context(
+        "C3",
+        inp,
+        system_text=SYSTEM,
+        task=TASK,
+        output_schema=SCHEMA,
+        tokenizer=tokenizer,
+        caps=caps,
+    )
     if row == "impossible":
         tokenizer.seen.clear()
         with pytest.raises(ContextBudgetError, match=r"channel_spec\+constraints"):
@@ -201,6 +235,8 @@ def test_truncation(row: str) -> None:
                 "C3",
                 inp,
                 system_text=SYSTEM,
+                task=TASK,
+                output_schema=SCHEMA,
                 tokenizer=tokenizer,
                 caps={**caps, "channel_spec+constraints": 0},
             )
@@ -208,13 +244,11 @@ def test_truncation(row: str) -> None:
             original = render(f"{block}@1.0.0", inp).text
             assert {text for text in tokenizer.seen if text.startswith(f"<{block}>")} == {original}
         original_voice = render("voice@1.0.0", inp).text
-        assert {
-            line
-            for text in tokenizer.seen
-            if text.startswith("<voice>")
-            for line in text.splitlines()
-            if line.startswith("HARD:")
-        } == {line for line in original_voice.splitlines() if line.startswith("HARD:")}
+        hard_lines = [line for line in original_voice.splitlines() if line.startswith("HARD:")]
+        voice_renders = [text for text in tokenizer.seen if text.startswith("<voice>")]
+        assert len(voice_renders) > 1
+        for text in voice_renders:
+            assert [line for line in text.splitlines() if line.startswith("HARD:")] == hard_lines
         return
 
     if row == "recent":
@@ -235,7 +269,15 @@ def test_truncation(row: str) -> None:
         caps["learned_rules"] = len(render("learned_rules@1.0.0", inp, max_learned=2).text)
     else:
         caps["fact_ledger"] = len(render("fact_ledger@1.0.0", inp, max_facts=1).text)
-    compiled = compile_context("C3", inp, system_text=SYSTEM, tokenizer=tokenizer, caps=caps)
+    compiled = compile_context(
+        "C3",
+        inp,
+        system_text=SYSTEM,
+        task=TASK,
+        output_schema=SCHEMA,
+        tokenizer=tokenizer,
+        caps=caps,
+    )
     assert compiled.total <= caps["total"]
     if row == "recent":
         assert compiled.truncations == ["recent_posts:9"]
@@ -256,4 +298,11 @@ def test_truncation(row: str) -> None:
         else:
             assert len(compiled.blocks["fact_ledger"].text) <= caps["fact_ledger"]
             assert compiled.truncations[-1] == "fact_ledger:1"
-            assert set(compiled.blocks["fact_ledger"].aliases) == {"F-001", "F-005"}
+            ledger_rows = set(re.findall(r"^(F-\d+) \[", compiled.blocks["fact_ledger"].text, re.M))
+            assert ledger_rows == {"F-001", "F-005"}
+            before = baseline.blocks["positioning"].text
+            after = compiled.blocks["positioning"].text
+            assert re.search(r"^Reason to believe: .*\[F-002\]", before, re.M)
+            citations = set(re.findall(r"^Reason to believe: .*\[(F-\d+)\]", after, re.M))
+            assert citations == {"F-005"}
+            assert citations <= ledger_rows

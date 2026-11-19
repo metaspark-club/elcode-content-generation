@@ -14,6 +14,11 @@ from content_gen.prompts.untrusted import UntrustedKind, wrap_untrusted
 
 VERSION = "1.0.0"
 _DISPLAY_ID = re.compile(r"\b(?:F-\d+|M\d+|CTA\d+|L-\d+)\b")
+_FACT_CITATION = re.compile(r"\[(F-\d+)\]")
+
+
+class FactScopeError(ValueError):
+    """A citation or required ledger row cannot be supplied safely."""
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,7 @@ class RenderOptions(TypedDict, total=False):
     max_voc: int
     max_hooks: int
     selected_facts_only: bool
+    pinned_fact_ids: frozenset[str]
 
 
 class Renderer(Protocol):
@@ -165,6 +171,18 @@ def always_on(fact: Mapping[str, object]) -> bool:
     )
 
 
+def fact_row(display: str, fact: Mapping[str, object]) -> str:
+    row = f"{display} [{fact['type']}] {fact['statement']} ({source_text(fact['source'])})"
+    if fact.get("public_use") == "conditional":
+        condition = fact.get("condition")
+        if not isinstance(condition, str) or not condition.strip():
+            raise FactScopeError(f"Conditional fact {display} requires a public-use condition")
+        row += f"; public use only when: {condition}"
+    if fact.get("type") == "claim_of_belief":
+        row += "; messaging/belief only, not a measurable fact"
+    return row
+
+
 class Context:
     def __init__(self, inp: RenderInput, options: RenderOptions | None = None) -> None:
         check_selection(inp)
@@ -172,35 +190,21 @@ class Context:
         self.fields = mapping(inp.snapshot.get("fields"))
         self.proposed = frozenset(strings(inp.snapshot.get("proposed_keys")))
         self.fact_ids = fact_aliases(inp)
+        self.fact_ids_by_display = {display: real_id for real_id, display in self.fact_ids.items()}
         ledger = records(inp.snapshot.get("fact_ledger"))
         candidates = mapping(inp.snapshot.get("retrieval_candidates"))
         all_facts = ledger + records(candidates.get("facts"))
         denied = {str(fact["fact_id"]) for fact in all_facts if not eligible(fact)}
         self.withheld = [fact for fact in all_facts if str(fact["fact_id"]) in denied]
-        # One selected eligible set drives both ledger lines and every citation.
-        options = options or {}
-        chosen = inp.selection.fact_ids
-        public = {str(fact["fact_id"]): fact for fact in ledger if fact["fact_id"] not in denied}
-        pinned = [fact for fact in public.values() if always_on(fact)]
-        limit = options.get("max_facts")
-        selected_only = options.get("selected_facts_only", False)
-        if limit is None and not selected_only:
-            self.facts = tuple(
-                fact
-                for real_id, fact in public.items()
-                if chosen is None or real_id in chosen or always_on(fact)
-            )
-        else:
-            ranking = chosen if chosen is not None else (() if selected_only else tuple(public))
-            ranked = [
-                public[real_id]
-                for real_id in dict.fromkeys(ranking)
-                if real_id in public and not always_on(public[real_id])
-            ]
-            self.facts = (*ranked[:limit], *pinned)
+        self._private_phrases = set().union(
+            *(_content_pairs(str(fact["statement"])) for fact in self.withheld)
+        )
+        self.ledger_rows, self.removable_fact_ids = self._select_facts(
+            ledger, denied, options or {}
+        )
+        self.public_ids = frozenset(self.ledger_rows)
         self.fact_dependencies: set[str] = set()
-        self.public_ids = frozenset(str(fact["fact_id"]) for fact in self.facts)
-        self.allocations = {real_id: display for real_id, display in self.fact_ids.items()}
+        self.allocations = dict(self.fact_ids)
         for key, prefix, id_key in (
             ("s4.key_messages", "M", "id"),
             ("s4.ctas", "CTA", "id"),
@@ -210,11 +214,40 @@ class Context:
                 real_id = str(item.get(id_key, item.get("id", index)))
                 self.allocations[real_id] = f"{prefix}{index}"
         self.aliases: dict[str, str] = {}
-        self._private_phrases = (
-            set().union(*(_content_pairs(str(fact["statement"])) for fact in self.withheld))
-            if self.withheld
-            else set()
+
+    def _select_facts(
+        self, ledger: list[Mapping[str, object]], denied: set[str], options: RenderOptions
+    ) -> tuple[dict[str, str], tuple[str, ...]]:
+        pinned = options.get("pinned_fact_ids", frozenset()) | {
+            str(fact["fact_id"]) for fact in ledger if always_on(fact)
+        }
+        chosen = self.inp.selection.fact_ids
+        limit = options.get("max_facts")
+        selected_only = options.get("selected_facts_only", False)
+        rows: dict[str, str] = {}
+        for fact in ledger:
+            real_id = str(fact["fact_id"])
+            if real_id in denied or (
+                chosen is not None and real_id not in chosen and real_id not in pinned
+            ):
+                continue
+            row = fact_row(self.fact_ids[real_id], fact)
+            if not self.blocked_text(row):
+                rows[real_id] = row
+        if not pinned <= rows.keys():
+            raise FactScopeError("A mandatory fact cannot be emitted safely")
+
+        if limit is None and not selected_only:
+            return rows, tuple(real_id for real_id in rows if real_id not in pinned)
+        ranking = chosen if chosen is not None else (() if selected_only else tuple(rows))
+        ranked = tuple(
+            real_id
+            for real_id in dict.fromkeys(ranking)
+            if real_id in rows and real_id not in pinned
         )
+        removable = ranked[:limit]
+        included = (*removable, *(real_id for real_id in rows if real_id in pinned))
+        return {real_id: rows[real_id] for real_id in included}, removable
 
     def get(self, path: str) -> object:
         # Snapshot fields have dotted literal keys; suffixes use JSON-style paths.
@@ -258,6 +291,13 @@ class Context:
         self.fact_dependencies.update(requested)
         return True
 
+    def supports_citations(self, text: str) -> bool:
+        """Track emitted, literal citations, rejecting unknown and out-of-scope IDs."""
+        cited = set(_FACT_CITATION.findall(text))
+        return cited <= self.fact_ids_by_display.keys() and self.supports(
+            self.fact_ids_by_display[display] for display in cited
+        )
+
     def allowed(self, path: str) -> bool:
         match = re.match(r"(.+?\[\d+\])", path)
         if match:
@@ -265,8 +305,8 @@ class Context:
             ids = strings(item.get("fact_ids")) + strings(item.get("linked_proof"))
             if item.get("fact_id"):
                 ids.append(str(item["fact_id"]))
-            if ids:
-                return self.supports(ids)
+            if ids and not self.supports(ids):
+                return False
         if path in (
             "s4.value_prop",
             "s4.positioning.statement",
@@ -365,6 +405,7 @@ class Context:
         *,
         removable: int = 0,
         removable_fact_ids: tuple[str, ...] = (),
+        ledger_exclusions: frozenset[str] = frozenset(),
         **attrs: str,
     ) -> Rendered:
         attributes = "".join(
@@ -376,14 +417,22 @@ class Context:
             if line.text and (line.final or not self.blocked_text(line.text)):
                 rendered_lines.append(line.render())
         body = "\n".join(rendered_lines) or "none supplied"
+        if not self.supports_citations(body):
+            raise FactScopeError("Fact citation is not in the rendered ledger")
         # Include aliases mentioned in source locators and exclusion notes too.
         known = {display: real_id for real_id, display in self.allocations.items()}
         for display in _DISPLAY_ID.findall(body):
             if display not in known:
                 raise ValueError(f"Unresolvable display id: {display}")
-            self.aliases[display] = known[display]
-        if not self.supports(known[display] for display in re.findall(r"\[(F-\d+)\]", body)):
-            raise ValueError("Fact citation is not in the rendered ledger")
+            real_id = known[display]
+            if (
+                name == "fact_ledger"
+                and display in self.fact_ids_by_display
+                and real_id not in self.public_ids
+                and display not in ledger_exclusions
+            ):
+                continue
+            self.aliases[display] = real_id
         return Rendered(
             name,
             VERSION,

@@ -1,14 +1,14 @@
 """Compile the release-1 agent views and enforce doc 12 §§2.4-2.6 budgets."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Literal, Protocol
 
-from .assemble import DYNAMIC_ORDER, STATIC_ORDER
+from .assemble import render_system_message, render_user_message
 from .blocks import Rendered, RenderInput, render
-from .blocks.core import VERSION, RenderOptions, mapping, records
-from .core_rules import CORE_RULES_V1
+from .blocks.brand import voice_hard_citations
+from .blocks.core import VERSION, FactScopeError, RenderOptions, mapping, records
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +174,7 @@ class ApproxTokenizer:
 
 
 _APPROX_TOKENIZER = ApproxTokenizer()
+_EMPTY_SCHEMA: Mapping[str, object] = MappingProxyType({})
 
 
 class ContextBudgetError(ValueError):
@@ -186,6 +187,7 @@ class CompiledContext:
     tokens: dict[str, int]
     total: int
     truncations: list[str]
+    user_request: Rendered
 
 
 def compile_context(
@@ -193,29 +195,48 @@ def compile_context(
     inp: RenderInput,
     *,
     system_text: str,
+    task: str = "",
+    output_schema: Mapping[str, object] = _EMPTY_SCHEMA,
     tokenizer: Tokenizer = _APPROX_TOKENIZER,
     caps: Mapping[str, int] = DEFAULT_CAPS,
 ) -> CompiledContext:
-    """Budget the system, matrix blocks and request; return only the matrix blocks.
+    """Budget the exact messages using agent system text (excluding CORE_RULES).
 
-    system_text is the agent's system text, excluding CORE_RULES. The caller
-    assembles the same rendered user_request separately with the task and schema.
+    Pass the returned request alongside the matrix blocks and use the same task
+    and output schema when assembling the messages.
     """
     if agent not in AGENT_VIEWS:
         raise ValueError(f"Unsupported context agent: {agent}")
     views = AGENT_VIEWS[agent]
     budgets = {**DEFAULT_CAPS, **caps}
-    system = f"{CORE_RULES_V1}\n\n{system_text.strip()}".rstrip()
-    request = render(f"user_request@{VERSION}", inp).text
-    tokens = {"system": tokenizer.count(system), "user_request": tokenizer.count(request)}
+    system = render_system_message(system_text)
     blocks: dict[str, Rendered] = {}
     limits = {name: RenderOptions(variant=view.variant) for name, view in views.items()}
     fact_scope: RenderOptions = {}
-    if "fact_ledger" in views:
+    # Render immutable text against the complete safe ledger before narrowing it.
+    has_ledger = "fact_ledger" in views
+    protected_inp = (
+        replace(inp, selection=replace(inp.selection, fact_ids=None)) if has_ledger else inp
+    )
+    try:
+        request = render(f"user_request@{VERSION}", protected_inp)
+        pins = request.fact_dependencies
+        if "constraints" in views:
+            constraints = render(f"constraints@{VERSION}", protected_inp, **limits["constraints"])
+            pins |= constraints.fact_dependencies
+            blocks["constraints"] = constraints
+        if has_ledger and "voice" in views and views["voice"].variant != "mood":
+            pins |= voice_hard_citations(protected_inp)
+    except FactScopeError as exc:
+        raise ContextBudgetError(f"fact_ledger cannot support immutable text: {exc}") from exc
+    if has_ledger:
         fact_scope = {
             "max_facts": 8,
             "selected_facts_only": views["fact_ledger"].variant == "selected",
+            "pinned_fact_ids": pins,
         }
+    tokens = {"system": tokenizer.count(system), "user_request": tokenizer.count(request.text)}
+    tokens.update((name, tokenizer.count(block.text)) for name, block in blocks.items())
     if "voice" in views and views["voice"].mode == "full":
         fields = mapping(inp.snapshot.get("fields"))
         limits["voice"]["max_hooks"] = len(records(fields.get("s5.hooks.library")))
@@ -224,21 +245,21 @@ def compile_context(
 
     def refresh(name: str) -> None:
         options: RenderOptions = {**fact_scope, **limits[name]}
-        block = render(f"{name}@{VERSION}", inp, **options)
+        try:
+            block = render(f"{name}@{VERSION}", inp, **options)
+        except FactScopeError as exc:
+            if name == "fact_ledger":
+                raise ContextBudgetError(f"fact_ledger cannot be emitted safely: {exc}") from exc
+            raise
         blocks[name] = block
         tokens[name] = tokenizer.count(block.text)
 
     for name in views:
-        refresh(name)
+        if name not in blocks:
+            refresh(name)
 
     def measure() -> tuple[int, tuple[str, int, int] | None]:
-        # Count the assembled context string (including separators) rather than
-        # assuming a real tokenizer is additive across block boundaries.
-        user = "\n\n".join(
-            request if name == "user_request" else blocks[name].text
-            for name in (*STATIC_ORDER, *DYNAMIC_ORDER)
-            if name == "user_request" or name in blocks
-        )
+        user = render_user_message({**blocks, "user_request": request}, task, output_schema)
         total = tokens["system"] + tokenizer.count(user)
         for group, cap in budgets.items():
             used = total if group == "total" else sum(tokens.get(n, 0) for n in group.split("+"))
@@ -268,4 +289,4 @@ def compile_context(
     if exceeded is not None:
         group, used, cap = exceeded
         raise ContextBudgetError(f"{group} exceeds context budget: {used} tokens (cap {cap})")
-    return CompiledContext(blocks, tokens, total, truncations)
+    return CompiledContext(blocks, tokens, total, truncations, request)

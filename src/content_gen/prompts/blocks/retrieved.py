@@ -10,7 +10,6 @@ from .core import (
     Rendered,
     RenderInput,
     RenderOptions,
-    always_on,
     records,
     source_text,
 )
@@ -22,30 +21,21 @@ def fact_ledger(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         "selected_facts_only", False
     )
     ctx = Context(inp, {**options, "selected_facts_only": selected_only})
-    lines = []
-    for fact in ctx.facts:
-        display = ctx.reference(str(fact["fact_id"]))
-        line = f"{display} [{fact['type']}] {fact['statement']} ({source_text(fact['source'])})"
-        if fact.get("public_use") == "conditional":
-            condition = fact.get("condition")
-            if not isinstance(condition, str) or not condition.strip():
-                raise ValueError(
-                    f"Conditional fact {fact['fact_id']} requires a public-use condition"
-                )
-            line += f"; public use only when: {condition}"
-        if fact.get("type") == "claim_of_belief":
-            line += "; messaging/belief only, not a measurable fact"
-        lines.append(line)
-    withheld_ids = {str(fact["fact_id"]) for fact in ctx.withheld}
-    excluded = [
-        ctx.reference(str(fact["fact_id"]))
-        for fact in records(ctx.get("fact_ledger"))
-        if fact["fact_id"] in withheld_ids
-    ]
-    if excluded and not selected_only:
-        lines.append(f"({', '.join(excluded)} excluded: public_use=no / not confirmed)")
-    removable = tuple(str(fact["fact_id"]) for fact in ctx.facts if not always_on(fact))
-    return ctx.finish("fact_ledger", lines, removable=len(removable), removable_fact_ids=removable)
+    lines = list(ctx.ledger_rows.values())
+    excluded: list[str] = []
+    if not selected_only:
+        withheld_ids = {str(fact["fact_id"]) for fact in ctx.withheld}
+        excluded = [display for real_id, display in ctx.fact_ids.items() if real_id in withheld_ids]
+        if excluded:
+            lines.append(f"({', '.join(excluded)} excluded: public_use=no / not confirmed)")
+    removable = ctx.removable_fact_ids
+    return ctx.finish(
+        "fact_ledger",
+        lines,
+        removable=len(removable),
+        removable_fact_ids=removable,
+        ledger_exclusions=frozenset(excluded),
+    )
 
 
 def learned_rules(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
@@ -224,14 +214,15 @@ def evidence(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         ):
             continue
         path = f"retrieval_candidates.passages[{index}]"
-        lines.append(
-            ctx.untrusted(
-                "evidence",
-                f"Source: {source_text(item['source'])}\nPassage: {ctx.show(path + '.text')}",
-                path,
-                attrs={"id": str(item["passage_id"])},
-            )
+        line = ctx.untrusted(
+            "evidence",
+            f"Source: {source_text(item['source'])}\nPassage: {ctx.show(path + '.text')}",
+            path,
+            attrs={"id": str(item["passage_id"])},
         )
+        if not line.text or not ctx.supports_citations(line.text):
+            continue
+        lines.append(line)
         if len(lines) == 5:
             break
     return ctx.finish("evidence", lines)
@@ -267,8 +258,8 @@ def assets(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     return ctx.finish("assets", lines)
 
 
-def user_request(inp: RenderInput, **_options: Unpack[RenderOptions]) -> Rendered:
-    ctx = Context(inp)
+def user_request(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    ctx = Context(inp, options)
     return ctx.finish(
         "user_request",
         [
