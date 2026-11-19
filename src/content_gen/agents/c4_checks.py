@@ -98,7 +98,7 @@ _PICTOGRAPH = (
 )
 _EMOJI_BASE = rf"(?:[0-9#*]\ufe0f?\u20e3|{_PICTOGRAPH}[\ufe0e\ufe0f]?[\U0001F3FB-\U0001F3FF]?)"
 _EMOJI = re.compile(rf"[\U0001F1E6-\U0001F1FF]{{2}}|{_EMOJI_BASE}(?:\u200d{_EMOJI_BASE})*")
-_SENTENCES = re.compile(r"""(?<=[.!?])[”"’')]*(\s+)""")
+_SENTENCES = re.compile(r"""(?<=[.!?])[\u201d"\u2019')]*(\s+)""")
 _ABBREVIATION = re.compile(
     r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.|Inc\.|Ltd\.|Co\.|Corp\.)|\b[A-Z]\.)$"
 )
