@@ -2,7 +2,18 @@
 
 from __future__ import annotations
 
-from .core import BlockLine, Context, Rendered, RenderInput, mapping, records, sequence
+from typing import Unpack
+
+from .core import (
+    BlockLine,
+    Context,
+    Rendered,
+    RenderInput,
+    RenderOptions,
+    mapping,
+    records,
+    sequence,
+)
 
 
 def format_size(ctx: Context, path: str) -> str:
@@ -12,8 +23,27 @@ def format_size(ctx: Context, path: str) -> str:
     )
 
 
-def visual_identity(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+_IMAGERY = (
+    ("Mood", "s6.mood.words"),
+    ("Anti-mood", "s6.mood.anti"),
+    ("Imagery", "s6.imagery.style"),
+    ("Imagery details", "s6.imagery.details"),
+    ("People", "s6.imagery.people"),
+    ("Stock", "s6.imagery.stock"),
+)
+
+
+def visual_identity(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """layout keeps grid, hierarchy, logo position and formats.
+
+    imagery keeps mood, anti-mood, imagery style/details, and the people and stock rules.
+    """
+    ctx = Context(inp, options)
+    variant = options.get("variant")
+    if variant == "layout":
+        return ctx.finish("visual_identity", [*layout_lines(ctx), *format_lines(ctx)])
+    if variant == "imagery":
+        return ctx.finish("visual_identity", ctx.lines(_IMAGERY))
     lines: list[BlockLine] = []
     for index, colour in enumerate(records(ctx.get("s6.colours"))):
         path = f"s6.colours[{index}]"
@@ -53,59 +83,13 @@ def visual_identity(inp: RenderInput) -> Rendered:
                 ("Logo rules", "s6.logo_rules"),
                 ("Type rules", "s6.type_rules"),
                 ("Colour rules", "s6.colour_rules"),
-                ("Mood", "s6.mood.words"),
-                ("Anti-mood", "s6.mood.anti"),
-                ("Imagery", "s6.imagery.style"),
-                ("Imagery details", "s6.imagery.details"),
-                ("People", "s6.imagery.people"),
-                ("Stock", "s6.imagery.stock"),
+                *_IMAGERY,
             ]
         )
     )
-    grid = mapping(ctx.get("s6.layout.grid"))
-    if grid:
-        parts = []
-        if "columns" in grid:
-            parts.append(ctx.show("s6.layout.grid.columns") + " columns")
-        margins = mapping(grid.get("margins"))
-        if margins:
-            parts.append(
-                "margins "
-                + ", ".join(
-                    side + " " + ctx.show("s6.layout.grid.margins." + side)
-                    for side in ("top", "right", "bottom", "left")
-                    if side in margins
-                )
-            )
-        if grid.get("text_safe_zones"):
-            parts.append("reserve " + ctx.show("s6.layout.grid.text_safe_zones"))
-        lines.append(ctx.annotate("Grid: " + "; ".join(parts), "s6.layout.grid"))
-    if ctx.get("s6.layout.hierarchy"):
-        lines.append(
-            ctx.annotate(
-                f"Hierarchy: {ctx.show('s6.layout.hierarchy.guidance')} "
-                f"Maximum {ctx.show('s6.layout.hierarchy.max_words')} words.",
-                "s6.layout.hierarchy",
-            )
-        )
-    lines.extend(
-        ctx.lines(
-            [
-                ("Logo position", "s6.layout.logo_position"),
-                ("AI subjects", "s6.ai.allowed_subjects"),
-                ("HARD: AI forbidden motifs", "s6.ai.forbidden_motifs"),
-                ("AI text in image", "s6.ai.text_in_image"),
-                ("AI people generation", "s6.ai.people_generation"),
-                ("AI palette", "s6.ai.palette_strictness"),
-            ]
-        )
-    )
-    for index, _ in enumerate(records(ctx.get("s6.formats"))):
-        lines.append(
-            ctx.annotate(
-                "Format: " + format_size(ctx, f"s6.formats[{index}]"), f"s6.formats[{index}]"
-            )
-        )
+    lines.extend(layout_lines(ctx))
+    lines.extend(ai_lines(ctx))
+    lines.extend(format_lines(ctx))
     for index, character in enumerate(records(ctx.get("s6.characters"))):
         path = f"s6.characters[{index}]"
         text = f"Character: {ctx.show(path + '.name')} ({ctx.show(path + '.asset_ids')}"
@@ -154,3 +138,56 @@ def visual_identity(inp: RenderInput) -> Rendered:
         )
     )
     return ctx.finish("visual_identity", lines)
+
+
+def layout_lines(ctx: Context) -> list[BlockLine]:
+    lines: list[BlockLine] = []
+    grid = mapping(ctx.get("s6.layout.grid"))
+    if grid:
+        parts = []
+        if "columns" in grid:
+            parts.append(ctx.show("s6.layout.grid.columns") + " columns")
+        margins = mapping(grid.get("margins"))
+        if margins:
+            parts.append(
+                "margins "
+                + ", ".join(
+                    side + " " + ctx.show("s6.layout.grid.margins." + side)
+                    for side in ("top", "right", "bottom", "left")
+                    if side in margins
+                )
+            )
+        if grid.get("text_safe_zones"):
+            parts.append("reserve " + ctx.show("s6.layout.grid.text_safe_zones"))
+        lines.append(ctx.annotate("Grid: " + "; ".join(parts), "s6.layout.grid"))
+    if ctx.get("s6.layout.hierarchy"):
+        lines.append(
+            ctx.annotate(
+                f"Hierarchy: {ctx.show('s6.layout.hierarchy.guidance')} "
+                f"Maximum {ctx.show('s6.layout.hierarchy.max_words')} words.",
+                "s6.layout.hierarchy",
+            )
+        )
+    lines.extend(ctx.lines([("Logo position", "s6.layout.logo_position")]))
+    return lines
+
+
+def ai_lines(ctx: Context) -> list[BlockLine]:
+    return ctx.lines(
+        [
+            ("AI subjects", "s6.ai.allowed_subjects"),
+            ("HARD: AI forbidden motifs", "s6.ai.forbidden_motifs"),
+            ("AI text in image", "s6.ai.text_in_image"),
+            ("AI people generation", "s6.ai.people_generation"),
+            ("AI palette", "s6.ai.palette_strictness"),
+        ]
+    )
+
+
+def format_lines(ctx: Context) -> list[BlockLine]:
+    return [
+        ctx.annotate("Format: " + format_size(ctx, path), path)
+        for path in (
+            f"s6.formats[{index}]" for index, _ in enumerate(records(ctx.get("s6.formats")))
+        )
+    ]

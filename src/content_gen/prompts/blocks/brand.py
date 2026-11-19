@@ -2,22 +2,26 @@
 
 from __future__ import annotations
 
+from typing import Unpack
+
 from .core import (
     BlockLine,
     Context,
     Rendered,
     RenderInput,
+    RenderOptions,
     dial_words,
     mapping,
     records,
     selected,
     strings,
 )
-from .visual import format_size
+from .visual import ai_lines, format_size
 
 
-def brand_profile(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def brand_profile(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """name_glossary keeps the display name, spelling rules and glossary only."""
+    ctx = Context(inp, options)
     display = ctx.show("p.name.display")
     variants = records(ctx.get("p.name.variants"))
     banned = [
@@ -35,6 +39,17 @@ def brand_profile(inp: RenderInput) -> Rendered:
         spelling += "; never " + " or ".join(banned) + " in running text"
     if allowed:
         spelling += "; also allowed: " + ", ".join(allowed)
+    brand = ctx.annotate(f"Brand: {display} ({spelling}).", "p.name.display", "p.name.variants")
+    glossary = []
+    for index, _ in enumerate(records(ctx.get("p.name.glossary"))):
+        path = f"p.name.glossary[{index}]"
+        entry = f"{ctx.show(path + '.name')} = {ctx.show(path + '.definition')}"
+        if ctx.get(path + ".write_as") is not None:
+            entry += f' (write exactly as "{ctx.show(path + ".write_as")}")'
+        glossary.append(entry)
+    terms = ctx.annotate("Glossary: " + ("; ".join(glossary) or "none supplied"), "p.name.glossary")
+    if options.get("variant") == "name_glossary":
+        return ctx.finish("brand_profile", [brand, terms])
     offers = []
     for index, offer in enumerate(records(ctx.get("p.offer.items"))):
         path = f"p.offer.items[{index}]"
@@ -45,13 +60,6 @@ def brand_profile(inp: RenderInput) -> Rendered:
             f"{ctx.show(path + '.name')} = {ctx.show(path + '.description')} "
             f"{ctx.cite(ids)} ({ctx.show(path + '.status')})".strip()
         )
-    glossary = []
-    for index, _ in enumerate(records(ctx.get("p.name.glossary"))):
-        path = f"p.name.glossary[{index}]"
-        entry = f"{ctx.show(path + '.name')} = {ctx.show(path + '.definition')}"
-        if ctx.get(path + ".write_as") is not None:
-            entry += f' (write exactly as "{ctx.show(path + ".write_as")}")'
-        glossary.append(entry)
     channels = [
         ctx.show(f"p.channels[{index}].platform")
         for index, _ in enumerate(records(ctx.get("p.channels")))
@@ -66,12 +74,10 @@ def brand_profile(inp: RenderInput) -> Rendered:
     return ctx.finish(
         "brand_profile",
         [
-            ctx.annotate(f"Brand: {display} ({spelling}).", "p.name.display", "p.name.variants"),
+            brand,
             ctx.line("What it is", "p.offer.oneliner"),
             ctx.annotate("Offerings: " + ("; ".join(offers) or "none supplied"), "p.offer.items"),
-            ctx.annotate(
-                "Glossary: " + ("; ".join(glossary) or "none supplied"), "p.name.glossary"
-            ),
+            terms,
             ctx.annotate("Channels: " + (", ".join(channels) or "none supplied"), "p.channels"),
             ctx.line("Geography", "p.geo"),
             ctx.line("Languages", "p.languages"),
@@ -81,8 +87,11 @@ def brand_profile(inp: RenderInput) -> Rendered:
     )
 
 
-def audience(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def audience(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """selected_summary keeps the selected segment's name and description, plus desired action."""
+    ctx = Context(inp, options)
+    summary = options.get("variant") == "selected_summary"
+    removable = 0
     segments = records(ctx.get("s3.segments"))
     lines: list[BlockLine] = []
     others: list[BlockLine] = []
@@ -90,8 +99,11 @@ def audience(inp: RenderInput) -> Rendered:
     for index, segment in enumerate(segments):
         path = f"s3.segments[{index}]"
         alias = chr(ord("A") + index)
-        ctx.aliases[alias] = str(segment["id"])
+        if not summary or segment["id"] == inp.selection.segment_id:
+            ctx.aliases[alias] = str(segment["id"])
         if segment["id"] != inp.selection.segment_id:
+            if summary:
+                continue
             others.append(
                 ctx.annotate(
                     f"{alias} {ctx.show(path + '.name')} ({ctx.show(path + '.desired_action')})",
@@ -101,6 +113,23 @@ def audience(inp: RenderInput) -> Rendered:
             )
             continue
         chosen = alias
+        if summary:
+            name_path, description_path = path + ".name", path + ".description"
+            parts = [
+                (separator, source)
+                for separator, source in ((", ", name_path), (": ", description_path))
+                if ctx.get(source) and ctx.allowed(source)
+            ]
+            lines.append(
+                ctx.annotate(
+                    f"Segment {alias}"
+                    + "".join(prefix + ctx.show(source) for prefix, source in parts),
+                    *(source for _, source in parts),
+                )
+            )
+            if segment.get("desired_action"):
+                lines.append(ctx.line("Desired action", path + ".desired_action"))
+            break
         priority = f" (priority {ctx.show(path + '.priority')})" if "priority" in segment else ""
         lines.append(
             ctx.annotate(
@@ -118,7 +147,10 @@ def audience(inp: RenderInput) -> Rendered:
         ):
             if segment.get(key):
                 lines.append(ctx.line(label, path + "." + key))
-        phrases = records(mapping(segment.get("voc")).get("phrases"))[:6]
+        phrases = records(mapping(segment.get("voc")).get("phrases"))[
+            : min(6, options.get("max_voc", 6))
+        ]
+        removable = len(phrases)
         if phrases:
             lines.append(
                 ctx.annotate(
@@ -161,11 +193,11 @@ def audience(inp: RenderInput) -> Rendered:
     if others:
         lines.append("Others:")
         lines.extend(others)
-    return ctx.finish("audience", lines, selected=chosen)
+    return ctx.finish("audience", lines, removable=removable, selected=chosen)
 
 
-def positioning(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def positioning(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    ctx = Context(inp, options)
     lines = ctx.lines(
         [
             ("Value proposition", "s4.value_prop"),
@@ -227,8 +259,72 @@ _EXTRA_DIALS = (
 )
 
 
-def voice(inp: RenderInput) -> Rendered:
+def tone_lines(
+    ctx: Context, *, words_only: bool = False, primary_only: bool = False
+) -> list[BlockLine]:
+    lines: list[BlockLine] = []
+    for key, dials in (("s5.tone.dials", _DIALS), ("s5.tone.extra_dials", _EXTRA_DIALS)):
+        tones = []
+        for field, label, left, right in dials:
+            value = mapping(ctx.get(key)).get(field)
+            if isinstance(value, int) and not isinstance(value, bool):
+                words = dial_words(value, left, right)
+                tones.append(
+                    ctx.mark(
+                        words if words_only else f"{words} [{label} {value}]", key + "." + field
+                    )
+                )
+        if tones:
+            lines.append(
+                ("Tone: " if key == "s5.tone.dials" else "Extra tone: ") + "; ".join(tones)
+            )
+        if primary_only:
+            break
+    return lines
+
+
+def hard_voice(ctx: Context) -> BlockLine:
+    return ctx.annotate(
+        "HARD: banned words/clichés: "
+        + (
+            ctx.show("s5.vocab.banned")
+            if ctx.get("s5.vocab.banned")
+            else "none supplied (use core rules)."
+        ),
+        "s5.vocab.banned",
+    )
+
+
+def voice_hard_citations(inp: RenderInput) -> frozenset[str]:
+    """Resolve the protected line's citations before the compiler selects facts."""
     ctx = Context(inp)
+    return ctx.finish("voice", [hard_voice(ctx)]).fact_dependencies
+
+
+def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """tone_hard keeps primary tone, banned words, spelling and platform length.
+
+    mood keeps only the personality summary and tone descriptions without dial scores.
+    max_hooks retains the first N hook-library entries for the selected pillar or any pillar;
+    hook-style policies are never reduced. With no limit option, render the legacy full view.
+    """
+    ctx = Context(inp, options)
+    variant = options.get("variant")
+    if variant == "mood":
+        return ctx.finish(
+            "voice",
+            [*ctx.lines([("Personality", "s5.voice.summary")]), *tone_lines(ctx, words_only=True)],
+        )
+    if variant == "tone_hard":
+        return ctx.finish(
+            "voice",
+            [
+                *tone_lines(ctx, primary_only=True),
+                hard_voice(ctx),
+                *ctx.lines([("English spelling", "s5.language.variety")]),
+                *length_lines(ctx),
+            ],
+        )
     lines = ctx.lines(
         [
             ("Personality", "s5.voice.summary"),
@@ -246,20 +342,7 @@ def voice(inp: RenderInput) -> Rendered:
         traits.append(f"{ctx.show(path + '.trait')} ({detail})")
     if traits:
         lines.append(ctx.annotate("Traits: " + "; ".join(traits), "s5.voice.traits"))
-    for key, dials in (("s5.tone.dials", _DIALS), ("s5.tone.extra_dials", _EXTRA_DIALS)):
-        tones = []
-        for field, label, left, right in dials:
-            value = mapping(ctx.get(key)).get(field)
-            if isinstance(value, int) and not isinstance(value, bool):
-                tones.append(
-                    ctx.mark(
-                        f"{dial_words(value, left, right)} [{label} {value}]", key + "." + field
-                    )
-                )
-        if tones:
-            lines.append(
-                ("Tone: " if key == "s5.tone.dials" else "Extra tone: ") + "; ".join(tones)
-            )
+    lines.extend(tone_lines(ctx))
     if ctx.get("s5.pov"):
         lines.append(
             ctx.annotate(
@@ -277,14 +360,7 @@ def voice(inp: RenderInput) -> Rendered:
             ]
         )
     )
-    banned = ctx.get("s5.vocab.banned")
-    lines.append(
-        ctx.annotate(
-            "HARD: banned words/clichés: "
-            + (ctx.show("s5.vocab.banned") if banned else "none supplied (use core rules)."),
-            "s5.vocab.banned",
-        )
-    )
+    lines.append(hard_voice(ctx))
     lines.extend(
         ctx.lines(
             [
@@ -329,10 +405,23 @@ def voice(inp: RenderInput) -> Rendered:
                 )
             )
     lines.extend(channel_lines(ctx))
-    return ctx.finish("voice", lines)
+    hooks: list[BlockLine] = []
+    if "max_hooks" in options:
+        for index, hook in enumerate(records(ctx.get("s5.hooks.library"))):
+            if len(hooks) >= options["max_hooks"]:
+                break
+            path = f"s5.hooks.library[{index}].text"
+            if hook.get("pillar_id") not in (None, inp.selection.pillar_id) or not ctx.allowed(
+                path
+            ):
+                continue
+            line = ctx.untrusted("document", "Hook example: " + ctx.show(path), path)
+            if line.text and ctx.supports_citations(line.text):
+                hooks.append(line)
+    return ctx.finish("voice", [*lines, *hooks], removable=len(hooks))
 
 
-def channel_lines(ctx: Context) -> list[BlockLine]:
+def length_lines(ctx: Context) -> list[BlockLine]:
     platform = ctx.inp.selection.platform
     lines: list[BlockLine] = []
     for index, item in enumerate(records(ctx.get("s5.length.per_channel"))):
@@ -346,18 +435,23 @@ def channel_lines(ctx: Context) -> list[BlockLine]:
                     path,
                 )
             )
+    return lines
+
+
+def channel_lines(ctx: Context, *, numbers_only: bool = False) -> list[BlockLine]:
+    lines = length_lines(ctx)
     hashtags = mapping(ctx.get("s5.hashtags"))
     if hashtags:
         minimum = ctx.show("s5.hashtags.min") if "min" in hashtags else "0"
         line = f"Hashtags: {minimum}\N{EN DASH}{ctx.show('s5.hashtags.max')}."
-        if hashtags.get("branded"):
+        if not numbers_only and hashtags.get("branded"):
             line += " Use " + ctx.show("s5.hashtags.branded") + "."
-        if hashtags.get("placement"):
+        if not numbers_only and hashtags.get("placement"):
             line += " " + ctx.show("s5.hashtags.placement") + "."
         lines.append(ctx.annotate(line, "s5.hashtags"))
     emoji = mapping(ctx.get("s5.style.emoji"))
     if emoji:
-        if emoji.get("max_per_post") == 0:
+        if emoji.get("max_per_post") == 0 and not numbers_only:
             lines.append(ctx.annotate("Emoji: none", "s5.style.emoji"))
         else:
             lines.append(
@@ -365,7 +459,7 @@ def channel_lines(ctx: Context) -> list[BlockLine]:
                     f"Emoji: up to {ctx.show('s5.style.emoji.max_per_post')} per post"
                     + (
                         "; use " + ctx.show("s5.style.emoji.allowed")
-                        if emoji.get("allowed")
+                        if emoji.get("allowed") and not numbers_only
                         else ""
                     ),
                     "s5.style.emoji",
@@ -374,15 +468,38 @@ def channel_lines(ctx: Context) -> list[BlockLine]:
     return lines
 
 
-def pillar(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def pillar(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """names lists all pN aliases and names; selected keeps name, purpose, tone and treatment."""
+    ctx = Context(inp, options)
+    variant = options.get("variant")
     path, item = selected(ctx, "s7.pillars", inp.selection.pillar_id)
     lines: list[BlockLine] = []
-    for index, record in enumerate(records(ctx.get("s7.pillars")), 1):
-        ctx.aliases[f"p{index}"] = str(record["id"])
+    pillars = records(ctx.get("s7.pillars"))
+    for index, record in enumerate(pillars, 1):
+        if variant != "selected" or record["id"] == inp.selection.pillar_id:
+            ctx.aliases[f"p{index}"] = str(record["id"])
+    if variant == "names":
+        names = "; ".join(
+            f"p{n + 1} {ctx.show(f's7.pillars[{n}].name')}" for n, _ in enumerate(pillars)
+        )
+        return ctx.finish(
+            "pillar", [ctx.annotate("Pillars: " + names, "s7.pillars")] if names else []
+        )
     if item:
         display = next(i for i, real_id in ctx.aliases.items() if real_id == item["id"])
         lines.append(ctx.annotate(f"Pillar {display}: {ctx.show(path + '.name')}", path + ".name"))
+        if variant == "selected":
+            lines.extend(
+                ctx.lines(
+                    (label, path + "." + field)
+                    for field, label in (
+                        ("purpose", "Purpose"),
+                        ("tone_variant", "Tone variant"),
+                        ("visual_treatment", "Visual treatment"),
+                    )
+                )
+            )
+            return ctx.finish("pillar", lines)
         if item.get("ctas"):
             ctas = "; ".join(ctx.reference(real_id) for real_id in strings(item["ctas"]))
             lines.append(ctx.annotate("CTAs: " + ctas, path + ".ctas"))
@@ -408,6 +525,8 @@ def pillar(inp: RenderInput) -> Rendered:
         )
     else:
         lines.append("none selected")
+        if variant == "selected":
+            return ctx.finish("pillar", lines)
     others = [
         f"p{index} {ctx.show(f's7.pillars[{index - 1}].name')}"
         for index, record in enumerate(records(ctx.get("s7.pillars")), 1)
@@ -418,11 +537,32 @@ def pillar(inp: RenderInput) -> Rendered:
     return ctx.finish("pillar", lines)
 
 
-def campaign(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def campaign(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """names lists campaign names only; selected gives its name and visual theme on one line."""
+    ctx = Context(inp, options)
+    variant = options.get("variant")
+    if variant == "names":
+        names = [
+            ctx.annotate(ctx.show(f"s7.campaigns[{index}].name"), f"s7.campaigns[{index}].name")
+            for index, _ in enumerate(records(ctx.get("s7.campaigns")))
+        ]
+        return ctx.finish("campaign", names)
     path, item = selected(ctx, "s7.campaigns", inp.selection.campaign_id)
     if not item:
         return ctx.finish("campaign", ["none selected"])
+    if variant == "selected":
+        name_path, theme_path = path + ".name", path + ".visual_theme"
+        parts = [
+            (label, source)
+            for label, source in (("", name_path), ("visual theme: ", theme_path))
+            if ctx.get(source) and ctx.allowed(source)
+        ]
+        summary = "; ".join(label + ctx.show(source) for label, source in parts)
+        return ctx.finish(
+            "campaign",
+            [ctx.annotate(summary, *(source for _, source in parts))],
+            selected=str(item["id"]),
+        )
     lines: list[BlockLine] = []
     for key in sorted(item):
         if key == "id":
@@ -443,8 +583,10 @@ def campaign(inp: RenderInput) -> Rendered:
     return ctx.finish("campaign", lines, selected=str(item["id"]))
 
 
-def constraints(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def constraints(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """visual keeps legal lines plus AI subjects, forbidden motifs, text, people and palette."""
+    ctx = Context(inp, options)
+    visual = options.get("variant") == "visual"
     lines: list[BlockLine] = []
     for label, path in (
         ("Never claim", "p.constraints.legal.forbidden_claims"),
@@ -457,15 +599,22 @@ def constraints(inp: RenderInput) -> Rendered:
         ("Follow competitive framing", "s4.competitive_framing"),
         ("Follow pricing policy", "s4.pricing_policy"),
     ):
-        if ctx.get(path):
+        if (not visual or path.startswith("p.constraints.legal.")) and ctx.get(path):
             lines.append(ctx.line(label, path))
+    if visual:
+        lines.extend(ai_lines(ctx))
     return ctx.finish(
         "constraints", lines or ["No hard constraints supplied; make no claims beyond the ledger."]
     )
 
 
-def channel_spec(inp: RenderInput) -> Rendered:
+def channel_spec(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    """length keeps platform character bounds, hashtag bounds and emoji maximum only."""
     ctx = Context(inp)
+    if options.get("variant") == "length":
+        return ctx.finish(
+            "channel_spec", channel_lines(ctx, numbers_only=True), platform=inp.selection.platform
+        )
     lines: list[BlockLine] = []
     for index, item in enumerate(records(ctx.get("p.channels"))):
         if item.get("platform") == inp.selection.platform:
