@@ -30,6 +30,10 @@ class OperationStore(Protocol):
 
     async def get(self, operation_id: str) -> OperationRecord | None: ...
 
+    async def list_unfinished(self) -> list[OperationRecord]:
+        """Return queued and running operations, oldest first."""
+        ...
+
     async def update(self, record: OperationRecord) -> None:
         """Persist state, atomically honoring cancellation before a terminal commit."""
         ...
@@ -80,6 +84,18 @@ class InMemoryOperationStore:
     async def get(self, operation_id: str) -> OperationRecord | None:
         async with self._lock:
             return deepcopy(self._records.get(operation_id))
+
+    async def list_unfinished(self) -> list[OperationRecord]:
+        async with self._lock:
+            records = sorted(
+                (
+                    record
+                    for record in self._records.values()
+                    if record.status in ("queued", "running")
+                ),
+                key=lambda record: (record.created_at, record.operation_id),
+            )
+            return deepcopy(records)
 
     async def update(self, record: OperationRecord) -> None:
         async with self._lock:
