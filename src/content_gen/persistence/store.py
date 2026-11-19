@@ -48,6 +48,7 @@ def _state_values(record: OperationRecord) -> dict[str, object]:
         "updated_at": record.updated_at,
         "started_at": record.started_at,
         "completed_at": record.completed_at,
+        "attempts": record.attempts,
     }
 
 
@@ -73,6 +74,7 @@ def _to_record(row: RowMapping) -> OperationRecord:
         updated_at=cast(datetime, row["updated_at"]),
         started_at=cast(datetime | None, row["started_at"]),
         completed_at=cast(datetime | None, row["completed_at"]),
+        attempts=cast(int, row["attempts"]),
     )
 
 
@@ -132,7 +134,11 @@ class PostgresOperationStore:
         # READ COMMITTED lets a SELECT after a conflicting INSERT see the winner.
         return cls(
             create_engine(
-                url, pool_pre_ping=True, isolation_level="READ COMMITTED", hide_parameters=True
+                url,
+                pool_pre_ping=True,
+                isolation_level="READ COMMITTED",
+                hide_parameters=True,
+                connect_args={"options": "-c lock_timeout=5000 -c statement_timeout=15000"},
             )
         )
 
@@ -208,6 +214,16 @@ class PostgresOperationStore:
     def _get(self, operation_id: UUID) -> OperationRecord | None:
         with self._engine.connect() as conn:
             return _read(conn, operations.c.operation_id == operation_id)
+
+    async def list_unfinished(self) -> list[OperationRecord]:
+        return await asyncio.to_thread(self._list_unfinished)
+
+    def _list_unfinished(self) -> list[OperationRecord]:
+        statement = _RECORDS.where(operations.c.status.in_(("queued", "running"))).order_by(
+            operations.c.created_at, operations.c.operation_id
+        )
+        with self._engine.connect() as conn:
+            return [_to_record(row) for row in conn.execute(statement).mappings()]
 
     async def update(self, record: OperationRecord) -> None:
         await asyncio.to_thread(self._update, record)

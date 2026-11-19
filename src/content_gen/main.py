@@ -3,7 +3,10 @@
 The app is built on demand (no import-time instance) so a missing service secret fails
 at startup, not on import."""
 
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response
 from starlette.middleware.base import RequestResponseEndpoint
@@ -19,16 +22,20 @@ from content_gen.api.errors import register_exception_handlers
 from content_gen.api.health import router as health_router
 from content_gen.api.operations import v1_router
 from content_gen.config import Settings, get_settings
-from content_gen.operations.executor import Executor, ExecutorFactory, StubExecutor
+from content_gen.operations.executor import Executor, ExecutorFactory
+from content_gen.operations.models import OperationRecord
+from content_gen.operations.runner import OperationRunner, Pipeline, RunnerConfig, StageContext
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
+from content_gen.operations.stubs import STUB_PIPELINES, StubError, failure_result, run_stub
+from content_gen.persistence import PostgresOperationStore, upgrade_database
 
 
-def create_store() -> OperationStore:
-    return InMemoryOperationStore()
-
-
-def create_executor(store: OperationStore, tasks: BackgroundTasks) -> Executor:
-    return StubExecutor(store, tasks)
+async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    await ctx.stage("stub", 0, 0)
+    try:
+        return await asyncio.to_thread(run_stub, record)
+    except StubError as exc:
+        return failure_result(record, exc.code, "Stub pipeline rejected the operation")
 
 
 def create_app(
@@ -59,7 +66,45 @@ def create_app(
     if settings.auth_disabled:
         logging.getLogger(__name__).warning("auth disabled")
 
-    app = FastAPI(title="ELCODE Content Generation", version=__version__)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        postgres: PostgresOperationStore | None = None
+        operation_store = store
+        if operation_store is None:
+            if settings.store_backend == "postgres":
+                await asyncio.to_thread(upgrade_database, settings.database_url)
+                postgres = PostgresOperationStore.from_url(settings.database_url)
+                operation_store = postgres
+            else:
+                operation_store = InMemoryOperationStore()
+        app.state.operation_store = operation_store
+        runner: OperationRunner | None = None
+        try:
+            if executor_factory is None:
+                pipelines: dict[str, Pipeline] = dict.fromkeys(STUB_PIPELINES, _stub_pipeline)
+                operation_runner = OperationRunner(
+                    operation_store, pipelines, RunnerConfig(workers=settings.runner_workers)
+                )
+                runner = operation_runner
+
+                def create_executor(store: OperationStore, tasks: BackgroundTasks) -> Executor:
+                    return operation_runner
+
+                app.state.executor_factory = create_executor
+                await runner.start()
+                await runner.recover()
+            else:
+                app.state.executor_factory = executor_factory
+            yield
+        finally:
+            try:
+                if runner is not None:
+                    await runner.stop()
+            finally:
+                if postgres is not None:
+                    await asyncio.to_thread(postgres.close)
+
+    app = FastAPI(title="ELCODE Content Generation", version=__version__, lifespan=lifespan)
     app.state.service_authenticator = SharedSecretAuthenticator(
         current_secret=settings.service_secret,
         previous_secret=settings.service_secret_previous,
@@ -76,10 +121,6 @@ def create_app(
                 return await service_auth_error_response(request, exc)
         return await call_next(request)
 
-    app.state.operation_store = store if store is not None else create_store()
-    app.state.executor_factory = (
-        executor_factory if executor_factory is not None else create_executor
-    )
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(v1_router)

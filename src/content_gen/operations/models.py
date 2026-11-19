@@ -42,3 +42,4 @@ class OperationRecord:
     updated_at: datetime = field(default_factory=utc_now)
     started_at: datetime | None = None
     completed_at: datetime | None = None
+    attempts: int = 0

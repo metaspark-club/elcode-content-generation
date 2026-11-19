@@ -325,6 +325,20 @@ async def restart_while_running(h: Harness) -> None:
     assert final.status == "cancelled"
 
 
+async def attempts_survive_restart(h: Harness) -> None:
+    """#39 review: recovery can read the persisted attempt count after restarting."""
+    store = h.store()
+    record, _ = await _create(store)
+    running = await _run(store, record)
+    running.attempts = 2
+    await store.update(running)
+    store = h.restart(store)
+    recovered = await store.list_unfinished()
+    assert [item.operation_id for item in recovered] == [record.operation_id]
+    assert recovered[0].status == "running"
+    assert recovered[0].attempts == 2
+
+
 SCENARIOS: list[tuple[str, Callable[[Harness], Coroutine[None, None, None]], bool]] = [
     ("duplicate-submit", duplicate_submit, False),
     ("conflicting-submit", conflicting_submit, False),
@@ -339,6 +353,7 @@ SCENARIOS: list[tuple[str, Callable[[Harness], Coroutine[None, None, None]], boo
     ("unknown-operation", unknown_operation, False),
     ("restart-while-queued", restart_while_queued, True),
     ("restart-while-running", restart_while_running, True),
+    ("attempts-survive-restart", attempts_survive_restart, True),
 ]
 
 

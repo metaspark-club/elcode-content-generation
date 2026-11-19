@@ -18,6 +18,7 @@ services:
   service:
     build: .
     environment:
+      CONTENT_GEN_STORE_BACKEND: postgres
       CONTENT_GEN_DATABASE_URL: postgresql+psycopg://content_gen:content_gen@db:5432/content_gen
       CONTENT_GEN_ENVIRONMENT: local
       # Clearly fake local-only secret; never use outside local development.
