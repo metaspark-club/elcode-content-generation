@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/generate_visual_draft.request.schema.json",
+  "title": "generate_visual_draft request",
+  "description": "PROVISIONAL — Generate a design proposal from an exact approved caption revision, pinned brief context, and eligible asset IDs.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.request.schema.json"
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "generate_visual_draft"
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "approved_caption": {
+          "type": "object",
+          "properties": {
+            "post_id": {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            "caption": {
+              "type": "string",
+              "minLength": 1
+            },
+            "claims_used": {
+              "type": "array",
+              "items": {
+                "$ref": "../common/defs.schema.json#/$defs/claim_used"
+              }
+            }
+          },
+          "required": [
+            "post_id",
+            "caption",
+            "claims_used"
+          ],
+          "additionalProperties": false
+        },
+        "brief": {
+          "$ref": "generate_captions.result.schema.json#/$defs/brief"
+        },
+        "campaign_id": {
+          "anyOf": [
+            { "$ref": "../common/defs.schema.json#/$defs/id" },
+            { "type": "null" }
+          ],
+          "description": "Selected campaign in the pinned snapshot, or null when no campaign was selected."
+        },
+        "template_preference": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "background_mode": {
+          "enum": [
+            "generate",
+            "asset",
+            "solid"
+          ]
+        },
+        "selected_asset_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/asset_id"
+          },
+          "uniqueItems": true
+        },
+        "language": {
+          "$ref": "../common/defs.schema.json#/$defs/language"
+        }
+      },
+      "required": [
+        "approved_caption",
+        "brief",
+        "campaign_id",
+        "template_preference",
+        "background_mode",
+        "selected_asset_ids",
+        "language"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "package_version_id",
+    "brief_revision_id",
+    "caption_revision_id"
+  ]
+}

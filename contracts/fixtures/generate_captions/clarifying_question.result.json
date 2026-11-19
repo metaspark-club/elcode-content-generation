@@ -1,0 +1,63 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_clarifying_question",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "language": "en",
+  "package_version_id": "pkg_elcode_v2",
+  "brief_revision_id": "brief_elcode_r8",
+  "input_hash": "62bb3cd889b962fb93014e879fd7d47232dd120c514603e87dfe702b86e21b2b",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "operation_id": "op_elcode_generate_captions_clarifying_question",
+  "status": "succeeded",
+  "stage": "intent_parser",
+  "progress": {
+    "done": 1,
+    "total": 1
+  },
+  "warnings": [],
+  "needs_input": [],
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "nodes": [
+      {
+        "node": "C0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      }
+    ],
+    "models": [
+      "fixture-text"
+    ],
+    "seeds": [],
+    "bundle_version": 2,
+    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+  },
+  "output": {
+    "intent": {
+      "platform": null,
+      "format": null,
+      "language": "en",
+      "unsupported_language_detected": false,
+      "segment_id": "A",
+      "pillar_id": null,
+      "campaign_id": null,
+      "objective_id": "O1",
+      "cta_id": "CTA4",
+      "topic": "Building with a team",
+      "explicit_facts_mentioned": [],
+      "constraints_in_request": [],
+      "tone_overrides": [],
+      "requested_claims": [],
+      "ambiguities": [
+        {
+          "field": "platform",
+          "importance": "high"
+        }
+      ],
+      "clarifying_question": "Is this for Instagram or LinkedIn?",
+      "assumptions": []
+    }
+  }
+}

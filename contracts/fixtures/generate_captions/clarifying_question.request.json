@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_clarifying_question",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v2",
+  "brief_revision_id": "brief_elcode_r8",
+  "input_hash": "62bb3cd889b962fb93014e879fd7d47232dd120c514603e87dfe702b86e21b2b",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input": {
+    "language": "en",
+    "user_request": "Write a network post. This could go on either channel."
+  }
+}

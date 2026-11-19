@@ -1,0 +1,134 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_regenerate_background_happy_path",
+  "operation_type": "regenerate_background",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v2",
+  "caption_revision_id": "cap_elcode_r7",
+  "design_revision_id": "design_elcode_r1",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
+  "input": {
+    "design_document": {
+      "schema_version": "0.1.0",
+      "post_id": "post_elcode_demo",
+      "version": 1,
+      "language": "en",
+      "canvas": {
+        "w": 1080,
+        "h": 1350,
+        "format": "instagram_static_4_5",
+        "template": "template_elcode_network_v1"
+      },
+      "tokens_ref": "pkg_elcode_v2",
+      "layers": [
+        {
+          "id": "layer_bg",
+          "type": "image",
+          "role": "background",
+          "bbox": {
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 1350
+          },
+          "props": {
+            "asset_id": "asset_elcode_bg_01",
+            "fit": "cover",
+            "opacity": 1
+          },
+          "last_changed_by": "ai",
+          "provenance": {
+            "node": "image",
+            "model": "fixture-image",
+            "seed": 41,
+            "prompt": "generate_visual_draft.v1@0.1.0",
+            "bundle_version": 2
+          }
+        },
+        {
+          "id": "layer_headline",
+          "type": "text",
+          "role": "headline",
+          "bbox": {
+            "x": 100,
+            "y": 140,
+            "w": 875,
+            "h": 190
+          },
+          "props": {
+            "text": "Need different skills for one project?",
+            "font_family": "Inter",
+            "font_weight": 600,
+            "font_size": 58,
+            "colour": "#161616",
+            "align": "left",
+            "opacity": 1
+          },
+          "last_changed_by": "ai",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          }
+        },
+        {
+          "id": "layer_cta",
+          "type": "text",
+          "role": "cta",
+          "bbox": {
+            "x": 100,
+            "y": 370,
+            "w": 875,
+            "h": 190
+          },
+          "props": {
+            "text": "Tell us",
+            "font_family": "Inter",
+            "font_weight": 600,
+            "font_size": 28,
+            "colour": "#161616",
+            "align": "left",
+            "opacity": 1
+          },
+          "last_changed_by": "ai",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          }
+        },
+        {
+          "id": "layer_logo",
+          "type": "image",
+          "role": "logo",
+          "bbox": {
+            "x": 100,
+            "y": 1170,
+            "w": 150,
+            "h": 62
+          },
+          "props": {
+            "asset_id": "asset_elcode_logo",
+            "fit": "contain",
+            "opacity": 1
+          },
+          "last_changed_by": "ai",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          }
+        }
+      ]
+    },
+    "constraint_text": "Make the network cluster sparser and keep it in the bottom third.",
+    "language": "en"
+  }
+}

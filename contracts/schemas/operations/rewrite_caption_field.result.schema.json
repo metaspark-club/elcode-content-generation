@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/rewrite_caption_field.result.schema.json",
+  "title": "rewrite_caption_field result",
+  "description": "PROVISIONAL — Three C8 options with C4 lint and C6 audit per option.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.result.schema.json"
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "rewrite_caption_field"
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/option"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/warning"
+          }
+        },
+        "lint": {
+          "type": "array",
+          "prefixItems": [
+            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 1 } } },
+            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 2 } } },
+            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 3 } } }
+          ],
+          "items": false,
+          "minItems": 3
+        },
+        "audits": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
+              "properties": { "candidate": { "const": "1" } }
+            },
+            {
+              "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
+              "properties": { "candidate": { "const": "2" } }
+            },
+            {
+              "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
+              "properties": { "candidate": { "const": "3" } }
+            }
+          ],
+          "items": false,
+          "minItems": 3
+        }
+      },
+      "required": [
+        "options",
+        "warnings",
+        "lint",
+        "audits"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "package_version_id",
+    "caption_revision_id"
+  ],
+  "$defs": {
+    "option": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "claims_used": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/claim_used"
+          }
+        },
+        "why": {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+        }
+      },
+      "required": [
+        "text",
+        "claims_used",
+        "why"
+      ],
+      "additionalProperties": false
+    },
+    "lint": {
+      "type": "object",
+      "properties": {
+        "option_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "pass": {
+          "const": true
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "$ref": "../common/defs.schema.json#/$defs/id"
+              },
+              "severity": {
+                "const": "soft"
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "code",
+              "severity",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "option_index",
+        "pass",
+        "findings"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

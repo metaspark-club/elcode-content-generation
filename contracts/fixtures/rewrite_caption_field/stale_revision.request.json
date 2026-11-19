@@ -1,0 +1,19 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_rewrite_caption_field_stale_revision",
+  "operation_type": "rewrite_caption_field",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v2",
+  "caption_revision_id": "cap_elcode_r6",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "7a136fa93a2ee8606dc1b574eb9eafa9066f96785ec945540a096db5f1403c90",
+  "input": {
+    "target_kind": "caption",
+    "field_role": "hook",
+    "current_text": "Need different skills for one project?",
+    "max_chars": 120,
+    "comment": "Keep it a question, but make it shorter.",
+    "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+    "language": "en"
+  }
+}

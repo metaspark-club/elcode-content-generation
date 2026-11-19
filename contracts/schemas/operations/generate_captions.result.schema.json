@@ -1,0 +1,1044 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/generate_captions.result.schema.json",
+  "title": "generate_captions result",
+  "description": "PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.result.schema.json"
+    },
+    {
+      "if": {
+        "properties": {
+          "output": {
+            "required": [
+              "candidates"
+            ],
+            "properties": {
+              "candidates": {
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        },
+        "required": [
+          "output"
+        ]
+      },
+      "then": {
+        "properties": {
+          "warnings": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "generate_captions"
+    },
+    "output": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "intent": {
+              "$ref": "#/$defs/intent"
+            },
+            "brief": {
+              "$ref": "#/$defs/brief"
+            },
+            "evidence_selection": {
+              "$ref": "#/$defs/evidence_selection"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/candidate"
+              },
+              "minItems": 2,
+              "maxItems": 3
+            },
+            "scores": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/voice_score",
+                "properties": {
+                  "hard_fail": { "maxItems": 0 }
+                }
+              },
+              "minItems": 2,
+              "maxItems": 3
+            },
+            "audits": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/passing_audit"
+              },
+              "minItems": 2,
+              "maxItems": 3
+            },
+            "rank": {
+              "type": "array",
+              "items": {
+                "$ref": "../common/defs.schema.json#/$defs/id"
+              },
+              "minItems": 2,
+              "maxItems": 3,
+              "uniqueItems": true
+            },
+            "recommended": {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            "prior_audits": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/audit"
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "intent",
+            "brief",
+            "evidence_selection",
+            "candidates",
+            "scores",
+            "audits",
+            "rank",
+            "recommended"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "properties": {
+                "intent": {
+                  "properties": {
+                    "clarifying_question": {
+                      "type": "null"
+                    },
+                    "unsupported_language_detected": {
+                      "const": false
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "intent": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/intent"
+                }
+              ],
+              "properties": {
+                "clarifying_question": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "unsupported_language_detected": {
+                  "const": false
+                }
+              }
+            }
+          },
+          "required": [
+            "intent"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "package_version_id",
+    "brief_revision_id"
+  ],
+  "$defs": {
+    "intent": {
+      "type": "object",
+      "properties": {
+        "platform": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/platform"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "format": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "language": {
+          "$ref": "../common/defs.schema.json#/$defs/language"
+        },
+        "unsupported_language_detected": {
+          "type": "boolean"
+        },
+        "segment_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pillar_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "campaign_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objective_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cta_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1
+        },
+        "explicit_facts_mentioned": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "constraints_in_request": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "tone_overrides": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "requested_claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "enum": [
+                  "number",
+                  "offer",
+                  "comparison",
+                  "guarantee",
+                  "other"
+                ]
+              }
+            },
+            "required": [
+              "text",
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ambiguities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "minLength": 1
+              },
+              "importance": {
+                "enum": [
+                  "high",
+                  "low"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "importance"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "clarifying_question": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "platform",
+        "format",
+        "language",
+        "unsupported_language_detected",
+        "segment_id",
+        "pillar_id",
+        "campaign_id",
+        "objective_id",
+        "cta_id",
+        "topic",
+        "explicit_facts_mentioned",
+        "constraints_in_request",
+        "tone_overrides",
+        "requested_claims",
+        "ambiguities",
+        "clarifying_question",
+        "assumptions"
+      ],
+      "additionalProperties": false
+    },
+    "angle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hook_style": {
+          "enum": [
+            "question",
+            "bold_claim",
+            "story",
+            "number",
+            "contrarian",
+            "direct"
+          ]
+        },
+        "emotional_lever": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "approach": {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,29}\\s*$"
+        },
+        "allowed_fact_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/fact_id"
+          },
+          "uniqueItems": true
+        },
+        "must_avoid": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "hook_style",
+        "emotional_lever",
+        "approach",
+        "allowed_fact_ids",
+        "must_avoid"
+      ],
+      "additionalProperties": false
+    },
+    "brief": {
+      "type": "object",
+      "properties": {
+        "pillar_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "pillar_reason": {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,19}\\s*$"
+        },
+        "segment_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "objective_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "message_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "cta_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "central_message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "angles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/angle"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "avoid_repeating": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/warning"
+          }
+        },
+        "needs_input": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/needs_input_item"
+          }
+        }
+      },
+      "required": [
+        "pillar_id",
+        "pillar_reason",
+        "segment_id",
+        "objective_id",
+        "message_id",
+        "cta_id",
+        "central_message",
+        "angles",
+        "avoid_repeating",
+        "warnings",
+        "needs_input"
+      ],
+      "additionalProperties": false
+    },
+    "evidence_selection": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "../common/defs.schema.json#/$defs/id"
+              },
+              "role": {
+                "enum": [
+                  "proof",
+                  "detail",
+                  "visual"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "^\\s*\\S+(?:\\s+\\S+){0,14}\\s*$"
+              }
+            },
+            "required": [
+              "id",
+              "role",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "../common/defs.schema.json#/$defs/id"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "selected",
+        "rejected",
+        "gap"
+      ],
+      "additionalProperties": false
+    },
+    "candidate": {
+      "type": "object",
+      "properties": {
+        "angle_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hook": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cta": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cta_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hashtags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "claims_used": {
+          "type": "array",
+          "items": {
+            "$ref": "../common/defs.schema.json#/$defs/claim_used"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "language": {
+          "$ref": "../common/defs.schema.json#/$defs/language"
+        },
+        "char_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "angle_id",
+        "title",
+        "hook",
+        "caption",
+        "cta",
+        "cta_id",
+        "hashtags",
+        "claims_used",
+        "assumptions",
+        "language",
+        "char_count"
+      ],
+      "additionalProperties": false
+    },
+    "voice_score": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "dimensions": {
+          "type": "object",
+          "properties": {
+            "tone_dials": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                },
+                "off_by": {
+                  "type": "object",
+                  "properties": {
+                    "humor": {
+                      "type": "string",
+                      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+                    },
+                    "formality": {
+                      "type": "string",
+                      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+                    },
+                    "respect": {
+                      "type": "string",
+                      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+                    },
+                    "enthusiasm": {
+                      "type": "string",
+                      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "score",
+                "evidence",
+                "off_by"
+              ],
+              "additionalProperties": false
+            },
+            "personality_traits": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "vocabulary_and_style": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "hook_strength": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "specificity": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "audience_relevance": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "single_message": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "cta_fit": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "originality_vs_recent": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            },
+            "readability_for_platform": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "evidence": {
+                  "type": "string",
+                  "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+                }
+              },
+              "required": [
+                "score",
+                "evidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tone_dials",
+            "personality_traits",
+            "vocabulary_and_style",
+            "hook_strength",
+            "specificity",
+            "audience_relevance",
+            "single_message",
+            "cta_fit",
+            "originality_vs_recent",
+            "readability_for_platform"
+          ],
+          "additionalProperties": false
+        },
+        "overall": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "hard_fail": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fix": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\s*\\S+(?:\\s+\\S+){0,19}\\s*$"
+          },
+          "minItems": 0,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "candidate",
+        "dimensions",
+        "overall",
+        "hard_fail",
+        "fix"
+      ],
+      "additionalProperties": false
+    },
+    "audited_claim": {
+      "type": "object",
+      "properties": {
+        "span": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "enum": [
+            "offer",
+            "number",
+            "ownership",
+            "comparison",
+            "guarantee",
+            "time",
+            "other"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "supported",
+            "unsupported",
+            "partial",
+            "belief_ok"
+          ]
+        },
+        "fact_id": {
+          "anyOf": [
+            {
+              "$ref": "../common/defs.schema.json#/$defs/fact_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fix": {
+          "enum": [
+            "keep",
+            "remove",
+            "rephrase_as_belief",
+            "add_fact"
+          ]
+        },
+        "suggested_rewrite": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "span",
+        "type",
+        "verdict",
+        "fact_id",
+        "fix",
+        "suggested_rewrite"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "supported"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "fact_id": {
+                "$ref": "../common/defs.schema.json#/$defs/fact_id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "audit": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/audited_claim"
+          }
+        },
+        "pass": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "candidate",
+        "claims",
+        "pass"
+      ],
+      "additionalProperties": false
+    },
+    "passing_audit": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/audit"
+        }
+      ],
+      "properties": {
+        "pass": {
+          "const": true
+        },
+        "claims": {
+          "items": {
+            "properties": {
+              "verdict": {
+                "enum": [
+                  "supported",
+                  "belief_ok"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

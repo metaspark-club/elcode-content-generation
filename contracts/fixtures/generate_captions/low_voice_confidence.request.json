@@ -1,0 +1,312 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_low_voice_confidence",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v3",
+  "brief_revision_id": "brief_elcode_r7",
+  "input_hash": "06b75808f033c0f07f2e8dec5277f4b22857f68b8a16327ca85296287bfd2293",
+  "input": {
+    "language": "en",
+    "brief": {
+      "platform": "instagram",
+      "format": "instagram_static_4_5",
+      "segment_id": "A",
+      "pillar_id": "p3",
+      "campaign_id": null,
+      "objective_id": "O1",
+      "cta_id": "CTA4"
+    }
+  },
+  "context": {
+    "schema_version": "0.1.0",
+    "brand_id": "brand_elcode",
+    "language": "en",
+    "package_version": 3,
+    "fields": {
+      "p.name.display": "ElCode",
+      "p.name.variants": [
+        {
+          "spelling": "ELCODE",
+          "allowed": false
+        }
+      ],
+      "p.name.glossary": [
+        {
+          "name": "Elco",
+          "definition": "A spider character and the project-lead role."
+        },
+        {
+          "name": "EL-OS",
+          "definition": "Custom software designed around client needs."
+        }
+      ],
+      "p.offer.oneliner": "A collaborative network connecting people, skills and technology.",
+      "p.languages": [
+        "en"
+      ],
+      "p.constraints.legal": {
+        "forbidden_claims": [
+          "Do not promise software ownership without confirmed terms."
+        ],
+        "disclaimers": []
+      },
+      "p.channels": [
+        {
+          "platform": "linkedin",
+          "language": "en"
+        },
+        {
+          "platform": "instagram",
+          "language": "en"
+        }
+      ],
+      "s3.segments": [
+        {
+          "id": "A",
+          "name": "Small businesses and independent entrepreneurs",
+          "priority": 1,
+          "type": "business_customers",
+          "needs": [
+            "Custom software",
+            "Specialist expertise without a large team"
+          ],
+          "pains": [
+            "Fragmented tools",
+            "Coordinating several providers"
+          ],
+          "desired_action": "Bring a problem or idea to ElCode."
+        }
+      ],
+      "s4.objectives": [
+        {
+          "id": "O1",
+          "statement": "Attract small businesses interested in custom digital solutions."
+        }
+      ],
+      "s4.key_messages": [
+        {
+          "id": "M1",
+          "message": "Connection creates possibilities."
+        },
+        {
+          "id": "M3",
+          "message": "People should own what they build."
+        }
+      ],
+      "s4.value_prop": "Access the capabilities of a multidisciplinary team without having to build one yourself.",
+      "s4.rtb": [
+        {
+          "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+          "fact_id": "fact_elcode_005"
+        }
+      ],
+      "s4.ctas": [
+        {
+          "id": "CTA4",
+          "wording": "Tell us what you're trying to build.",
+          "priority": "primary",
+          "audience": [
+            "A"
+          ]
+        }
+      ],
+      "s5.voice.summary": "Curious, collaborative, independent and optimistic. Explain complex ideas simply.",
+      "s5.tone.dials": {
+        "humor": 25,
+        "formality": 55,
+        "respect": 65,
+        "enthusiasm": 60
+      },
+      "s5.pov": {
+        "speaker": "we",
+        "reader": "you"
+      },
+      "s5.vocab.signature": [
+        "Build alternatives.",
+        "Connect people. Create possibilities.",
+        "A network, not just an agency."
+      ],
+      "s5.length.per_channel": [
+        {
+          "platform": "linkedin",
+          "min_chars": 600,
+          "max_chars": 1300
+        },
+        {
+          "platform": "instagram",
+          "max_chars": 500
+        }
+      ],
+      "s5.style.emoji": {
+        "allowed": [],
+        "max_per_post": 0
+      },
+      "s5.hashtags": {
+        "min": 0,
+        "max": 3
+      },
+      "s5.claims.allowed": [
+        "fact_elcode_002",
+        "fact_elcode_005"
+      ],
+      "s5.language.variety": "UK",
+      "s6.logos": [
+        {
+          "asset_id": "asset_elcode_logo",
+          "variant": "primary"
+        }
+      ],
+      "s6.colours": [
+        {
+          "name": "Warm grey",
+          "hex": "#D9D9D9",
+          "role": "background"
+        },
+        {
+          "name": "Black",
+          "hex": "#161616",
+          "role": "text"
+        },
+        {
+          "name": "Orange",
+          "hex": "#F26A1B",
+          "role": "accent"
+        }
+      ],
+      "s6.fonts": [
+        {
+          "family": "Inter",
+          "role": "headline"
+        }
+      ],
+      "s6.mood.words": [
+        "Curious",
+        "Precise",
+        "Quietly optimistic"
+      ],
+      "s6.mood.anti": [
+        "Cluttered"
+      ],
+      "s6.imagery.style": [
+        "diagram"
+      ],
+      "s6.layout.hierarchy": {
+        "guidance": "Headline first, logo below.",
+        "max_words": 16
+      },
+      "s6.formats": [
+        {
+          "platform": "instagram",
+          "aspect": "4:5",
+          "width": 1080,
+          "height": 1350
+        }
+      ],
+      "s6.ai.forbidden_motifs": [
+        "Circuit board clichés",
+        "Baked lettering"
+      ],
+      "s6.ai.people_generation": "no",
+      "s6.ai.text_in_image": "none",
+      "s7.pillars": [
+        {
+          "id": "p1",
+          "name": "Technology that fits the work",
+          "purpose": "Show why tools should adapt to the people who use them.",
+          "audiences": [
+            "A"
+          ],
+          "topics": [
+            "Human-centred software"
+          ]
+        },
+        {
+          "id": "p3",
+          "name": "The Network and Collaboration",
+          "purpose": "Show what skills brought together can make possible.",
+          "audiences": [
+            "A"
+          ],
+          "topics": [
+            "Collaboration"
+          ],
+          "visual_treatment": "Sparse linework showing connections.",
+          "ctas": [
+            "CTA4"
+          ]
+        }
+      ],
+      "s7.campaigns": []
+    },
+    "fact_ledger": [
+      {
+        "fact_id": "fact_elcode_002",
+        "statement": "EL-OS provides software designed around a client's needs.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_elcode_005",
+        "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      }
+    ],
+    "retrieval_candidates": {
+      "facts": [
+        {
+          "fact_id": "fact_elcode_005",
+          "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+          "type": "offer",
+          "source": "user_statement",
+          "status": "confirmed",
+          "public_use": "yes",
+          "support_level": "stated"
+        }
+      ],
+      "passages": [],
+      "photos": [],
+      "logos": [
+        {
+          "asset_id": "asset_elcode_logo",
+          "kind": "logo",
+          "source_revision_id": "src_elcode_logo_r1",
+          "description": "Black ElCode wordmark.",
+          "flags": [],
+          "people_consent": "not_applicable"
+        }
+      ]
+    },
+    "exemplars": [],
+    "recent_posts": [
+      {
+        "post_id": "post_elcode_recent_1",
+        "date": "2026-11-17",
+        "platform": "linkedin",
+        "pillar_id": "p1",
+        "hook_style": "direct",
+        "first_line": "Start from the work people actually do."
+      }
+    ],
+    "voice_anchors": {
+      "golden": [],
+      "off_brand": []
+    },
+    "template_catalogue_version": "templates_elcode_v1",
+    "missing_context": [
+      "s5.vocab.banned",
+      "s4.offers",
+      "s5.samples.golden",
+      "s5.samples.offbrand"
+    ],
+    "learned_rules": [],
+    "content_hash": "83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73"
+  }
+}

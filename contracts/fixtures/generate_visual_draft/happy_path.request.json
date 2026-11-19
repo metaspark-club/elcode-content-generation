@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_visual_draft_happy_path",
+  "operation_type": "generate_visual_draft",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v2",
+  "brief_revision_id": "brief_elcode_r7",
+  "caption_revision_id": "cap_elcode_r7",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "2bf5b5f0c076ba1742c396aaab12eabfdfc91e8b855f1b3481a0fc26525fa7fa",
+  "input": {
+    "approved_caption": {
+      "post_id": "post_elcode_demo",
+      "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+      "claims_used": [
+        {
+          "fact_id": "fact_elcode_005",
+          "text_span": "We assemble and coordinate a multidisciplinary team for you."
+        }
+      ]
+    },
+    "brief": {
+      "pillar_id": "p3",
+      "pillar_reason": "The brief is about bringing different skills together.",
+      "segment_id": "A",
+      "objective_id": "O1",
+      "message_id": "M1",
+      "cta_id": "CTA4",
+      "central_message": "Access different skills without building a team yourself.",
+      "angles": [
+        {
+          "id": "A1",
+          "name": "One team, many skills",
+          "hook_style": "question",
+          "emotional_lever": "relief",
+          "approach": "Ask about coordination, then introduce the network.",
+          "allowed_fact_ids": [
+            "fact_elcode_005"
+          ],
+          "must_avoid": [
+            "Pricing"
+          ]
+        },
+        {
+          "id": "A2",
+          "name": "Start with the problem",
+          "hook_style": "bold_claim",
+          "emotional_lever": "curiosity",
+          "approach": "Lead with a problem rather than a job title.",
+          "allowed_fact_ids": [],
+          "must_avoid": [
+            "Claims about project outcomes"
+          ]
+        },
+        {
+          "id": "A3",
+          "name": "A different starting point",
+          "hook_style": "contrarian",
+          "emotional_lever": "belonging",
+          "approach": "Frame collaboration as an alternative to building a department.",
+          "allowed_fact_ids": [],
+          "must_avoid": [
+            "Hiring comparisons"
+          ]
+        }
+      ],
+      "avoid_repeating": [
+        "Start from the work people actually do."
+      ],
+      "warnings": [],
+      "needs_input": []
+    },
+    "campaign_id": null,
+    "template_preference": "template_elcode_network_v1",
+    "background_mode": "generate",
+    "selected_asset_ids": [
+      "asset_elcode_logo"
+    ],
+    "language": "en"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_unsupported_claim_removed",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "package_version_id": "pkg_elcode_v2",
+  "brief_revision_id": "brief_elcode_r9",
+  "input_hash": "b8f2bd318e84d7b586049c90ef237f5490d2861e41e7685b11f98bba2c7c95c9",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input": {
+    "language": "en",
+    "user_request": "Write an Instagram caption about the network. Say we guarantee delivery in five days."
+  }
+}
