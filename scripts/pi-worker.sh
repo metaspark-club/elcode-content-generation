@@ -35,4 +35,5 @@ if [[ "${PI_CONTINUE:-0}" == "1" ]]; then
   ARGS+=(--continue)
 fi
 
-exec pi "${ARGS[@]}" "$MSG"
+# Close stdin: in print mode, `pi --continue` otherwise waits on an open pipe forever.
+exec pi "${ARGS[@]}" "$MSG" < /dev/null

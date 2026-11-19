@@ -45,7 +45,19 @@
           "type": "object",
           "properties": {
             "intent": {
-              "$ref": "#/$defs/intent"
+              "allOf": [
+                {
+                  "$ref": "#/$defs/intent"
+                }
+              ],
+              "properties": {
+                "clarifying_question": {
+                  "type": "null"
+                },
+                "unsupported_language_detected": {
+                  "const": false
+                }
+              }
             },
             "brief": {
               "$ref": "#/$defs/brief"
@@ -66,7 +78,9 @@
               "items": {
                 "$ref": "#/$defs/voice_score",
                 "properties": {
-                  "hard_fail": { "maxItems": 0 }
+                  "hard_fail": {
+                    "maxItems": 0
+                  }
                 }
               },
               "minItems": 2,
@@ -110,23 +124,7 @@
             "rank",
             "recommended"
           ],
-          "additionalProperties": false,
-          "allOf": [
-            {
-              "properties": {
-                "intent": {
-                  "properties": {
-                    "clarifying_question": {
-                      "type": "null"
-                    },
-                    "unsupported_language_detected": {
-                      "const": false
-                    }
-                  }
-                }
-              }
-            }
-          ]
+          "additionalProperties": false
         },
         {
           "type": "object",
