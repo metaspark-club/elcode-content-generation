@@ -33,7 +33,7 @@ from content_gen.persistence import PostgresOperationStore, upgrade_database
 async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
     await ctx.stage("stub", 0, 0)
     try:
-        return run_stub(record)
+        return await asyncio.to_thread(run_stub, record)
     except StubError as exc:
         return failure_result(record, exc.code, "Stub pipeline rejected the operation")
 

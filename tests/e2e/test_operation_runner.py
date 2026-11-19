@@ -255,6 +255,143 @@ async def bounded_concurrency(store: OperationStore) -> None:
     assert peak == 2
 
 
+async def pipeline_raises_cancelled(store: OperationStore) -> None:
+    """#39 review: cancellation from a pipeline must not take the worker down."""
+    first, second = await _submit(store), await _submit(store, 1)
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        if record.operation_id == first.operation_id:
+            raise asyncio.CancelledError("private cancellation detail")
+        return run_stub(record)
+
+    runner = _runner(store, pipeline, workers=1)
+    await runner.start()
+    try:
+        runner.schedule(first.operation_id)
+        runner.schedule(second.operation_id)
+        await asyncio.wait_for(runner.drain(), timeout=5)
+    finally:
+        await runner.stop()
+    failed = await _final(store, first.operation_id)
+    assert failed.status == "failed"
+    assert failed.error is not None
+    assert failed.error["code"] == "model_unavailable"
+    assert "private cancellation detail" not in json.dumps(failed.error)
+    assert (await _final(store, second.operation_id)).status == "succeeded"
+
+
+async def terminal_write_retried(_store: OperationStore) -> None:
+    """#39 review: shutdown waits for a terminal write retry without repeating the pipeline."""
+    entered_write = asyncio.Event()
+    finish_first_write = asyncio.Event()
+    runs = 0
+
+    class FlakyStore(InMemoryOperationStore):
+        async def update(self, record: OperationRecord) -> None:
+            if record.status == "succeeded" and not entered_write.is_set():
+                entered_write.set()
+                await finish_first_write.wait()
+                raise OSError("transient write failure")
+            await super().update(record)
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        nonlocal runs
+        runs += 1
+        return run_stub(record)
+
+    store = FlakyStore()
+    record = await _submit(store)
+    runner = _runner(store, pipeline, workers=1)
+    await runner.start()
+    try:
+        runner.schedule(record.operation_id)
+        await asyncio.wait_for(entered_write.wait(), timeout=5)
+    finally:
+        stopping = asyncio.create_task(runner.stop())
+        finish_first_write.set()
+        await asyncio.wait_for(stopping, timeout=5)
+    assert (await _final(store, record.operation_id)).status == "succeeded"
+    assert runs == 1
+
+
+async def invalid_stage_name(store: OperationStore) -> None:
+    """#39 review: a contract-invalid stage cannot enter the stored progress or result."""
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        await ctx.stage("strategist", 1, 2)
+        await ctx.stage("copy-edit", 2, 2)
+        return run_stub(record)
+
+    record = await _submit(store)
+    await _run_one(store, _runner(store, pipeline), record)
+    final = await _final(store, record.operation_id)
+    assert final.status == "failed"
+    assert final.stage == "strategist"
+    assert final.error is not None
+    assert final.error["code"] == "output_invalid"
+
+
+async def late_result_after_timeout(store: OperationStore) -> None:
+    """#39 review: deadline expiry wins over a result returned after cancellation."""
+    pending = asyncio.Event()
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        try:
+            await pending.wait()
+        except asyncio.CancelledError:
+            return run_stub(record)
+        raise AssertionError("The pending stage should only end on timeout")
+
+    record = await _submit(store)
+    await _run_one(store, _runner(store, pipeline, timeout=0.05), record)
+    final = await _final(store, record.operation_id)
+    assert final.status == "failed"
+    assert final.error is not None
+    assert final.error["code"] == "timeout"
+
+
+async def cancel_before_stage_write(store: OperationStore) -> None:
+    """#39 review: a known cancellation prevents even writing the next stage name."""
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        await ctx.stage("strategist", 1, 2)
+        await store.request_cancel(record.operation_id)
+        await ctx.stage("copywriter", 2, 2)
+        return run_stub(record)
+
+    record = await _submit(store)
+    await _run_one(store, _runner(store, pipeline), record)
+    final = await _final(store, record.operation_id)
+    assert final.status == "cancelled"
+    assert final.stage == "strategist"
+
+
+async def cancel_during_stage_write(_store: OperationStore) -> None:
+    """#39 review: cancellation during a stage write prevents running that stage."""
+    ran_stage = False
+
+    class CancellingStore(InMemoryOperationStore):
+        async def update(self, record: OperationRecord) -> None:
+            await super().update(record)
+            if record.status == "running" and record.stage == "strategist":
+                await self.request_cancel(record.operation_id)
+
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        nonlocal ran_stage
+        await ctx.stage("strategist", 1, 2)
+        ran_stage = True
+        await ctx.stage("copywriter", 2, 2)
+        return run_stub(record)
+
+    store = CancellingStore()
+    record = await _submit(store)
+    await _run_one(store, _runner(store, pipeline), record)
+    final = await _final(store, record.operation_id)
+    assert final.status == "cancelled"
+    assert final.stage == "strategist"
+    assert not ran_stage
+
+
 SCENARIOS: list[tuple[str, Scenario]] = [
     ("happy-path", happy_path),
     ("cancel-mid-run", cancel_mid_run),
@@ -266,6 +403,12 @@ SCENARIOS: list[tuple[str, Scenario]] = [
     ("restart-while-running", restart_while_running),
     ("poison-operation", poison_operation),
     ("bounded-concurrency", bounded_concurrency),
+    ("pipeline-raises-cancelled", pipeline_raises_cancelled),
+    ("terminal-write-retried", terminal_write_retried),
+    ("invalid-stage-name", invalid_stage_name),
+    ("late-result-after-timeout", late_result_after_timeout),
+    ("cancel-before-stage-write", cancel_before_stage_write),
+    ("cancel-during-stage-write", cancel_during_stage_write),
 ]
 
 
