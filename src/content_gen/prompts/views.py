@@ -212,6 +212,8 @@ def compile_context(
     system = render_system_message(system_text)
     blocks: dict[str, Rendered] = {}
     limits = {name: RenderOptions(variant=view.variant) for name, view in views.items()}
+    if agent == "C1":
+        limits["voice"]["include_hook_policy"] = True
     fact_scope: RenderOptions = {}
     # Render immutable text against the complete safe ledger before narrowing it.
     has_ledger = "fact_ledger" in views

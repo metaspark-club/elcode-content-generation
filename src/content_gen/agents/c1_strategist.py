@@ -1,7 +1,6 @@
 """C1: plan one post with the locked strategist prompt (doc 12 / #58)."""
 
 import json
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -14,10 +13,10 @@ from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
-from content_gen.prompts.blocks.core import mapping, records, strings
+from content_gen.prompts.blocks.core import Context, mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import call_structured
-from content_gen.prompts.untrusted import neutralize
+from content_gen.prompts.untrusted import neutralize, wrap_untrusted
 from content_gen.prompts.views import compile_context
 
 from .c1_checks import ID_FIELDS, map_plan, plan_errors
@@ -48,6 +47,30 @@ class C1Result:
         return "needs_input" if self.needs_input else "ready"
 
 
+def _intent_projection(parsed: Intent, inp: RenderInput) -> str:
+    # Format and tone overrides are open strings, not package enums. Filter them
+    # before JSON escaping, and keep the projection on the data side of the boundary.
+    ctx = Context(inp)
+    projection = parsed.model_dump(
+        include={
+            "segment_id",
+            "pillar_id",
+            "campaign_id",
+            "objective_id",
+            "cta_id",
+            "platform",
+            "language",
+        }
+    )
+    projection["format"] = (
+        parsed.format.root if parsed.format and not ctx.blocked_text(parsed.format.root) else None
+    )
+    projection["tone_overrides"] = [
+        v.root for v in parsed.tone_overrides if not ctx.blocked_text(v.root)
+    ]
+    return wrap_untrusted("note", json.dumps(projection, ensure_ascii=False))
+
+
 async def plan_post(
     intent: Mapping[str, object],
     snapshot: Mapping[str, object],
@@ -64,14 +87,21 @@ async def plan_post(
         campaign_id=parsed.campaign_id.root if parsed.campaign_id else None,
         segment_id=parsed.segment_id.root if parsed.segment_id else None,
         platform=parsed.platform or "instagram",
-        brief=parsed.topic,
+        brief="\n".join(
+            [
+                parsed.topic,
+                *(f"Constraint: {v.root}" for v in parsed.constraints_in_request),
+                *(f"Mentioned fact: {v.root}" for v in parsed.explicit_facts_mentioned),
+            ]
+        ),
         fact_ids=None if selection_fact_ids is None else tuple(selection_fact_ids),
     )
+    inp = RenderInput(snapshot, selection)
     prompt = prompts.resolve("caption.strategist@1.0.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("Return JSON only.")
-        .format(intent=neutralize(json.dumps(dict(intent), ensure_ascii=False)))
+        .format(intent=_intent_projection(parsed, inp))
         .rstrip()
     )
     model_schema = _CAMPAIGN_SCHEMA if selection.campaign_id else _MODEL_SCHEMA
@@ -92,7 +122,7 @@ async def plan_post(
     output_spec = {**model_schema, "properties": properties}
     context = compile_context(
         "C1",
-        RenderInput(snapshot, selection),
+        inp,
         system_text=prompt.system_text,
         task=task,
         output_schema=output_spec,
@@ -101,12 +131,8 @@ async def plan_post(
     messages = assemble(PromptParts(prompt, blocks, task, output_spec))
     aliases = {
         alias: block.aliases[alias]
-        for block, pattern in (
-            (blocks["positioning"], r"\b(?:M|CTA)\d+\b"),
-            (blocks["fact_ledger"], r"\bF-\d{3,}\b"),
-        )
-        for alias in re.findall(pattern, block.text)
-        if alias in block.aliases
+        for block in (blocks["positioning"], blocks["fact_ledger"])
+        for alias in block.selectable_aliases
     }
     validator = Draft202012Validator(
         {"$ref": _CONTRACT_ROOT + prompt.output_schema}, registry=contract_registry()

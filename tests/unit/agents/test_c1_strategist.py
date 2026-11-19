@@ -36,6 +36,13 @@ P1, P2, P3, P4, P5 = (f"pillar_elcode_p{i}" for i in range(1, 6))
         ("rotation_warning", 1),
         ("ranking", 0),
         ("no_cta", 1),
+        ("withheld_topic", 1),
+        ("mentioned_not_selectable", 2),
+        ("no_style_policy", 1),
+        ("lever_newline", 2),
+        ("fractional_tie", 0),
+        ("fixed_campaign_wrong_pillar", 2),
+        ("fixed_segment", 2),
     ],
 )
 def test_plan_post(case: str, attempts: int) -> None:
@@ -43,6 +50,15 @@ def test_plan_post(case: str, attempts: int) -> None:
     snapshot: dict[str, object] = json.loads(
         Path("contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
     )
+    fields = cast(dict[str, object], snapshot["fields"])
+    if case == "fractional_tie":
+        pillars = cast(list[dict[str, object]], fields["s7.pillars"])[:3]
+        for pillar, weight in zip(pillars, (23.34, 33.34, 43.32), strict=True):
+            pillar["weight"] = weight
+        fields["s7.pillars"] = pillars
+        snapshot["recent_posts"] = [{"pillar_id": p} for p in [P2] + [P3] * 9]
+        assert rotation_ranking(snapshot) == [P1, P2, P3]
+        return
     if case == "ranking":
         snapshot["recent_posts"] = [{"pillar_id": p} for p in (P1, P1, P4, P5)]
         assert rotation_ranking(snapshot) == [P3, P2, P4, P5, P1]
@@ -54,7 +70,9 @@ def test_plan_post(case: str, attempts: int) -> None:
         "unsupported_language_detected": False,
         "segment_id": "seg_elcode_a",
         "pillar_id": None if case == "rotation_warning" else P1,
-        "campaign_id": None,
+        "campaign_id": "campaign_elcode_start_with_work"
+        if case == "fixed_campaign_wrong_pillar"
+        else None,
         "objective_id": "obj_elcode_o1",
         "cta_id": None if case == "no_cta" else "cta_elcode_cta1",
         "topic": "Build tools around people",
@@ -80,7 +98,7 @@ def test_plan_post(case: str, attempts: int) -> None:
             [("question", "relief"), ("question", "curiosity"), ("story", "curiosity")], 1
         )
     ]
-    good = {
+    good: dict[str, object] = {
         "pillar_id": P2 if case == "rotation_warning" else P1,
         "pillar_reason": "Topic fit.",
         "segment_id": "seg_elcode_a",
@@ -93,23 +111,44 @@ def test_plan_post(case: str, attempts: int) -> None:
         "warnings": [],
         "needs_input": [],
     }
+    if case == "fixed_campaign_wrong_pillar":
+        good["campaign_id"] = intent["campaign_id"]
+    if case == "withheld_topic":
+        fact = cast(list[dict[str, object]], snapshot["fact_ledger"])[2]
+        fact["public_use"] = "no"
+        intent["topic"] = fact["statement"]
+    if case == "mentioned_not_selectable":
+        messages = cast(list[dict[str, object]], fields["s4.key_messages"])
+        messages[0]["message"] = "An alternative to M2."
+        messages[1]["linked_proof"] = ["fact_elcode_005"]
+        good["message_id"] = "M1"
+    if case == "no_style_policy":
+        fields.pop("s5.hooks.styles")
+        angles[0]["hook_style"] = "bold_claim"
     first = deepcopy(good)
     angle = cast(list[dict[str, object]], first["angles"])[1]
     if case.startswith("repeated_pair"):
         angle["emotional_lever"] = "relief"
     elif case == "unknown_fact":
         angle["allowed_fact_ids"] = ["F-099"]
-    elif case == "fixed_pillar":
+    elif case == "lever_newline":
+        angle["emotional_lever"] = "relief\n"
+    elif case == "mentioned_not_selectable":
+        first["message_id"] = "M2"
+    elif case == "fixed_segment":
+        first["segment_id"] = "seg_elcode_b"
+    elif case in ("fixed_pillar", "fixed_campaign_wrong_pillar"):
         first["pillar_id"] = P2
     elif case == "forbidden_style":
         angle["hook_style"] = "bold_claim"
     replies = [Reply.json(first)]
     if attempts == 2:
         replies.append(Reply.json(first if case == "repeated_pair_twice" else good))
+    model = FakeLLM({"caption.strategist": replies})
     plan = plan_post(
         intent,
         snapshot,
-        model=FakeLLM({"caption.strategist": replies}),
+        model=model,
         prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH),
         models=ModelRegistry.from_toml(Path("config/models.example.toml")),
         selection_fact_ids=["fact_elcode_002"],
@@ -122,7 +161,24 @@ def test_plan_post(case: str, attempts: int) -> None:
     assert result.attempts == attempts
     assert result.status == "ready"
     assert result.brief["pillar_id"] == good["pillar_id"]
-    assert result.brief["message_id"] == "msg_elcode_m2"
+    assert result.brief["segment_id"] == intent["segment_id"]
+    assert "campaign_id" not in result.brief
+    assert result.brief["message_id"] == (
+        "msg_elcode_m1" if case == "mentioned_not_selectable" else "msg_elcode_m2"
+    )
+    if case == "withheld_topic":
+        assert all(str(intent["topic"]) not in m.content for c in model.calls for m in c.messages)
+    if case in ("valid", "no_style_policy"):
+        user = model.calls[0].messages[-1].content
+        voice = user.partition("<voice>")[2].partition("</voice>")[0]
+        if case == "no_style_policy":
+            assert (
+                "Hook styles: any of question, story, direct, contrarian, number, bold_claim"
+                in voice
+            )
+        else:
+            assert "Allowed hook styles: direct (proposed), question (proposed)" in voice
+            assert "Avoid: bold_claim (proposed), number (proposed)" in voice
     assert result.brief["cta_id"] == intent["cta_id"]
     if case == "valid":
         assert result.aliases_used == {

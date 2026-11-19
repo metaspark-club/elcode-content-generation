@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Unpack
 
 from .core import (
@@ -241,7 +242,7 @@ def positioning(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
                 metadata.append("for " + ctx.show(path + ".audience"))
             if metadata:
                 line += " (" + "; ".join(metadata) + ")"
-            lines.append(ctx.annotate(line, path))
+            lines.append(replace(ctx.annotate(line, path), option_alias=display))
     return ctx.finish("positioning", lines)
 
 
@@ -301,6 +302,29 @@ def voice_hard_citations(inp: RenderInput) -> frozenset[str]:
     return ctx.finish("voice", [hard_voice(ctx)]).fact_dependencies
 
 
+def hook_policy(ctx: Context, *, summary: bool = False) -> list[BlockLine]:
+    styles: dict[bool, list[str]] = {True: [], False: []}
+    for index, hook in enumerate(records(ctx.get("s5.hooks.styles"))):
+        path = f"s5.hooks.styles[{index}]"
+        style = ctx.show(path + ".style")
+        styles[hook.get("allowed") in (True, "yes")].append(
+            ctx.mark(style, path) if summary else style
+        )
+    if not any(styles.values()):
+        return (
+            ["Hook styles: any of question, story, direct, contrarian, number, bold_claim"]
+            if summary
+            else []
+        )
+    policy = (
+        ("Allowed hook styles: " if summary else "Hook styles: ")
+        + (", ".join(styles[True]) or "none")
+        + "."
+        + (" Avoid: " + ", ".join(styles[False]) + "." if styles[False] else "")
+    )
+    return [policy if summary else ctx.annotate(policy, "s5.hooks.styles")]
+
+
 def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     """tone_hard keeps primary tone, banned words, spelling and platform length.
 
@@ -323,6 +347,7 @@ def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
                 hard_voice(ctx),
                 *ctx.lines([("English spelling", "s5.language.variety")]),
                 *length_lines(ctx),
+                *(hook_policy(ctx, summary=True) if options.get("include_hook_policy") else []),
             ],
         )
     lines = ctx.lines(
@@ -374,20 +399,7 @@ def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
             ]
         )
     )
-    hook_styles: dict[bool, list[str]] = {True: [], False: []}
-    for index, hook in enumerate(records(ctx.get("s5.hooks.styles"))):
-        path = f"s5.hooks.styles[{index}]"
-        hook_styles[hook.get("allowed") is True].append(ctx.show(path + ".style"))
-    if any(hook_styles.values()):
-        lines.append(
-            ctx.annotate(
-                "Hook styles: "
-                + (", ".join(hook_styles[True]) or "none")
-                + "."
-                + (" Avoid: " + ", ".join(hook_styles[False]) + "." if hook_styles[False] else ""),
-                "s5.hooks.styles",
-            )
-        )
+    lines.extend(hook_policy(ctx))
     for index, _ in enumerate(records(ctx.get("s5.tone.by_context"))):
         path = f"s5.tone.by_context[{index}]"
         lines.append(

@@ -1,7 +1,9 @@
 """Runtime guards for the strategist's schema-checked (still display-ID) plan."""
 
+import re
 from collections import Counter
 from collections.abc import Mapping
+from fractions import Fraction
 from typing import cast
 
 from content_gen.prompts.blocks.core import mapping, records, strings
@@ -22,9 +24,13 @@ def rotation_ranking(snapshot: Mapping[str, object]) -> list[str]:
     pillars = records(mapping(snapshot.get("fields")).get("s7.pillars"))
     ids = [str(p["id"]) for p in pillars]
     weights = [p.get("weight") for p in pillars]
-    numeric = [w for w in weights if isinstance(w, int | float) and w >= 0]
+    numeric = [
+        Fraction(str(w))
+        for w in weights
+        if isinstance(w, int | float) and not isinstance(w, bool) and w >= 0
+    ]
     if len(numeric) != len(ids) or not sum(numeric):
-        numeric = [1] * len(ids)
+        numeric = [Fraction(1)] * len(ids)
     counts = Counter(str(p.get("pillar_id")) for p in records(snapshot.get("recent_posts")))
     total = max(1, sum(counts[i] for i in ids))
     weight_sum = sum(numeric)
@@ -55,7 +61,9 @@ def plan_errors(
     angles = records(plan["angles"])
     if {angle["id"] for angle in angles} != {"A1", "A2", "A3"}:
         errors.append("Use A1, A2 and A3 exactly once each")
-    if len({(a["hook_style"], a["emotional_lever"]) for a in angles}) != len(angles):
+    if any(not re.fullmatch(r"[a-z][a-z0-9_]*", str(a["emotional_lever"])) for a in angles):
+        errors.append("emotional_lever must fully match [a-z][a-z0-9_]*")
+    elif len({(a["hook_style"], a["emotional_lever"]) for a in angles}) != len(angles):
         errors.append("Each pair of angles must differ in hook_style or emotional_lever")
     styles = records(fields.get("s5.hooks.styles"))
     allowed = {s["style"] for s in styles if s.get("allowed") in (True, "yes")}
