@@ -11,7 +11,7 @@ from content_gen.agents.c3_copywriter import C3Result
 from content_gen.agents.c4_lint import LintReport
 from content_gen.agents.c5_voice import C5Result
 from content_gen.agents.c6_claims import C6Result
-from content_gen.agents.caption_types import CaptionSet
+from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.operations.retry import QualityBudget, QualityBudgetExceeded
 from content_gen.ports.embedding import EmbeddingPort
 from content_gen.ports.model import ModelPort
@@ -26,7 +26,7 @@ class CaptionRequest:
     platform: str
     request_text: str | None = None
     button: Mapping[str, str | None] | None = None
-    previous: CaptionSet | None = None
+    previous: tuple[CaptionCandidate, ...] | None = None
     revision_instructions: str | None = None
 
 
