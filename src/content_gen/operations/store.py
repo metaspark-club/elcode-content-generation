@@ -7,8 +7,9 @@ from typing import Protocol
 from uuid import uuid4
 
 from content_gen.api.errors import ErrorCode
+from content_gen.contracts import ContractViolation, validate_payload
 from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, utc_now
-from content_gen.operations.stubs import failure_result, finalize_result
+from content_gen.operations.stubs import failure_result, finalize_result, result_schema
 
 
 # The public exception name is required by the OperationStore interface (#37).
@@ -41,6 +42,23 @@ class OperationStore(Protocol):
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         """Return (record, accepted); queued work is finalized atomically."""
         ...
+
+
+def finalize_cancellation(record: OperationRecord, existing: OperationRecord) -> None:
+    """Preserve valid incoming provenance when the stored cancel flag wins a commit."""
+    result = failure_result(
+        existing, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
+    )
+    provenance = record.result.get("provenance") if record.result is not None else None
+    if provenance is not None:
+        candidate = {**result, "provenance": provenance}
+        try:
+            validate_payload(result_schema(record.operation_type), candidate)
+        except ContractViolation:
+            pass  # Invalid incoming metadata cannot override a cancellation.
+        else:
+            result = candidate
+    finalize_result(record, result)
 
 
 class InMemoryOperationStore:
@@ -107,12 +125,7 @@ class InMemoryOperationStore:
             updated = deepcopy(record)
             updated.cancel_requested |= existing.cancel_requested
             if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                finalize_result(
-                    updated,
-                    failure_result(
-                        existing, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-                    ),
-                )
+                finalize_cancellation(updated, existing)
             updated.updated_at = utc_now()
             self._records[record.operation_id] = updated
 
@@ -123,11 +136,6 @@ class InMemoryOperationStore:
                 return deepcopy(record), False
             record.cancel_requested = True
             if record.status == "queued":
-                finalize_result(
-                    record,
-                    failure_result(
-                        record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-                    ),
-                )
+                finalize_cancellation(record, record)
             record.updated_at = utc_now()
             return deepcopy(record), True

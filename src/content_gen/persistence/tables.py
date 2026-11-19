@@ -11,6 +11,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -83,6 +84,18 @@ llm_calls = Table(
     Column("status", Text, nullable=False),
     Column("error_code", Text),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("bundle_version", BigInteger),
+    Column("content_hash", Text),
+    Column("seed", BigInteger),
+    Column("input_hash", Text),
+    Column("attempt", Integer),
+    Column("schema_failures", Integer, nullable=False, server_default=text("0")),
+    Column("transport_attempt", Integer, nullable=False, server_default=text("1")),
+    Column("node", Text),
+    Column(
+        "call_key", UUID(as_uuid=True), nullable=False, server_default=text("gen_random_uuid()")
+    ),
+    UniqueConstraint("call_key", name="uq_llm_calls_call_key"),
 )
 
 image_jobs = Table(
