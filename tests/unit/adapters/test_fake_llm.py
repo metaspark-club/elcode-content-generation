@@ -4,6 +4,7 @@ import asyncio
 import json
 from dataclasses import replace
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -38,7 +39,9 @@ _MESSAGES = (ChatMessage(role="user", content="Return a scripted reply."),)
 @pytest.mark.parametrize(
     ("reply", "expected", "error", "retryable"),
     [
-        pytest.param(Reply.json({"text": "café"}), {"text": "café"}, None, False, id="json"),
+        pytest.param(
+            Reply.json({"b": 1, "a": "café"}), {"b": 1, "a": "café"}, None, False, id="json"
+        ),
         pytest.param(Reply.raw('{"broken":'), '{"broken":', None, False, id="raw"),
         pytest.param(Reply.timeout(), None, "timeout", True, id="timeout"),
         pytest.param(Reply.unavailable(), None, "model unavailable", True, id="unavailable"),
@@ -47,7 +50,7 @@ _MESSAGES = (ChatMessage(role="user", content="Return a scripted reply."),)
 )
 def test_reply_kinds(
     reply: Reply,
-    expected: dict[str, str] | str | None,
+    expected: dict[str, str | int] | str | None,
     error: str | None,
     retryable: bool,
 ) -> None:
@@ -61,6 +64,7 @@ def test_reply_kinds(
         response = asyncio.run(fake.chat(_CALL, _MESSAGES, None))
         if isinstance(expected, dict):
             assert json.loads(response.content) == expected
+            assert response.content == '{"a": "café", "b": 1}'
         else:
             assert response.content == expected
         assert response.model_name == _CALL.model_name
@@ -83,8 +87,11 @@ def test_script_behaviour() -> None:
     images = [ImageInput(asset_id="asset-1", s3_key="brand-1/image.png")]
     messages = list(_MESSAGES)
     required = ["answer"]
-    schema: dict[str, object] = {"required": required}
-    response = asyncio.run(fake.chat(_CALL, messages, images, schema))
+    schema: dict[str, object] = {
+        "required": required,
+        "allOf": (MappingProxyType({"type": "object"}),),
+    }
+    response = asyncio.run(fake.chat(_CALL, messages, images, MappingProxyType(schema)))
     assert response.content == "a1"
     messages.clear()
     images.clear()
@@ -92,7 +99,7 @@ def test_script_behaviour() -> None:
     assert fake.calls[0].call == _CALL
     assert fake.calls[0].messages == _MESSAGES
     assert fake.calls[0].images == (ImageInput(asset_id="asset-1", s3_key="brand-1/image.png"),)
-    assert fake.calls[0].json_schema == {"required": ["answer"]}
+    assert fake.calls[0].json_schema == {"required": ["answer"], "allOf": [{"type": "object"}]}
     assert asyncio.run(fake.chat(other, _MESSAGES, (), None)).content == "b1"
     assert (
         asyncio.run(fake.chat(replace(_CALL, prompt_ref="example@2.0.0"), (), (), None)).content
@@ -109,8 +116,18 @@ def test_script_behaviour() -> None:
     assert len(fake.calls) == 6
 
 
-def test_from_file(tmp_path: Path) -> None:
-    """#47: load the example script and reject unknown reply kinds with a file path."""
+@pytest.mark.parametrize(
+    "invalid_script",
+    [
+        pytest.param('{"example": [{"kind": "unknown"}]}', id="unknown-kind"),
+        pytest.param('{"example": [{"kind": "timeout", "text": "x"}]}', id="extra-field"),
+        pytest.param('{"example": []}', id="empty-replies"),
+        pytest.param('{"example": [{"kind": "json", "body": []}]}', id="non-object-body"),
+        pytest.param('{"example": [{"kind": "json", "body": {"value": NaN}}]}', id="nan-body"),
+    ],
+)
+def test_from_file(tmp_path: Path, invalid_script: str) -> None:
+    """#47 review: valid scripts load; malformed scripts fail with their file path."""
     path = Path(__file__).resolve().parents[2] / "fixtures" / "fake_llm" / "example.json"
     fake = FakeLLM.from_file(path)
     response = asyncio.run(fake.chat(_CALL, (), None))
@@ -122,7 +139,7 @@ def test_from_file(tmp_path: Path) -> None:
     fake.assert_exhausted()
 
     invalid_path = tmp_path / "invalid.json"
-    invalid_path.write_text('{"example": [{"kind": "unknown"}]}', encoding="utf-8")
+    invalid_path.write_text(invalid_script, encoding="utf-8")
     with pytest.raises(FakeScriptError) as invalid:
         FakeLLM.from_file(invalid_path)
     assert str(invalid_path) in str(invalid.value)

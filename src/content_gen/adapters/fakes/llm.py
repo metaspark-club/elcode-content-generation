@@ -3,12 +3,11 @@
 import json
 from collections import deque
 from collections.abc import Mapping, Sequence
-from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, RootModel, field_validator
 
 from content_gen.ports.model import (
     ChatMessage,
@@ -67,7 +66,14 @@ class _FileReplyBase(BaseModel):
 
 class _JsonReply(_FileReplyBase):
     kind: Literal["json"]
-    body: JsonValue
+    body: dict[str, JsonValue]
+
+    @field_validator("body")
+    @classmethod
+    def finite_body(cls, body: dict[str, JsonValue]) -> dict[str, JsonValue]:
+        # JsonValue permits non-finite floats, including values nested in arrays/objects.
+        json.dumps(body, allow_nan=False)
+        return body
 
 
 class _RawReply(_FileReplyBase):
@@ -94,7 +100,7 @@ type _FileReply = Annotated[
 ]
 
 
-class _ScriptFile(RootModel[dict[str, list[_FileReply]]]):
+class _ScriptFile(RootModel[dict[str, Annotated[list[_FileReply], Field(min_length=1)]]]):
     model_config = ConfigDict(strict=True)
 
 
@@ -108,6 +114,15 @@ def _load_reply(reply: _FileReply) -> Reply:
     if isinstance(reply, _UnavailableReply):
         return Reply.unavailable()
     return Reply.error(reply.message)
+
+
+def _snapshot(value: object) -> object:
+    """Snapshot schema containers without invoking arbitrary copy/pickle hooks."""
+    if isinstance(value, Mapping):
+        return {key: _snapshot(item) for key, item in value.items()}
+    if isinstance(value, Sequence) and not isinstance(value, str):
+        return [_snapshot(item) for item in value]
+    return value
 
 
 class _ScriptEngine:
@@ -146,7 +161,11 @@ class _ScriptEngine:
             RecordedCall(
                 call=call,
                 messages=tuple(messages),
-                json_schema=deepcopy(json_schema),
+                json_schema=(
+                    {key: _snapshot(value) for key, value in json_schema.items()}
+                    if json_schema is not None
+                    else None
+                ),
                 images=tuple(images),
             )
         )
