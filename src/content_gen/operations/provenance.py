@@ -4,12 +4,15 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from hashlib import sha256
 from time import monotonic
 from typing import Protocol
+from uuid import UUID, uuid4
 
 from content_gen.operations.models import utc_now
 from content_gen.ports.model import ChatMessage, ModelCall, ModelError, ModelPort, ModelResponse
@@ -40,6 +43,7 @@ class LlmCallRecord:
     bundle_version: int | None = None
     content_hash: str | None = None
     created_at: datetime = field(default_factory=utc_now)
+    call_key: UUID = field(default_factory=uuid4)
 
     def metadata(self) -> dict[str, object]:
         """Fields shared by the JSON event and the database row (besides timestamps)."""
@@ -55,32 +59,71 @@ class ProvenanceSink(Protocol):
 class InMemoryProvenanceSink:
     def __init__(self) -> None:
         self.records: dict[str, list[LlmCallRecord]] = {}
+        self._keys: set[UUID] = set()
 
     async def write(self, operation_id: str, records: Sequence[LlmCallRecord]) -> None:
-        self.records.setdefault(operation_id, []).extend(records)
+        for row in records:
+            if row.call_key not in self._keys:
+                self.records.setdefault(operation_id, []).append(row)
+                self._keys.add(row.call_key)
 
 
 class ProvenanceRecorder:
-    """An operation attempt's calls; each node runs at most one logical call at a time."""
+    """Track physical sends and validation within each logical-call scope."""
 
-    def __init__(self, request: Mapping[str, object]) -> None:
+    def __init__(
+        self, operation_id: str, request: Mapping[str, object], sink: ProvenanceSink
+    ) -> None:
+        self._operation_id = operation_id
+        self._sink = sink
         self._snapshot: dict[str, object] = {}
         context = request.get("context")
         if isinstance(context, Mapping):
-            version: object = context.get("package_version")
-            content_hash: object = context.get("content_hash")
-            if isinstance(version, int) and not isinstance(version, bool) and version >= 1:
-                self._snapshot["bundle_version"] = version
-            if isinstance(content_hash, str) and _HASH.fullmatch(content_hash):
-                self._snapshot["content_hash"] = content_hash
-        self._records: list[LlmCallRecord] = []
-        self._pending: dict[str, list[int]] = {}
-        self._validated: list[int] = []
+            self.pin_snapshot(context.get("package_version"), context.get("content_hash"))
+        self._active_call: ContextVar[UUID | None] = ContextVar("logical_call", default=None)
+        self._pending: dict[UUID, list[LlmCallRecord]] = {}
+        self._unwritten: dict[UUID, list[LlmCallRecord]] = {}
+        self._validated: list[LlmCallRecord] = []
+
+    def pin_snapshot(self, version: object, content_hash: object) -> None:
+        """Pin resolved snapshot metadata before the first call (inline pins win)."""
+        if isinstance(version, int) and not isinstance(version, bool) and version >= 1:
+            self._snapshot.setdefault("bundle_version", version)
+        if isinstance(content_hash, str) and _HASH.fullmatch(content_hash):
+            self._snapshot.setdefault("content_hash", content_hash)
+
+    @asynccontextmanager
+    async def logical_call(self) -> AsyncIterator[None]:
+        """Enclose structured validation, repair and retries; give fallbacks a new scope."""
+        call_id = uuid4()
+        token = self._active_call.set(call_id)
+        self._pending[call_id] = []
+        try:
+            yield
+        finally:
+            self._active_call.reset(token)
+            pending = self._pending.pop(call_id)
+            if pending:
+                self._unwritten[call_id] = pending
+                for row in pending:
+                    logger.info(
+                        "llm_call", extra={"operation_id": self._operation_id, **row.metadata()}
+                    )
+                await self._write(call_id)
+
+    def _current_attempts(self) -> list[LlmCallRecord]:
+        call_id = self._active_call.get()
+        if call_id is None or call_id not in self._pending:
+            raise RuntimeError("Model calls must be enclosed in a logical_call scope")
+        return self._pending[call_id]
+
+    def check_scope(self) -> None:
+        self._current_attempts()
 
     def record_call(self, row: LlmCallRecord) -> None:
-        pending = self._pending.setdefault(row.node, [])
+        pending = self._current_attempts()
         if pending:
-            last = self._records[pending[-1]]
+            last = pending[-1]
             if last.status == "error":
                 row = replace(
                     row,
@@ -91,25 +134,32 @@ class ProvenanceRecorder:
             else:
                 # A new send after a response, before validation completes, is a repair.
                 row = replace(row, attempt=last.attempt + 1)
-                for index in pending:
-                    self._records[index] = replace(self._records[index], schema_failures=1)
+                pending[:] = [replace(prior, schema_failures=1) for prior in pending]
                 row = replace(row, schema_failures=1)
-        pending.append(len(self._records))
-        self._records.append(row)
+        version = self._snapshot.get("bundle_version")
+        content_hash = self._snapshot.get("content_hash")
+        pending.append(
+            replace(
+                row,
+                bundle_version=version if isinstance(version, int) else None,
+                content_hash=content_hash if isinstance(content_hash, str) else None,
+            )
+        )
 
     def record_validation(
         self, node: str, result_or_error: StructuredResult | StructuredOutputError
     ) -> None:
-        pending = self._pending.pop(node)
+        pending = self._current_attempts()
+        if not pending or pending[-1].node != node:
+            raise RuntimeError("Validation must match an attempt in the current logical call")
         succeeded = isinstance(result_or_error, StructuredResult)
         failures = result_or_error.attempts - int(succeeded)
-        for index in pending:
-            self._records[index] = replace(self._records[index], schema_failures=failures)
+        pending[:] = [replace(row, schema_failures=failures) for row in pending]
         if succeeded:
             self._validated.append(pending[-1])
 
     def result_provenance(self) -> dict[str, object]:
-        calls = [self._records[index] for index in sorted(self._validated)]
+        calls = self._validated
         return {
             "nodes": [
                 {
@@ -127,25 +177,26 @@ class ProvenanceRecorder:
     def snapshot_provenance(self) -> dict[str, object]:
         return self._snapshot.copy()
 
-    async def flush(
-        self, operation_id: str, provenance: Mapping[str, object], sink: ProvenanceSink
-    ) -> None:
-        if not self._records:
-            return
-        # Inline snapshot pins win; for snapshot IDs keep the envelope's bundle metadata.
-        version = self._snapshot.get("bundle_version", provenance.get("bundle_version"))
-        content_hash = self._snapshot.get("content_hash", provenance.get("content_hash"))
-        records = [
-            replace(
-                row,
-                bundle_version=version if isinstance(version, int) else None,
-                content_hash=content_hash if isinstance(content_hash, str) else None,
+    async def flush(self) -> None:
+        """Retry only settled batches not acknowledged by the sink."""
+        for call_id in tuple(self._unwritten):
+            await self._write(call_id)
+
+    async def _write(self, call_id: UUID) -> None:
+        try:
+            await self._sink.write(self._operation_id, self._unwritten[call_id])
+        except Exception:
+            logger.warning(
+                "Could not flush model provenance",
+                extra={"operation_id": self._operation_id},
+                exc_info=True,
             )
-            for row in self._records
-        ]
-        for row in records:
-            logger.info("llm_call", extra={"operation_id": operation_id, **row.metadata()})
-        await sink.write(operation_id, records)
+        else:
+            del self._unwritten[call_id]
+
+
+class InvalidModelSeedError(ValueError):
+    """Negative seeds cannot be represented in result provenance."""
 
 
 def _json_mapping(value: object) -> dict[object, object]:
@@ -181,6 +232,9 @@ class RecordingModelPort:
         messages: Sequence[ChatMessage],
         json_schema: Mapping[str, object] | None,
     ) -> ModelResponse:
+        if call.seed is not None and call.seed < 0:
+            raise InvalidModelSeedError("Model seed must be nonnegative")
+        self._recorder.check_scope()
         row = LlmCallRecord(
             agent=call.agent,
             node=self._node,

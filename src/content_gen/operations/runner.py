@@ -15,6 +15,7 @@ from content_gen.api.errors import ErrorCode
 from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, Progress, utc_now
 from content_gen.operations.provenance import (
     InMemoryProvenanceSink,
+    InvalidModelSeedError,
     ProvenanceRecorder,
     ProvenanceSink,
 )
@@ -75,10 +76,12 @@ class _InvalidStageNameError(ValueError):
 
 
 class StageContext:
-    def __init__(self, store: OperationStore, record: OperationRecord) -> None:
+    def __init__(
+        self, store: OperationStore, record: OperationRecord, provenance_sink: ProvenanceSink
+    ) -> None:
         self._store = store
         self._record = record
-        self.provenance = ProvenanceRecorder(record.request)
+        self.provenance = ProvenanceRecorder(record.operation_id, record.request, provenance_sink)
 
     async def stage(self, name: str, done: int, total: int) -> None:
         """Persist a stage boundary and check cancellation on both sides of the write."""
@@ -201,16 +204,8 @@ class OperationRunner:
         self, record: OperationRecord, recorder: ProvenanceRecorder | None
     ) -> None:
         await self._retry_terminal_write(record)
-        if recorder is not None and record.result is not None:
-            provenance = record.result.get("provenance")
-            if isinstance(provenance, Mapping):
-                try:
-                    await recorder.flush(record.operation_id, provenance, self._provenance_sink)
-                except Exception:
-                    logger.warning(
-                        "Could not flush model provenance",
-                        extra={"operation_id": record.operation_id},
-                    )
+        if recorder is not None:
+            await recorder.flush()
 
     async def _retry_terminal_write(self, record: OperationRecord) -> None:
         delay = min(self._config.terminal_write_base_delay_s, _TERMINAL_WRITE_MAX_DELAY_S)
@@ -281,6 +276,8 @@ class OperationRunner:
             result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "Model unavailable")
         except _InvalidStageNameError:
             result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid pipeline stage")
+        except InvalidModelSeedError:
+            result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid model seed")
         except (Exception, asyncio.CancelledError):
             # Pipeline exceptions can include raw model output in validation diagnostics.
             logger.error("Internal pipeline error", extra={"operation_id": record.operation_id})
@@ -312,7 +309,7 @@ class OperationRunner:
         timeout = self._config.timeouts.get(record.operation_type)
         deadline = loop.time() + timeout if timeout is not None else float("inf")
         finished_at = float("inf")
-        ctx = StageContext(self._store, record)
+        ctx = StageContext(self._store, record, self._provenance_sink)
 
         async def invoke() -> dict[str, object]:
             nonlocal finished_at

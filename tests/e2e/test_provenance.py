@@ -25,7 +25,7 @@ from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.provenance import PostgresProvenanceSink
 from content_gen.persistence.tables import llm_calls
-from content_gen.ports.model import ChatMessage, ModelCall
+from content_gen.ports.model import ChatMessage, ModelCall, ModelError
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.structured import StructuredOutputError, call_structured
 
@@ -37,6 +37,7 @@ OP = "generate_captions"
 REPLY_TEXT = '{"answer":"private reply — café"}'
 INVALID_TEXT = "unparseable private reply"
 PROMPT_TEXT = "private system prompt — café"
+REQUEST_SENTINEL = f"private request field {uuid4().hex}"
 MESSAGES = (ChatMessage("system", PROMPT_TEXT),)
 SCHEMA: dict[str, object] = {"type": "object", "required": ["answer"]}
 INPUT_HASH = sha256(
@@ -62,6 +63,12 @@ async def _no_delay(_: float) -> None:
             "failure", [], [Reply.raw(INVALID_TEXT), Reply.raw(INVALID_TEXT)], False, id="failure"
         ),
         pytest.param("privacy", [], [Reply.raw(INVALID_TEXT)], False, id="no-text-leak"),
+        pytest.param("incremental-flush", [], [], False, id="incremental-flush"),
+        pytest.param("cancel-keeps-provenance", [], [], False, id="cancel-keeps-provenance"),
+        pytest.param("request-sentinel", [], [], False, id="request-sentinel"),
+        pytest.param(
+            "fallback-call-scope", [Reply.timeout()] * 3, [], False, id="fallback-call-scope"
+        ),
         pytest.param(
             "happy",
             [],
@@ -86,55 +93,40 @@ def test_provenance(
         }
     )
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
-        for step, (node, agent) in enumerate((("strategist", "C1"), ("copywriter", "C3")), 1):
-            await ctx.stage(node, step, 2)
-            prompt = PromptVersion(
-                prompt_id=f"caption.{node}",
-                version="1.0.0",
-                agent=agent,
-                model_alias="fake",
-                reasoning=False,
-                output_schema="unused.schema.json",
-                renderers={},
-                changelog="Initial version",
-                sampling=Sampling(0.5, 0.9, 100, 17),
-                system_text=PROMPT_TEXT,
-                user_template="",
-                content_hash="unused",
-            )
-            call = ModelCall(
-                agent=prompt.agent,
-                prompt_ref=prompt.ref,
-                model_alias=prompt.model_alias,
-                model_name="fake-model",
-                temperature=prompt.sampling.temperature,
-                top_p=prompt.sampling.top_p,
-                max_tokens=prompt.sampling.max_tokens,
-                seed=prompt.sampling.seed,
-                reasoning=prompt.reasoning,
-            )
-            port = RetryingModelPort(
-                RecordingModelPort(model, ctx.provenance, node=node), sleep=_no_delay
-            )
-            try:
-                result = await call_structured(port, call, MESSAGES, SCHEMA, guided=True)
-            except StructuredOutputError as exc:
-                ctx.provenance.record_validation(node, exc)
-                raise
-            ctx.provenance.record_validation(node, result)
-        return run_stub(record)
+    memory = InMemoryProvenanceSink()
 
     async def run() -> tuple[OperationRecord, list[dict[str, object]]]:
         request = cast(dict[str, object], json.loads(FIXTURE.read_text("utf-8")))
         request["request_id"] = f"req_provenance_{uuid4().hex}"
-        memory = InMemoryProvenanceSink()
+        if scenario == "request-sentinel":
+            context = cast(dict[str, object], request["context"])
+            cast(dict[str, object], context["fields"])["p.offer.oneliner"] = REQUEST_SENTINEL
         db_url = DB_URL if postgres else None
         engine = create_engine(db_url, hide_parameters=True) if db_url is not None else None
+        store = PostgresOperationStore(engine) if engine is not None else InMemoryOperationStore()
+
+        async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+            for step, (node, agent) in enumerate((("strategist", "C1"), ("copywriter", "C3")), 1):
+                await ctx.stage(node, step, 2)
+                if scenario == "incremental-flush" and node == "copywriter":
+                    assert [row.node for row in memory.records.get(record.operation_id, [])] == [
+                        "strategist"
+                    ]
+                try:
+                    await run_node(ctx, node, agent)
+                except ModelError:
+                    if scenario != "fallback-call-scope" or node != "strategist":
+                        raise
+                    await run_node(ctx, node, agent)
+                if scenario == "cancel-keeps-provenance":
+                    # Deliberately return the successful proposal without visiting another stage:
+                    # only the store's terminal-commit cancellation check can win here.
+                    _, accepted = await store.request_cancel(record.operation_id)
+                    assert accepted
+                    break
+            return run_stub(record)
+
         try:
-            store = (
-                PostgresOperationStore(engine) if engine is not None else InMemoryOperationStore()
-            )
             sink = PostgresProvenanceSink(engine) if engine is not None else memory
             runner = OperationRunner(store, {OP: pipeline}, RunnerConfig(), provenance_sink=sink)
             record, _ = await store.create_or_get(
@@ -169,6 +161,43 @@ def test_provenance(
             if engine is not None:
                 engine.dispose()
 
+    async def run_node(ctx: StageContext, node: str, agent: str) -> None:
+        prompt = PromptVersion(
+            prompt_id=f"caption.{node}",
+            version="1.0.0",
+            agent=agent,
+            model_alias="fake",
+            reasoning=False,
+            output_schema="unused.schema.json",
+            renderers={},
+            changelog="Initial version",
+            sampling=Sampling(0.5, 0.9, 100, 17),
+            system_text=PROMPT_TEXT,
+            user_template="",
+            content_hash="unused",
+        )
+        call = ModelCall(
+            agent=prompt.agent,
+            prompt_ref=prompt.ref,
+            model_alias=prompt.model_alias,
+            model_name="fake-model",
+            temperature=prompt.sampling.temperature,
+            top_p=prompt.sampling.top_p,
+            max_tokens=prompt.sampling.max_tokens,
+            seed=prompt.sampling.seed,
+            reasoning=prompt.reasoning,
+        )
+        port = RetryingModelPort(
+            RecordingModelPort(model, ctx.provenance, node=node), sleep=_no_delay
+        )
+        async with ctx.provenance.logical_call():
+            try:
+                result = await call_structured(port, call, MESSAGES, SCHEMA, guided=True)
+            except StructuredOutputError as exc:
+                ctx.provenance.record_validation(node, exc)
+                raise
+            ctx.provenance.record_validation(node, result)
+
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     handler.setFormatter(JsonFormatter())
@@ -185,8 +214,12 @@ def test_provenance(
         logger.removeHandler(handler)
         logger.setLevel(old_level)
 
-    nodes = ["strategist"] if scenario == "failure" else ["strategist", "copywriter"]
-    assert final.status == ("failed" if scenario == "failure" else "succeeded")
+    cancelled = scenario == "cancel-keeps-provenance"
+    failed = scenario == "failure"
+    nodes = ["strategist"] if failed or cancelled else ["strategist", "copywriter"]
+    assert final.status == {"cancel-keeps-provenance": "cancelled", "failure": "failed"}.get(
+        scenario, "succeeded"
+    )
     assert final.result is not None
     provenance = cast(dict[str, object], final.result["provenance"])
     assert provenance["nodes"] == [
@@ -195,7 +228,13 @@ def test_provenance(
     ]
     assert provenance["models"] == ["fake-model"]
     assert provenance["seeds"] == [17]
-    assert len(rows) == (2 if scenario == "happy" else 3)
+    assert len(rows) == {
+        "happy": 2,
+        "incremental-flush": 2,
+        "cancel-keeps-provenance": 1,
+        "request-sentinel": 2,
+        "fallback-call-scope": 5,
+    }.get(scenario, 3)
     for row in rows:
         assert row["prompt_ref"] == f"caption.{row['node']}@1.0.0"
         assert (row["model_alias"], row["model_name"], row["seed"]) == ("fake", "fake-model", 17)
@@ -237,6 +276,13 @@ def test_provenance(
         assert [row["input_hash"] for row in rows[:2]] == [INPUT_HASH, INPUT_HASH]
         assert [row["status"] for row in rows[:2]] == ["error", "ok"]
         assert [row["error_code"] for row in rows[:2]] == ["timeout", None]
+    if scenario == "fallback-call-scope":
+        strategist_rows = [row for row in rows if row["node"] == "strategist"]
+        assert [row["transport_attempt"] for row in strategist_rows] == [1, 2, 3, 1]
+        assert [row["status"] for row in strategist_rows] == ["error", "error", "error", "ok"]
+    if scenario == "request-sentinel":
+        assert REQUEST_SENTINEL not in stream.getvalue()
+        assert REQUEST_SENTINEL not in json.dumps(rows, default=str)
     if scenario == "privacy":
         events = [json.loads(line) for line in stream.getvalue().splitlines()]
         calls = [event for event in events if event["msg"] == "llm_call"]
@@ -244,6 +290,9 @@ def test_provenance(
         for event, row in zip(calls, rows, strict=True):
             assert {"ts", "level", "logger", "msg"} <= event.keys()
             assert event["operation_id"] == final.operation_id
-            assert all(event[key] == value for key, value in row.items())
+            assert all(
+                event[key] == (str(value) if isinstance(value, UUID) else value)
+                for key, value in row.items()
+            )
         log = str(events)
         assert all(text not in log for text in (PROMPT_TEXT, "private reply", INVALID_TEXT))

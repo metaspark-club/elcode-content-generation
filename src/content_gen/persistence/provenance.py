@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import Engine
+from sqlalchemy.dialects.postgresql import insert
 
 from content_gen.operations.provenance import LlmCallRecord
 from content_gen.persistence.tables import llm_calls
@@ -21,7 +22,7 @@ class PostgresProvenanceSink:
     def _write(self, operation_id: UUID, records: Sequence[LlmCallRecord]) -> None:
         with self._engine.begin() as conn:
             conn.execute(
-                llm_calls.insert(),
+                insert(llm_calls).on_conflict_do_nothing(index_elements=[llm_calls.c.call_key]),
                 [
                     {"operation_id": operation_id, "created_at": row.created_at, **row.metadata()}
                     for row in records

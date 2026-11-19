@@ -11,7 +11,6 @@ from uuid import UUID, uuid4
 from sqlalchemy import ColumnElement, Connection, Engine, RowMapping, create_engine, select
 from sqlalchemy.dialects.postgresql import insert
 
-from content_gen.api.errors import ErrorCode
 from content_gen.operations.models import (
     TERMINAL_STATUSES,
     OperationRecord,
@@ -19,8 +18,7 @@ from content_gen.operations.models import (
     Progress,
     utc_now,
 )
-from content_gen.operations.store import IdempotencyConflict
-from content_gen.operations.stubs import failure_result, finalize_result
+from content_gen.operations.store import IdempotencyConflict, finalize_cancellation
 from content_gen.persistence.tables import operation_results, operations
 
 _RECORDS = select(operations, operation_results.c.result, operation_results.c.error).select_from(
@@ -114,15 +112,6 @@ def _write(conn: Connection, operation_id: UUID, record: OperationRecord) -> Non
                 set_={"result": stmt.excluded.result, "error": stmt.excluded.error},
             )
         )
-
-
-def _cancel(record: OperationRecord, existing: OperationRecord) -> None:
-    finalize_result(
-        record,
-        failure_result(
-            existing, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-        ),
-    )
 
 
 class PostgresOperationStore:
@@ -252,7 +241,7 @@ class PostgresOperationStore:
                 cancel_requested=record.cancel_requested or existing.cancel_requested,
             )
             if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                _cancel(updated, existing)
+                finalize_cancellation(updated, existing)
             _write(conn, operation_id, updated)
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
@@ -268,6 +257,6 @@ class PostgresOperationStore:
                 return record, False
             record.cancel_requested = True
             if record.status == "queued":
-                _cancel(record, record)
+                finalize_cancellation(record, record)
             _write(conn, operation_id, record)
             return record, True
