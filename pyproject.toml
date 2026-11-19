@@ -25,7 +25,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "pre-commit>=4.0",
-    "datamodel-code-generator>=0.26",
+    "datamodel-code-generator==0.98.0",
     "types-jsonschema>=4.23",
 ]
 
@@ -39,7 +39,10 @@ packages = ["src/content_gen"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = [".worktrees", ".pi-sessions", ".work-orders"]
+# Schema descriptions, enum names and literals are emitted verbatim; never hand-edit them.
+extend-exclude = [
+    ".worktrees", ".pi-sessions", ".work-orders", "src/content_gen/contracts/generated",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "ASYNC", "PT"]
@@ -50,6 +53,13 @@ strict = true
 files = ["src", "tests"]
 plugins = ["pydantic.mypy"]
 exclude = ["^\\.worktrees/"]
+
+# JSON Schema allOf narrows mutable inherited fields (dict -> model, list[item] ->
+# list[narrowed item]); codegen emits valid Pydantic overrides that mypy rejects.
+# Keep all other strict checks enabled, including for the generated package.
+[[tool.mypy.overrides]]
+module = "content_gen.contracts.generated.operations.*"
+disable_error_code = ["assignment"]
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

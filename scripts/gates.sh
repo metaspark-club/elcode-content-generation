@@ -11,6 +11,20 @@ fi
 fail=0
 run() { echo "== $*"; "$@" || { echo "!! FAILED: $*"; fail=1; }; }
 
+check_generated_models() {
+  bash scripts/generate_models.sh || return 1
+  git diff --exit-code -- src/content_gen/contracts/generated || return 1
+  local status
+  status=$(git status --porcelain --untracked-files=all -- src/content_gen/contracts/generated) \
+    || return 1
+  if [[ -n "$status" ]]; then
+    echo "Generated models are stale or uncommitted; regenerate and commit them:"
+    echo "$status"
+    return 1
+  fi
+}
+
+run check_generated_models
 run uv run ruff format --check .
 run uv run ruff check .
 run uv run mypy
