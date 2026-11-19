@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/regenerate_background.result.schema.json",
+  "title": "regenerate_background result",
+  "description": "PROVISIONAL — Only the background layer may differ from the input design; cross-document comparison is an app-side check.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.result.schema.json"
+    },
+    {
+      "if": {
+        "properties": {
+          "output": {
+            "required": [
+              "background_fallback_used"
+            ],
+            "properties": {
+              "background_fallback_used": {
+                "const": true
+              }
+            }
+          }
+        },
+        "required": [
+          "output"
+        ]
+      },
+      "then": {
+        "properties": {
+          "warnings": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "regenerate_background"
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "design_document": {
+          "$ref": "../design_document.schema.json"
+        },
+        "background_fallback_used": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "design_document",
+        "background_fallback_used"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "package_version_id",
+    "caption_revision_id",
+    "design_revision_id"
+  ]
+}

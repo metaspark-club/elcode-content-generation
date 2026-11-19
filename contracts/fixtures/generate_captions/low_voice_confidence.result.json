@@ -1,0 +1,393 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_low_voice_confidence",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "language": "en",
+  "package_version_id": "pkg_elcode_v3",
+  "brief_revision_id": "brief_elcode_r7",
+  "input_hash": "06b75808f033c0f07f2e8dec5277f4b22857f68b8a16327ca85296287bfd2293",
+  "snapshot_content_hash": "83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73",
+  "operation_id": "op_elcode_generate_captions_low_voice_confidence",
+  "status": "succeeded",
+  "stage": "rank_and_pick",
+  "progress": {
+    "done": 6,
+    "total": 6
+  },
+  "warnings": [
+    "Voice confidence: low. No approved voice samples were available."
+  ],
+  "needs_input": [],
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "nodes": [
+      {
+        "node": "C0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C1",
+        "prompt": "caption.c1@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C2",
+        "prompt": "caption.c2@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C3",
+        "prompt": "caption.c3@0.1.0",
+        "model": "fixture-text",
+        "seed": 17
+      },
+      {
+        "node": "C5",
+        "prompt": "caption.c5@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C6",
+        "prompt": "caption.c6@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      }
+    ],
+    "models": [
+      "fixture-text"
+    ],
+    "seeds": [
+      17
+    ],
+    "bundle_version": 3,
+    "content_hash": "83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73"
+  },
+  "output": {
+    "intent": {
+      "platform": "instagram",
+      "format": "instagram_static_4_5",
+      "language": "en",
+      "unsupported_language_detected": false,
+      "segment_id": "A",
+      "pillar_id": "p3",
+      "campaign_id": null,
+      "objective_id": "O1",
+      "cta_id": "CTA4",
+      "topic": "Building with a team",
+      "explicit_facts_mentioned": [],
+      "constraints_in_request": [],
+      "tone_overrides": [],
+      "requested_claims": [],
+      "ambiguities": [],
+      "clarifying_question": null,
+      "assumptions": []
+    },
+    "brief": {
+      "pillar_id": "p3",
+      "pillar_reason": "The brief is about bringing different skills together.",
+      "segment_id": "A",
+      "objective_id": "O1",
+      "message_id": "M1",
+      "cta_id": "CTA4",
+      "central_message": "Access different skills without building a team yourself.",
+      "angles": [
+        {
+          "id": "A1",
+          "name": "One team, many skills",
+          "hook_style": "question",
+          "emotional_lever": "relief",
+          "approach": "Ask about coordination, then introduce the network.",
+          "allowed_fact_ids": [
+            "fact_elcode_005"
+          ],
+          "must_avoid": [
+            "Pricing"
+          ]
+        },
+        {
+          "id": "A2",
+          "name": "Start with the problem",
+          "hook_style": "bold_claim",
+          "emotional_lever": "curiosity",
+          "approach": "Lead with a problem rather than a job title.",
+          "allowed_fact_ids": [],
+          "must_avoid": [
+            "Claims about project outcomes"
+          ]
+        },
+        {
+          "id": "A3",
+          "name": "A different starting point",
+          "hook_style": "contrarian",
+          "emotional_lever": "belonging",
+          "approach": "Frame collaboration as an alternative to building a department.",
+          "allowed_fact_ids": [],
+          "must_avoid": [
+            "Hiring comparisons"
+          ]
+        }
+      ],
+      "avoid_repeating": [
+        "Start from the work people actually do."
+      ],
+      "warnings": [],
+      "needs_input": []
+    },
+    "evidence_selection": {
+      "selected": [
+        {
+          "id": "fact_elcode_005",
+          "role": "proof",
+          "reason": "Confirms the offer behind this angle."
+        }
+      ],
+      "rejected": [],
+      "gap": null
+    },
+    "candidates": [
+      {
+        "angle_id": "A1",
+        "title": "One team, many skills",
+        "hook": "Need different skills for one project?",
+        "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+        "cta": "Tell us what you're trying to build.",
+        "cta_id": "CTA4",
+        "hashtags": [],
+        "claims_used": [
+          {
+            "fact_id": "fact_elcode_005",
+            "text_span": "We assemble and coordinate a multidisciplinary team for you."
+          }
+        ],
+        "assumptions": [],
+        "language": "en",
+        "char_count": 138
+      },
+      {
+        "angle_id": "A2",
+        "title": "Start with the problem",
+        "hook": "Put the puzzle ahead of the job title.",
+        "caption": "Put the puzzle ahead of the job title.\n\nList what needs to work. Then ask which skills could get you there.\n\nTell us which part of the build is stuck.",
+        "cta": "Tell us which part of the build is stuck.",
+        "cta_id": "CTA4",
+        "hashtags": [],
+        "claims_used": [],
+        "assumptions": [],
+        "language": "en",
+        "char_count": 150
+      },
+      {
+        "angle_id": "A3",
+        "title": "A different starting point",
+        "hook": "You don't have to start with an org chart.",
+        "caption": "You don't have to start with an org chart.\n\nBring the idea first. Work out who could help shape it next.\n\nShare the idea you want to build.",
+        "cta": "Share the idea you want to build.",
+        "cta_id": "CTA4",
+        "hashtags": [],
+        "claims_used": [],
+        "assumptions": [],
+        "language": "en",
+        "char_count": 139
+      }
+    ],
+    "scores": [
+      {
+        "candidate": "A1",
+        "dimensions": {
+          "tone_dials": {
+            "score": 3,
+            "evidence": "Need different skills for one project?",
+            "off_by": {
+              "humor": "+0"
+            }
+          },
+          "personality_traits": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "vocabulary_and_style": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "hook_strength": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "specificity": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "audience_relevance": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "single_message": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "cta_fit": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "originality_vs_recent": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          },
+          "readability_for_platform": {
+            "score": 3,
+            "evidence": "Need different skills for one project?"
+          }
+        },
+        "overall": 61,
+        "hard_fail": [],
+        "fix": [
+          "Name the problem more concretely."
+        ]
+      },
+      {
+        "candidate": "A2",
+        "dimensions": {
+          "tone_dials": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title.",
+            "off_by": {
+              "humor": "+0"
+            }
+          },
+          "personality_traits": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "vocabulary_and_style": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "hook_strength": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "specificity": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "audience_relevance": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "single_message": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "cta_fit": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "originality_vs_recent": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          },
+          "readability_for_platform": {
+            "score": 3,
+            "evidence": "Put the puzzle ahead of the job title."
+          }
+        },
+        "overall": 61,
+        "hard_fail": [],
+        "fix": [
+          "Name the problem more concretely."
+        ]
+      },
+      {
+        "candidate": "A3",
+        "dimensions": {
+          "tone_dials": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart.",
+            "off_by": {
+              "humor": "+0"
+            }
+          },
+          "personality_traits": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "vocabulary_and_style": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "hook_strength": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "specificity": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "audience_relevance": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "single_message": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "cta_fit": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "originality_vs_recent": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          },
+          "readability_for_platform": {
+            "score": 3,
+            "evidence": "You don't have to start with an org chart."
+          }
+        },
+        "overall": 61,
+        "hard_fail": [],
+        "fix": [
+          "Name the problem more concretely."
+        ]
+      }
+    ],
+    "audits": [
+      {
+        "candidate": "A1",
+        "claims": [
+          {
+            "span": "We assemble and coordinate a multidisciplinary team for you.",
+            "type": "offer",
+            "verdict": "supported",
+            "fact_id": "fact_elcode_005",
+            "fix": "keep",
+            "suggested_rewrite": null
+          }
+        ],
+        "pass": true
+      },
+      {
+        "candidate": "A2",
+        "claims": [],
+        "pass": true
+      },
+      {
+        "candidate": "A3",
+        "claims": [],
+        "pass": true
+      }
+    ],
+    "rank": [
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "recommended": "A1"
+  }
+}

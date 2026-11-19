@@ -1,0 +1,18 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_clarify_happy_path",
+  "operation_type": "clarify",
+  "brand_id": "brand_elcode",
+  "caption_revision_id": "cap_elcode_r7",
+  "design_revision_id": "design_elcode_r1",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "cae84e23ca6b357d37ecf007dab6da805b553290ef53baa79993c09df2201834",
+  "input": {
+    "ambiguity": "The comment could refer to text contrast or overall colour.",
+    "context": {
+      "comment": "Can you make it lighter?",
+      "design_summary": "Dark text sits above a dense network diagram."
+    },
+    "language": "en"
+  }
+}

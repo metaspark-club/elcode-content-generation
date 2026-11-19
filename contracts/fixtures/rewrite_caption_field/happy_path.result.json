@@ -1,0 +1,97 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_rewrite_caption_field_happy_path",
+  "operation_type": "rewrite_caption_field",
+  "brand_id": "brand_elcode",
+  "language": "en",
+  "package_version_id": "pkg_elcode_v2",
+  "caption_revision_id": "cap_elcode_r7",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "afd528b364b80586a9407a07fb04544c5d20e029d44867518797a54be9b6a3d7",
+  "operation_id": "op_elcode_rewrite_caption_field_happy_path",
+  "status": "succeeded",
+  "stage": "claim_auditor",
+  "progress": {
+    "done": 2,
+    "total": 2
+  },
+  "output": {
+    "options": [
+      {
+        "text": "Need more than one skill?",
+        "claims_used": [],
+        "why": "Shortens the original question."
+      },
+      {
+        "text": "Need a mix of skills?",
+        "claims_used": [],
+        "why": "Keeps the tone conversational."
+      },
+      {
+        "text": "Does this take a team?",
+        "claims_used": [],
+        "why": "Makes the question more direct."
+      }
+    ],
+    "warnings": [],
+    "lint": [
+      {
+        "option_index": 1,
+        "findings": [],
+        "pass": true
+      },
+      {
+        "option_index": 2,
+        "findings": [],
+        "pass": true
+      },
+      {
+        "option_index": 3,
+        "findings": [],
+        "pass": true
+      }
+    ],
+    "audits": [
+      {
+        "candidate": "1",
+        "claims": [],
+        "pass": true
+      },
+      {
+        "candidate": "2",
+        "claims": [],
+        "pass": true
+      },
+      {
+        "candidate": "3",
+        "claims": [],
+        "pass": true
+      }
+    ]
+  },
+  "warnings": [],
+  "needs_input": [],
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "nodes": [
+      {
+        "node": "C8",
+        "prompt": "rewrite_caption_field.c8@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C6",
+        "prompt": "rewrite_caption_field.c6@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      }
+    ],
+    "models": [
+      "fixture-text"
+    ],
+    "seeds": [],
+    "bundle_version": 2,
+    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+  }
+}

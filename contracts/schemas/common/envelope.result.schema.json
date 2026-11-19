@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/common/envelope.result.schema.json",
+  "title": "Content operation result envelope",
+  "description": "PROVISIONAL — Echoes request identity and revision pins without copying the input or inline snapshot.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "$ref": "defs.schema.json#/$defs/schema_version"
+    },
+    "request_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "operation_type": {
+      "$ref": "defs.schema.json#/$defs/operation_type"
+    },
+    "brand_id": {
+      "$ref": "defs.schema.json#/$defs/brand_id"
+    },
+    "language": {
+      "$ref": "defs.schema.json#/$defs/language"
+    },
+    "input_hash": {
+      "$ref": "defs.schema.json#/$defs/hash"
+    },
+    "snapshot_id": {
+      "$ref": "defs.schema.json#/$defs/id",
+      "description": "Echo of the request's snapshot_id when supplied."
+    },
+    "snapshot_content_hash": {
+      "$ref": "defs.schema.json#/$defs/hash",
+      "description": "Echo of the request's inline context.content_hash when no snapshot_id was supplied."
+    },
+    "package_version_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "brief_revision_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "caption_revision_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "design_revision_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "operation_id": {
+      "$ref": "defs.schema.json#/$defs/id"
+    },
+    "status": {
+      "$ref": "defs.schema.json#/$defs/status"
+    },
+    "stage": {
+      "$ref": "defs.schema.json#/$defs/stage"
+    },
+    "progress": {
+      "$ref": "defs.schema.json#/$defs/progress"
+    },
+    "output": {
+      "type": "object"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "defs.schema.json#/$defs/warning"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "defs.schema.json#/$defs/needs_input_item"
+      }
+    },
+    "provenance": {
+      "$ref": "defs.schema.json#/$defs/provenance"
+    },
+    "error": {
+      "$ref": "defs.schema.json#/$defs/error"
+    }
+  },
+  "required": [
+    "schema_version",
+    "request_id",
+    "operation_type",
+    "brand_id",
+    "language",
+    "input_hash",
+    "operation_id",
+    "status",
+    "stage",
+    "progress",
+    "warnings",
+    "needs_input",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "oneOf": [
+    { "required": ["snapshot_id"] },
+    { "required": ["snapshot_content_hash"] }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "succeeded"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "output"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "output"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "failed",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "error"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "error"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["error"],
+        "properties": {
+          "error": { "properties": { "code": { "const": "needs_input" } } }
+        }
+      },
+      "then": {
+        "properties": { "needs_input": { "minItems": 1 } }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "cancelled"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "properties": {
+              "code": {
+                "const": "cancelled"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "error": {
+            "properties": {
+              "code": {
+                "not": {
+                  "const": "cancelled"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

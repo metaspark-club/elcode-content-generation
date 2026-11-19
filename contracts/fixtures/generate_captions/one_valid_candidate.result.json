@@ -1,0 +1,74 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_generate_captions_one_valid_candidate",
+  "operation_type": "generate_captions",
+  "brand_id": "brand_elcode",
+  "language": "en",
+  "package_version_id": "pkg_elcode_v2",
+  "brief_revision_id": "brief_elcode_r7",
+  "input_hash": "6d4fd46680f688b97a20029b5a6b63a54981511a39babdacfe956b4622b85661",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "operation_id": "op_elcode_generate_captions_one_valid_candidate",
+  "status": "failed",
+  "stage": "rank_and_pick",
+  "progress": {
+    "done": 6,
+    "total": 6
+  },
+  "warnings": [],
+  "needs_input": [],
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "nodes": [
+      {
+        "node": "C0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C1",
+        "prompt": "caption.c1@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C2",
+        "prompt": "caption.c2@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C3",
+        "prompt": "caption.c3@0.1.0",
+        "model": "fixture-text",
+        "seed": 17
+      },
+      {
+        "node": "C5",
+        "prompt": "caption.c5@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      },
+      {
+        "node": "C6",
+        "prompt": "caption.c6@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      }
+    ],
+    "models": [
+      "fixture-text"
+    ],
+    "seeds": [
+      17
+    ],
+    "bundle_version": 2,
+    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+  },
+  "error": {
+    "code": "output_invalid",
+    "message": "Only one caption candidate passed the required checks after retries; at least two are required.",
+    "retryable": true
+  }
+}

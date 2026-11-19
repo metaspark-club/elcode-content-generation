@@ -1,0 +1,118 @@
+[
+  {
+    "fixture": "fixtures/clarify/happy_path.request.json",
+    "schema": "schemas/operations/clarify.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/clarify/happy_path.result.json",
+    "schema": "schemas/operations/clarify.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/context_snapshot/elcode_minimal.json",
+    "schema": "schemas/context_snapshot.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/cancelled.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/cancelled.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/clarifying_question.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/clarifying_question.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/happy_path.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/happy_path.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/low_voice_confidence.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/low_voice_confidence.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/needs_input.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/needs_input.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/one_valid_candidate.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/one_valid_candidate.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/two_valid_candidates.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/two_valid_candidates.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/unsupported_claim_removed.request.json",
+    "schema": "schemas/operations/generate_captions.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_captions/unsupported_claim_removed.result.json",
+    "schema": "schemas/operations/generate_captions.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_visual_draft/happy_path.request.json",
+    "schema": "schemas/operations/generate_visual_draft.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/generate_visual_draft/happy_path.result.json",
+    "schema": "schemas/operations/generate_visual_draft.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/interpret_feedback/happy_path.request.json",
+    "schema": "schemas/operations/interpret_feedback.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/interpret_feedback/happy_path.result.json",
+    "schema": "schemas/operations/interpret_feedback.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/regenerate_background/happy_path.request.json",
+    "schema": "schemas/operations/regenerate_background.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/regenerate_background/happy_path.result.json",
+    "schema": "schemas/operations/regenerate_background.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/rewrite_caption_field/happy_path.request.json",
+    "schema": "schemas/operations/rewrite_caption_field.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/rewrite_caption_field/happy_path.result.json",
+    "schema": "schemas/operations/rewrite_caption_field.result.schema.json"
+  },
+  {
+    "fixture": "fixtures/rewrite_caption_field/stale_revision.request.json",
+    "schema": "schemas/operations/rewrite_caption_field.request.schema.json"
+  },
+  {
+    "fixture": "fixtures/rewrite_caption_field/stale_revision.result.json",
+    "schema": "schemas/operations/rewrite_caption_field.result.schema.json"
+  }
+]

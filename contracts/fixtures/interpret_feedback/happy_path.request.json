@@ -1,0 +1,40 @@
+{
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_interpret_feedback_happy_path",
+  "operation_type": "interpret_feedback",
+  "brand_id": "brand_elcode",
+  "caption_revision_id": "cap_elcode_r7",
+  "design_revision_id": "design_elcode_r1",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "ecca7ee5fa9487a09034c085cca60dea30aead99098375587da884cdd053a19f",
+  "input": {
+    "comment": "Set the headline to 64 pixels. Remember that for this style.",
+    "gate": "canvas",
+    "remember_ticked": true,
+    "design_summary": [
+      {
+        "layer_id": "layer_headline",
+        "role": "headline",
+        "type": "text",
+        "bbox": {
+          "x": 100,
+          "y": 140,
+          "w": 875,
+          "h": 190
+        },
+        "props": {
+          "text": "Need different skills for one project?",
+          "font_family": "Inter",
+          "font_weight": 600,
+          "font_size": 58,
+          "colour": "#161616",
+          "align": "left",
+          "opacity": 1
+        }
+      }
+    ],
+    "recent_diff": [],
+    "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+    "language": "en"
+  }
+}

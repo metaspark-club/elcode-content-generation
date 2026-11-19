@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/generate_captions.request.schema.json",
+  "title": "generate_captions request",
+  "description": "PROVISIONAL — Start an English caption operation from a pinned structured brief or open request.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.request.schema.json"
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "generate_captions"
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "object",
+          "properties": {
+            "platform": {
+              "$ref": "../common/defs.schema.json#/$defs/platform"
+            },
+            "format": {
+              "type": "string",
+              "minLength": 1
+            },
+            "segment_id": {
+              "anyOf": [
+                {
+                  "$ref": "../common/defs.schema.json#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "pillar_id": {
+              "anyOf": [
+                {
+                  "$ref": "../common/defs.schema.json#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "campaign_id": {
+              "anyOf": [
+                {
+                  "$ref": "../common/defs.schema.json#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "objective_id": {
+              "anyOf": [
+                {
+                  "$ref": "../common/defs.schema.json#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "cta_id": {
+              "anyOf": [
+                {
+                  "$ref": "../common/defs.schema.json#/$defs/id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "platform",
+            "segment_id",
+            "pillar_id",
+            "objective_id"
+          ],
+          "additionalProperties": false
+        },
+        "user_request": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "$ref": "../common/defs.schema.json#/$defs/language"
+        },
+        "revision_instructions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "previous_candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "generate_captions.result.schema.json#/$defs/candidate"
+          },
+          "minItems": 1,
+          "maxItems": 3
+        }
+      },
+      "required": [
+        "language"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "brief"
+          ]
+        },
+        {
+          "required": [
+            "user_request"
+          ]
+        }
+      ]
+    }
+  },
+  "required": [
+    "package_version_id",
+    "brief_revision_id"
+  ]
+}

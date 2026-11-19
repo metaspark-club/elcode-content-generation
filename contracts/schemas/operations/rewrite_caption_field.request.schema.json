@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/operations/rewrite_caption_field.request.schema.json",
+  "title": "rewrite_caption_field request",
+  "description": "PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.",
+  "allOf": [
+    {
+      "$ref": "../common/envelope.request.schema.json"
+    },
+    {
+      "if": {
+        "properties": {
+          "input": {
+            "required": ["target_kind"],
+            "properties": { "target_kind": { "const": "layer" } }
+          }
+        },
+        "required": ["input"]
+      },
+      "then": { "required": ["design_revision_id"] },
+      "else": { "not": { "required": ["design_revision_id"] } }
+    }
+  ],
+  "properties": {
+    "operation_type": {
+      "const": "rewrite_caption_field"
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "target_kind": {
+          "enum": ["caption", "layer"]
+        },
+        "field_role": {
+          "enum": ["hook", "cta", "headline", "subhead", "tag"]
+        },
+        "layer_id": {
+          "$ref": "../common/defs.schema.json#/$defs/id"
+        },
+        "current_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "max_chars": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        },
+        "language": {
+          "$ref": "../common/defs.schema.json#/$defs/language"
+        }
+      },
+      "required": [
+        "target_kind",
+        "field_role",
+        "current_text",
+        "max_chars",
+        "comment",
+        "caption",
+        "language"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": { "target_kind": { "const": "layer" } }
+      },
+      "then": {
+        "required": ["layer_id"],
+        "properties": { "field_role": { "enum": ["headline", "subhead", "cta", "tag"] } }
+      },
+      "else": {
+        "not": { "required": ["layer_id"] },
+        "properties": { "field_role": { "enum": ["hook", "cta"] } }
+      }
+    }
+  },
+  "required": [
+    "package_version_id",
+    "caption_revision_id"
+  ]
+}

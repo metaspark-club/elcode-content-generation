@@ -1,0 +1,63 @@
+{
+  "language": "en",
+  "schema_version": "0.1.0",
+  "request_id": "req_elcode_interpret_feedback_happy_path",
+  "operation_type": "interpret_feedback",
+  "brand_id": "brand_elcode",
+  "caption_revision_id": "cap_elcode_r7",
+  "design_revision_id": "design_elcode_r1",
+  "snapshot_id": "snapshot_elcode_minimal",
+  "input_hash": "ecca7ee5fa9487a09034c085cca60dea30aead99098375587da884cdd053a19f",
+  "operation_id": "op_elcode_interpret_feedback_happy_path",
+  "status": "succeeded",
+  "stage": "feedback_interpreter",
+  "progress": {
+    "done": 1,
+    "total": 1
+  },
+  "output": {
+    "routing": {
+      "scope": "remember",
+      "target": "parameter",
+      "layer_role": "headline",
+      "changes": [
+        {
+          "attribute": "font_size",
+          "direction": "set",
+          "value": "64"
+        }
+      ],
+      "constraint_text": "Set headline font size to 64 px.",
+      "rule_candidate": "Prefer 64 px headlines on the network template.",
+      "polarity": "prefer",
+      "confidence": 0.94,
+      "clarifying_question": null,
+      "remember": true
+    },
+    "property_patch": {
+      "layer_id": "layer_headline",
+      "set": {
+        "font_size": 64
+      }
+    }
+  },
+  "warnings": [],
+  "needs_input": [],
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "nodes": [
+      {
+        "node": "R1",
+        "prompt": "interpret_feedback.r1@0.1.0",
+        "model": "fixture-text",
+        "seed": null
+      }
+    ],
+    "models": [
+      "fixture-text"
+    ],
+    "seeds": [],
+    "bundle_version": 2,
+    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+  }
+}
