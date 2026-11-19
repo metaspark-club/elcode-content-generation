@@ -49,25 +49,14 @@ def _fixture(operation_type: str) -> dict[str, object]:
     )
 
 
-def _envelope(
+def result_envelope(
     record: OperationRecord,
     status: OperationStatus,
-    provenance: Mapping[str, object] | None = None,
+    provenance: Mapping[str, object],
 ) -> dict[str, object]:
     request = record.request
     result = {key: deepcopy(request[key]) for key in IDENTITY_FIELDS if key in request}
     input_data = cast(Mapping[str, object], request["input"])
-    # Failure/cancellation provenance must not depend on fixture I/O succeeding.
-    result_provenance: dict[str, object] = {
-        "nodes": [],
-        "models": [],
-        "seeds": [],
-        "bundle_version": 1,
-        "content_hash": sha256(b"stub-0").hexdigest(),
-    }
-    if provenance is not None:
-        result_provenance.update(deepcopy(provenance))
-    result_provenance["pipeline_version"] = "stub-0"
     if "snapshot_id" not in request:
         context = cast(Mapping[str, object], request["context"])
         result["snapshot_content_hash"] = context["content_hash"]
@@ -75,16 +64,36 @@ def _envelope(
         operation_id=record.operation_id,
         language=input_data["language"],
         status=status,
-        stage="stub" if status == "succeeded" else record.stage,
-        progress=(
-            {"done": 1, "total": 1}
-            if status == "succeeded"
-            else {"done": record.progress.done, "total": record.progress.total}
-        ),
+        stage=record.stage,
+        progress={"done": record.progress.done, "total": record.progress.total},
         warnings=deepcopy(record.warnings),
         needs_input=deepcopy(record.needs_input),
-        provenance=result_provenance,
+        provenance=deepcopy(dict(provenance)),
     )
+    return result
+
+
+def _envelope(
+    record: OperationRecord,
+    status: OperationStatus,
+    provenance: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    # Failure/cancellation provenance must not depend on fixture I/O succeeding.
+    result = result_envelope(
+        record,
+        status,
+        {
+            "nodes": [],
+            "models": [],
+            "seeds": [],
+            "bundle_version": 1,
+            "content_hash": sha256(b"stub-0").hexdigest(),
+            **(provenance or {}),
+            "pipeline_version": "stub-0",
+        },
+    )
+    if status == "succeeded":
+        result.update(stage="stub", progress={"done": 1, "total": 1})
     return result
 
 

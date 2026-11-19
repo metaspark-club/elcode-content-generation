@@ -5,7 +5,7 @@ at startup, not on import."""
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response
@@ -47,6 +47,7 @@ def create_app(
     *,
     store: OperationStore | None = None,
     executor_factory: ExecutorFactory | None = None,
+    pipelines: Mapping[str, Pipeline] | None = None,
 ) -> FastAPI:
     configure_logging()
     settings = settings if settings is not None else get_settings()
@@ -98,10 +99,14 @@ def create_app(
                     sink = PostgresProvenanceSink(provenance_engine)
                 else:
                     sink = InMemoryProvenanceSink()
-                pipelines: dict[str, Pipeline] = dict.fromkeys(STUB_PIPELINES, _stub_pipeline)
+                runner_pipelines: dict[str, Pipeline] = dict.fromkeys(
+                    STUB_PIPELINES, _stub_pipeline
+                )
+                if pipelines is not None:
+                    runner_pipelines.update(pipelines)
                 operation_runner = OperationRunner(
                     operation_store,
-                    pipelines,
+                    runner_pipelines,
                     RunnerConfig(workers=settings.runner_workers),
                     provenance_sink=sink,
                 )
