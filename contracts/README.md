@@ -25,6 +25,8 @@ These are vendored JSON Schema 2020-12 drafts for issue #43. They are not the pu
 
 `input_hash` covers logical data, not transport URLs. Fixture digests are SHA-256 of compact UTF-8 JSON with sorted keys and non-ASCII characters left unescaped. The snapshot digest omits `content_hash`; the request digest hashes an object containing `operation_type`, `brand_id`, the supplied revision pins, `content_hash` (the snapshot digest even when referenced by ID), and `input`. Request IDs are not hashed. Cross-language canonicalization still needs agreement.
 
+- **Proposed vs missing (#46):** `proposed_keys` lists doc 13 keys whose values are present but proposed, not confirmed by the brand (decision #11). They are usable; renderers may flag them. `missing_context` lists real gaps only.
+
 ## Runtime checks (not expressible in JSON Schema)
 
 Single-document validation is not an acceptance check. Some local constraints could also be approximated in schema; the following rules are deferred to runtime in this draft:

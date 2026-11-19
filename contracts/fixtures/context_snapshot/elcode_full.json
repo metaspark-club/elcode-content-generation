@@ -2034,7 +2034,8 @@
     ]
   },
   "template_catalogue_version": "templates_elcode_v1",
-  "missing_context": [
+  "missing_context": [],
+  "proposed_keys": [
     "exemplars",
     "p.constraints.competitor_policy",
     "p.constraints.people_privacy",
@@ -2133,5 +2134,5 @@
     "voice_anchors"
   ],
   "learned_rules": [],
-  "content_hash": "a521d4cdef443b87e2d62b1f772297985c4ce6aa22d235dfbb1af2525076c5cd"
+  "content_hash": "fd05eef817cdb176cc6b4848ce49711d975936df613b590194d08b9ca11800f7"
 }

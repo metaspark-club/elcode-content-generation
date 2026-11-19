@@ -782,7 +782,12 @@
               "maximum": 100
             }
           },
-          "required": ["humor", "formality", "respect", "enthusiasm"],
+          "required": [
+            "humor",
+            "formality",
+            "respect",
+            "enthusiasm"
+          ],
           "additionalProperties": false
         },
         "s5.tone.extra_dials": {
@@ -1593,6 +1598,15 @@
         "minLength": 1
       },
       "uniqueItems": true
+    },
+    "proposed_keys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Doc 13 keys (same path style as missing_context) whose values are present but PROPOSED, not yet confirmed by the brand (decision #11: 'with proposed values marked'). Distinct from missing_context: a proposed value is usable but renderers may flag it; a missing key is a gap."
     },
     "learned_rules": {
       "type": "array",
