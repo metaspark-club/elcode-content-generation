@@ -24,8 +24,8 @@ class _Candidate(_Boundary):
     title: str
     hook: str
     caption: str
-    cta: str
-    cta_id: str
+    cta: str | None
+    cta_id: str | None
     hashtags: list[str]
     claims_used: list[_Claim]
     assumptions: list[str]
@@ -56,13 +56,17 @@ class CaptionCandidate:
     title: str
     hook: str
     caption: str
-    cta: str
-    cta_id: str
+    cta: str | None
+    cta_id: str | None
     hashtags: tuple[str, ...]
     claims_used: tuple[ClaimUse, ...]
     assumptions: tuple[str, ...]
     language: str
     char_count: int
+
+    def __post_init__(self) -> None:
+        if (self.cta is None) != (self.cta_id is None):
+            raise ValueError("cta and cta_id must both be null or both non-null")
 
     @classmethod
     def from_dict(cls, value: object) -> Self:
