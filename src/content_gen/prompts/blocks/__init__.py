@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from types import MappingProxyType
+from typing import Unpack
 
 from .brand import (
     audience,
@@ -13,7 +14,7 @@ from .brand import (
     positioning,
     voice,
 )
-from .core import Rendered, Renderer, RenderInput, Selection
+from .core import Rendered, Renderer, RenderInput, RenderOptions, Selection
 from .missing import missing_context
 from .retrieved import (
     assets,
@@ -51,6 +52,6 @@ RENDERERS: Mapping[str, Renderer] = MappingProxyType(
 )
 
 
-def render(block_ref: str, inp: RenderInput) -> Rendered:
+def render(block_ref: str, inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     """Render exactly the requested version; unknown refs deliberately raise KeyError."""
-    return RENDERERS[block_ref](inp)
+    return RENDERERS[block_ref](inp, **options)

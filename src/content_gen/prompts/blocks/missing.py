@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from typing import Unpack
 
-from .core import Context, Rendered, RenderInput, mapping, records, sequence, strings
+from .core import Context, Rendered, RenderInput, RenderOptions, mapping, records, sequence, strings
 
 # Object fields without array indexes still need their property paths grouped.
 _OBJECT_FIELDS = (
@@ -101,8 +102,8 @@ def _status(ctx: Context, key: str, paths: set[str]) -> str:
     return "missing"
 
 
-def missing_context(inp: RenderInput) -> Rendered:
-    ctx = Context(inp)
+def missing_context(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
+    ctx = Context(inp, options)
     gaps = set(strings(ctx.get("missing_context"))) | set(ctx.proposed)
     for key, value in ctx.fields.items():
         gaps.update(_empty_paths(value, key))

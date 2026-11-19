@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from html import escape
 from itertools import pairwise
 from types import MappingProxyType
-from typing import cast
+from typing import Protocol, TypedDict, Unpack, cast
 
 from content_gen.prompts.untrusted import UntrustedKind, wrap_untrusted
 
@@ -37,6 +37,7 @@ class Selection:
     platform: str = "instagram"
     brief: str = ""
     fact_ids: tuple[str, ...] | None = None
+    passage_ids: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,24 @@ class Rendered:
     version: str
     text: str
     aliases: Mapping[str, str]
+    removable: int = 0
+    fact_dependencies: frozenset[str] = frozenset()
+    removable_fact_ids: tuple[str, ...] = ()
 
 
-Renderer = Callable[[RenderInput], Rendered]
+class RenderOptions(TypedDict, total=False):
+    variant: str | None
+    max_recent: int
+    max_exemplars: int
+    max_learned: int
+    max_facts: int
+    max_voc: int
+    max_hooks: int
+    selected_facts_only: bool
+
+
+class Renderer(Protocol):
+    def __call__(self, inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered: ...
 
 
 def mapping(value: object) -> Mapping[str, object]:
@@ -96,6 +112,11 @@ def check_selection(inp: RenderInput) -> None:
         ids = {str(fact.get("fact_id")) for fact in records(inp.snapshot.get("fact_ledger"))}
         if set(inp.selection.fact_ids) - ids:
             raise ValueError("Unknown fact_ids in snapshot")
+    if inp.selection.passage_ids is not None:
+        candidates = mapping(inp.snapshot.get("retrieval_candidates"))
+        ids = {str(item["passage_id"]) for item in records(candidates.get("passages"))}
+        if set(inp.selection.passage_ids) - ids:
+            raise ValueError("Unknown passage_ids in snapshot")
 
 
 def fact_aliases(inp: RenderInput) -> dict[str, str]:
@@ -138,8 +159,14 @@ def dial_words(value: int, left: str, right: str) -> str:
     return f"strongly {right}"
 
 
+def always_on(fact: Mapping[str, object]) -> bool:
+    return fact.get("always_on") is True or any(
+        key.startswith("p.constraints.legal") for key in strings(fact.get("linked_fields"))
+    )
+
+
 class Context:
-    def __init__(self, inp: RenderInput) -> None:
+    def __init__(self, inp: RenderInput, options: RenderOptions | None = None) -> None:
         check_selection(inp)
         self.inp = inp
         self.fields = mapping(inp.snapshot.get("fields"))
@@ -151,22 +178,27 @@ class Context:
         denied = {str(fact["fact_id"]) for fact in all_facts if not eligible(fact)}
         self.withheld = [fact for fact in all_facts if str(fact["fact_id"]) in denied]
         # One selected eligible set drives both ledger lines and every citation.
+        options = options or {}
         chosen = inp.selection.fact_ids
-        self.facts = tuple(
-            fact
-            for fact in ledger
-            if str(fact["fact_id"]) not in denied
-            and eligible(fact)
-            and (
-                chosen is None
-                or fact["fact_id"] in chosen
-                or fact.get("always_on") is True
-                or any(
-                    key.startswith("p.constraints.legal")
-                    for key in strings(fact.get("linked_fields"))
-                )
+        public = {str(fact["fact_id"]): fact for fact in ledger if fact["fact_id"] not in denied}
+        pinned = [fact for fact in public.values() if always_on(fact)]
+        limit = options.get("max_facts")
+        selected_only = options.get("selected_facts_only", False)
+        if limit is None and not selected_only:
+            self.facts = tuple(
+                fact
+                for real_id, fact in public.items()
+                if chosen is None or real_id in chosen or always_on(fact)
             )
-        )
+        else:
+            ranking = chosen if chosen is not None else (() if selected_only else tuple(public))
+            ranked = [
+                public[real_id]
+                for real_id in dict.fromkeys(ranking)
+                if real_id in public and not always_on(public[real_id])
+            ]
+            self.facts = (*ranked[:limit], *pinned)
+        self.fact_dependencies: set[str] = set()
         self.public_ids = frozenset(str(fact["fact_id"]) for fact in self.facts)
         self.allocations = {real_id: display for real_id, display in self.fact_ids.items()}
         for key, prefix, id_key in (
@@ -220,7 +252,11 @@ class Context:
         return self.annotate(text, path).render()
 
     def supports(self, ids: Iterable[str]) -> bool:
-        return set(ids) <= self.public_ids
+        requested = set(ids)
+        if not requested <= self.public_ids:
+            return False
+        self.fact_dependencies.update(requested)
+        return True
 
     def allowed(self, path: str) -> bool:
         match = re.match(r"(.+?\[\d+\])", path)
@@ -322,7 +358,15 @@ class Context:
             return ""
         return " ".join(f"[{self.reference(real_id)}]" for real_id in real_ids)
 
-    def finish(self, name: str, lines: Iterable[BlockLine], **attrs: str) -> Rendered:
+    def finish(
+        self,
+        name: str,
+        lines: Iterable[BlockLine],
+        *,
+        removable: int = 0,
+        removable_fact_ids: tuple[str, ...] = (),
+        **attrs: str,
+    ) -> Rendered:
         attributes = "".join(
             f' {key}="{escape(value, quote=True)}"' for key, value in sorted(attrs.items())
         )
@@ -338,15 +382,16 @@ class Context:
             if display not in known:
                 raise ValueError(f"Unresolvable display id: {display}")
             self.aliases[display] = known[display]
-        if any(
-            known[display] not in self.public_ids for display in re.findall(r"\[(F-\d+)\]", body)
-        ):
+        if not self.supports(known[display] for display in re.findall(r"\[(F-\d+)\]", body)):
             raise ValueError("Fact citation is not in the rendered ledger")
         return Rendered(
             name,
             VERSION,
             f"<{name}{attributes}>\n{body}\n</{name}>",
             MappingProxyType(dict(self.aliases)),
+            removable,
+            frozenset(self.fact_dependencies),
+            removable_fact_ids,
         )
 
 

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from content_gen.ports.model import ChatMessage
 
+from .blocks import Rendered
 from .core_rules import CORE_RULES_V1, FINAL_REMINDER
 from .registry import PromptVersion
 
@@ -69,7 +70,7 @@ class PromptAssemblyError(ValueError):
 @dataclass(frozen=True, slots=True)
 class PromptParts:
     prompt: PromptVersion  # locked prompt file: its system_text is platform-written, static
-    blocks: Mapping[str, str]  # block name -> rendered block text (from prompts.blocks)
+    blocks: Mapping[str, Rendered]
     task: str
     output_schema: Mapping[str, object]
 
@@ -87,11 +88,11 @@ def _system_text(prompt: PromptVersion) -> str:
     return system
 
 
-def _ordered(blocks: Mapping[str, str]) -> Sequence[str]:
+def _ordered(blocks: Mapping[str, Rendered]) -> Sequence[str]:
     unknown = sorted(set(blocks) - BRAND_BLOCKS)
     if unknown:
         raise PromptAssemblyError(f"unknown prompt blocks: {', '.join(unknown)}")
-    return [blocks[name].strip() for name in (*STATIC_ORDER, *DYNAMIC_ORDER) if name in blocks]
+    return [blocks[name].text for name in (*STATIC_ORDER, *DYNAMIC_ORDER) if name in blocks]
 
 
 def assemble(parts: PromptParts) -> list[ChatMessage]:

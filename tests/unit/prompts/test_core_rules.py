@@ -7,6 +7,7 @@ import pytest
 
 from content_gen.contracts import validate_payload
 from content_gen.prompts.assemble import PromptAssemblyError, PromptParts, assemble
+from content_gen.prompts.blocks import Rendered
 from content_gen.prompts.core_rules import CORE_RULES_HASH, CORE_RULES_V1, FINAL_REMINDER
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.untrusted import (
@@ -54,7 +55,10 @@ def _parts(
 ) -> PromptParts:
     return PromptParts(
         prompt=prompt or _prompt(),
-        blocks=BLOCKS if blocks is None else blocks,
+        blocks={
+            name: Rendered(name, "1.0.0", text, {})
+            for name, text in (BLOCKS if blocks is None else blocks).items()
+        },
         task="Return two angles.",
         output_schema=SCHEMA,
     )
