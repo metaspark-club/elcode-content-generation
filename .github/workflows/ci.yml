@@ -13,6 +13,13 @@ jobs:
   gates:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: {POSTGRES_USER: content_gen, POSTGRES_PASSWORD: content_gen, POSTGRES_DB: content_gen_test}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U content_gen" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -23,6 +30,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
       - name: Gates (ruff format, ruff check, mypy --strict, pytest)
+        env:
+          CONTENT_GEN_TEST_DATABASE_URL: postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen_test
         run: bash scripts/gates.sh
 
   docker:
