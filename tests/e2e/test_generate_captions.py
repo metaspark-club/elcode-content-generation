@@ -111,12 +111,11 @@ def _assert_bloom_isolation(result: dict[str, object]) -> None:
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#66: run the operation through the real transport, runner, and graph with fake ports."""
+    from content_gen.adapters.fakes import FixtureContextPort
     from content_gen.operations.generate_captions import (
         CaptionOperationDeps,
         make_generate_captions_pipeline,
     )
-
-    from content_gen.adapters.fakes import FixtureContextPort
 
     snapshot = load_snapshot(row.snapshot)
     request = cast(
