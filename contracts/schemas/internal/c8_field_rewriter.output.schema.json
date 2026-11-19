@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c8_field_rewriter.output.schema.json",
+  "title": "C8 field rewriter model output",
+  "description": "INTERNAL — not an app contract. The raw C8 model answer: exactly three options in the shape of the rewrite_caption_field option, plus warnings. fact_id values are display aliases (F-###) until code maps them.",
+  "type": "object",
+  "properties": {
+    "options": {
+      "type": "array",
+      "items": {
+        "$ref": "../operations/rewrite_caption_field.result.schema.json#/$defs/option"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "../common/defs.schema.json#/$defs/warning"
+      }
+    }
+  },
+  "required": ["options", "warnings"],
+  "additionalProperties": false
+}
