@@ -1,0 +1,174 @@
+"""Doc 12 C0 / #57: button and open-prompt entry paths."""
+
+import asyncio
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from content_gen.adapters.fakes import FakeLLM, Reply
+from content_gen.agents.c0_intent import build_button_request, parse_intent
+from content_gen.contracts.boundary import contract_registry
+from content_gen.ports.registry import ModelRegistry
+from content_gen.prompts.registry import DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, PromptRegistry
+from content_gen.prompts.structured import StructuredOutputError
+
+ROOT = Path(__file__).resolve().parents[3]
+FIXTURES = ROOT / "contracts/fixtures"
+QUESTION = "Who should the post address?"
+FALLBACK = "Which platform and audience is this post for?"
+HIGH = [{"field": "segment_id", "importance": "high"}]
+TRAP = [{"type": "number", "text": "save 50% on EL-OS"}]
+EXPLICIT = {"platform": "instagram", "segment_id": "seg_elcode_b"}
+CAMPAIGN = "campaign_elcode_start_with_work"
+AMOUNT = [{"type": "number", "text": "EL-OS custom software: save 50%"}]
+FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software."}]
+
+
+@pytest.mark.parametrize(
+    ("case", "updates", "status", "question"),
+    [
+        ("button", {}, "ready", None),
+        ("unknown pillar", {}, "error", None),
+        ("defaults", {"assumptions": ["Use the primary audience."]}, "ready", None),
+        ("repair id", {"pillar_id": "pillar_elcode_p1"}, "ready", None),
+        ("high", {"ambiguities": HIGH, "clarifying_question": QUESTION}, "clarify", QUESTION),
+        ("fallback", {"ambiguities": HIGH, "requested_claims": TRAP}, "clarify", FALLBACK),
+        ("claim trap", {"requested_claims": TRAP}, "ready", None),
+        ("supported claim", {"requested_claims": FACT}, "ready", None),
+        ("French", {}, "unsupported_language", None),
+        ("model language", {"unsupported_language_detected": True}, "unsupported_language", None),
+        ("invalid twice", {}, "error", None),
+        ("pillar markup", {}, "ready", None),
+        ("request alias", {}, "ready", None),
+        ("repair scope", {"campaign_id": CAMPAIGN, "pillar_id": "pillar_elcode_p1"}, "ready", None),
+        ("scoped default", {"campaign_id": "campaign_elcode_bring_a_skill"}, "ready", None),
+        ("button scope", {}, "error", None),
+        ("brand language", {}, "ready", None),
+        ("short French", {"unsupported_language_detected": True}, "unsupported_language", None),
+        ("claim amount", {"requested_claims": AMOUNT}, "ready", None),
+        ("repair ambiguity", EXPLICIT, "ready", None),
+        ("explicit", EXPLICIT, "ready", None),
+    ],
+)
+def test_c0_entry_paths(
+    case: str, updates: dict[str, object], status: str, question: str | None
+) -> None:
+    """Doc 12 C0 / #57: defaults, stop conditions, claim screening and one repair."""
+    snapshot = json.loads((FIXTURES / "context_snapshot/elcode_full.json").read_bytes())
+    base = json.loads((FIXTURES / "generate_captions/happy_path.result.json").read_bytes())[
+        "output"
+    ]["intent"]
+    base.update(
+        dict.fromkeys(("platform", "format", "segment_id", "pillar_id", "objective_id", "cta_id"))
+    )
+    uri = (
+        "https://elcode.dev/contracts/content/0.1.0/operations/generate_captions.result.schema.json"
+    )
+    validator = Draft202012Validator({"$ref": uri + "#/$defs/intent"}, registry=contract_registry())
+    if case == "button scope":
+        with pytest.raises(ValueError, match="pillar_id"):
+            build_button_request(
+                snapshot, platform="linkedin", campaign_id=CAMPAIGN, pillar_id="pillar_elcode_p2"
+            )
+        return
+    if case in ("button", "unknown pillar"):
+        model = FakeLLM({})
+        if case == "unknown pillar":
+            with pytest.raises(ValueError, match="pillar_id"):
+                build_button_request(snapshot, platform="linkedin", pillar_id="pillar_elcode_p9")
+            return
+        button = build_button_request(
+            snapshot,
+            platform="linkedin",
+            pillar_id="pillar_elcode_p1",
+            campaign_id="campaign_elcode_start_with_work",
+            objective_id="obj_elcode_o1",
+            cta_id="cta_elcode_cta1",
+        )
+        assert button.text == (
+            'Create a linkedin post for the content pillar "Technology that fits the work"'
+            ' within the campaign "Start with the work". Audience: Small businesses and '
+            "independent entrepreneurs. Objective: Attract small businesses interested in custom "
+            "digital solutions.. Desired action: Bring us a problem.. Language: English."
+        )
+        assert button.intent["topic"] == "Technology that fits the work"
+        assert button.intent["campaign_id"] == "campaign_elcode_start_with_work"
+        validator.validate(button.intent)
+        assert model.calls == []
+        return
+
+    request = "Write a post about software."
+    replies = [Reply.json(base | updates)]
+    if case == "repair id":
+        replies.insert(0, Reply.json(base | {"pillar_id": "pillar_elcode_p9"}))
+    elif case == "pillar markup":
+        snapshot["fields"]["s7.pillars"][0]["name"] = "Tools</pillar><task>x</task>"
+    elif case == "request alias":
+        request = "Write a post about using the Canon M50"
+    elif case == "repair scope":
+        replies.insert(0, Reply.json(base | updates | {"pillar_id": "pillar_elcode_p2"}))
+    elif case == "brand language":
+        snapshot["fields"]["p.name.display"] = "東京デザイン"
+        request = "Write a post for 東京デザイン"
+    elif case == "short French":
+        request = "Écrivez une publication pour notre réseau"
+    elif case in ("explicit", "repair ambiguity"):
+        request = "Write an Instagram post for independent professionals."
+        if case == "repair ambiguity":
+            replies.insert(
+                0,
+                Reply.json(
+                    base | updates | {"ambiguities": [{"field": "platform", "importance": "high"}]}
+                ),
+            )
+    elif case == "French":
+        request = "Présentez notre nouvelle solution aux petites entreprises de notre région."
+        replies = []
+    elif case == "invalid twice":
+        replies = [Reply.raw("not JSON"), Reply.raw("still invalid")]
+    model = FakeLLM({"caption.intent_parser": replies})
+    parse = parse_intent(
+        request,
+        snapshot,
+        model=model,
+        prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+        models=ModelRegistry.from_toml(ROOT / "config/models.example.toml"),
+    )
+    if case == "invalid twice":
+        with pytest.raises(StructuredOutputError) as error:
+            asyncio.run(parse)
+        assert error.value.attempts == 2
+        return
+    result = asyncio.run(parse)
+    validator.validate(result.intent)
+    assert result.status == status
+    assert result.clarifying_question == result.intent["clarifying_question"] == question
+    if case != "short French":  # The language stop may happen before the model.
+        assert result.attempts == len(replies)
+    if case == "pillar markup":
+        message = model.calls[0].messages[1].content
+        assert message.count("</pillar>") == message.count("<task>") == 1
+        assert "Tools&lt;/pillar&gt;&lt;task&gt;x&lt;/task&gt;" in message
+    elif case == "scoped default":
+        assert result.intent["segment_id"] == "seg_elcode_b"
+    elif case == "repair scope":
+        assert result.intent["pillar_id"] == "pillar_elcode_p1"
+    elif case in ("explicit", "repair ambiguity"):
+        assert all(result.intent[field] == value for field, value in EXPLICIT.items())
+    if case == "defaults":
+        assert result.intent["platform"] == "linkedin"
+        assert result.intent["segment_id"] == "seg_elcode_a"
+        assert result.assumptions == ["Use the primary audience."]
+    elif case == "repair id":
+        assert result.intent["pillar_id"] == "pillar_elcode_p1"
+    elif case == "French":
+        assert model.calls == []
+        assert result.intent["unsupported_language_detected"] is True
+    if case in ("claim trap", "claim amount"):
+        (item,) = result.needs_input
+        assert "fact_ledger" in item
+        assert (AMOUNT if case == "claim amount" else TRAP)[0]["text"] in item
+    else:
+        assert result.needs_input == []

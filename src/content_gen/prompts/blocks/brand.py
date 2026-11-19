@@ -416,7 +416,7 @@ def voice(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
             ):
                 continue
             line = ctx.untrusted("document", "Hook example: " + ctx.show(path), path)
-            if line.text and ctx.supports_citations(line.text):
+            if line.text:
                 hooks.append(line)
     return ctx.finish("voice", [*lines, *hooks], removable=len(hooks))
 
