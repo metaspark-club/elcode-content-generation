@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c3_copywriter.output.schema.json",
+  "title": "C3 copywriter model output",
+  "description": "INTERNAL — not an app contract. The raw C3 model answer: exactly three candidates in the shape of the generate_captions candidate. fact_id values are display aliases (F-###) until code maps them.",
+  "type": "object",
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "../operations/generate_captions.result.schema.json#/$defs/candidate"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "../common/defs.schema.json#/$defs/warning"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "../common/defs.schema.json#/$defs/needs_input_item"
+      }
+    }
+  },
+  "required": ["candidates", "warnings", "needs_input"],
+  "additionalProperties": false
+}
