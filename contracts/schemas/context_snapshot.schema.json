@@ -968,7 +968,8 @@
                 "minLength": 1
               },
               "hex": {
-                "$ref": "common/defs.schema.json#/$defs/hex_colour"
+                "$ref": "common/defs.schema.json#/$defs/hex_colour",
+                "description": "Optional: a package may name a colour without a hex value (decision #11 sparse package). A missing hex is reported in missing_context; renderers write the named colour plus its hex when present (decision #32)."
               },
               "role": {
                 "enum": [
@@ -988,7 +989,6 @@
             },
             "required": [
               "name",
-              "hex",
               "role"
             ],
             "additionalProperties": false
