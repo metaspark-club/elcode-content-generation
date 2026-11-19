@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from itertools import pairwise
 from types import MappingProxyType
-from typing import Protocol, TypedDict, Unpack, cast
+from typing import Literal, Protocol, TypedDict, Unpack, cast
 
 from content_gen.prompts.untrusted import UntrustedKind, neutralize, wrap_untrusted
 
@@ -20,12 +20,21 @@ class FactScopeError(ValueError):
     """A citation or required ledger row cannot be supplied safely."""
 
 
+@dataclass(frozen=True, slots=True)
+class CandidateRow:
+    display_id: str
+    real_id: str
+    kind: Literal["fact", "passage", "asset"]
+    selectable: bool
+
+
 @dataclass(frozen=True)
 class Line:
     text: str
     proposed: bool = False
     final: bool = False  # XML-escaped untrusted payload; never rewrite it.
     option_alias: str | None = None  # Identifies this option row, never a mention in its text.
+    candidates: tuple[CandidateRow, ...] = ()
 
     def render(self) -> str:
         return self.text + (" (proposed)" if self.proposed else "")
@@ -66,6 +75,7 @@ class Rendered:
     fact_dependencies: frozenset[str] = frozenset()
     removable_fact_ids: tuple[str, ...] = ()
     selectable_aliases: frozenset[str] = frozenset()
+    candidates: tuple[CandidateRow, ...] = ()
 
 
 class RenderOptions(TypedDict, total=False):
@@ -417,9 +427,11 @@ class Context:
         rendered_lines = []
         alias_sources = []
         selectable = set[str]()
+        candidates: list[CandidateRow] = []
         for item in lines:
             line = item if isinstance(item, Line) else Line(item)
             if line.text and (line.final or not self.blocked_text(line.text)):
+                candidates.extend(line.candidates)
                 if line.final:  # wrap_untrusted already escaped it; its data cannot cite facts.
                     rendered_lines.append(line.text)
                 else:
@@ -455,6 +467,7 @@ class Context:
             frozenset(self.fact_dependencies),
             removable_fact_ids,
             frozenset(selectable),
+            tuple(candidates),
         )
 
 

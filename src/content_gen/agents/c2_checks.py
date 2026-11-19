@@ -1,62 +1,44 @@
 """Bind C2 picks to candidates actually emitted by the budgeted renderers."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal
-from xml.etree import ElementTree
 
-from content_gen.prompts.blocks.core import Rendered, eligible, mapping, records, strings
+from content_gen.prompts.blocks.core import CandidateRow, Rendered, mapping, records
 
 
-@dataclass(frozen=True, slots=True)
-class Candidate:
-    real_id: str
-    kind: Literal["fact", "passage", "asset"]
-    selectable: bool
-
-
-def candidate_index(
-    blocks: Mapping[str, Rendered], snapshot: Mapping[str, object]
-) -> dict[str, Candidate]:
+def unique_candidates(snapshot: Mapping[str, object]) -> dict[str, list[Mapping[str, object]]]:
+    """Retain the first occurrence in retrieval order; never choose between conflicting records."""
     retrieved = mapping(snapshot["retrieval_candidates"])
-    facts = records(snapshot["fact_ledger"]) + records(retrieved.get("facts"))
-    denied = {str(f["fact_id"]) for f in facts if not eligible(f)}
-    # The full ledger's aliases include its exclusion note: those ids can be
-    # rejected, but must never be selected. Truncated facts have no row.
-    index = {
-        alias: Candidate(real_id, "fact", real_id not in denied)
-        for alias, real_id in blocks["fact_ledger"].aliases.items()
-        if alias.startswith("F-")
-    }
-    # Only direct wrapper attributes are ids. A locator, description or quoted
-    # tag inside an escaped payload cannot introduce a candidate.
-    for block, tag, groups, key in (
-        ("evidence", "untrusted_evidence", ("passages",), "passage_id"),
-        ("assets", "untrusted_document", ("photos", "logos"), "asset_id"),
+    seen: dict[str, tuple[str, Mapping[str, object]]] = {}
+    groups: dict[str, list[Mapping[str, object]]] = {}
+    for group, key in (
+        ("facts", "fact_id"),
+        ("passages", "passage_id"),
+        ("photos", "asset_id"),
+        ("logos", "asset_id"),
     ):
-        displayed = {
-            el.attrib["id"] for el in ElementTree.fromstring(blocks[block].text).findall(tag)
-        }
-        for group in groups:
-            for item in records(retrieved.get(group)):
-                real_id = str(item[key])
-                if real_id not in displayed:
-                    continue
-                if real_id in index:
-                    raise ValueError(f"Ambiguous C2 candidate id: {real_id}")
-                if group == "passages":
-                    # The evidence renderer withholds unsafe passages before wrapping.
-                    index[real_id] = Candidate(real_id, "passage", True)
-                else:
-                    flags = strings(item.get("flags"))
-                    allowed = "minors_possible" not in flags and (
-                        "consent_needed" not in flags or item.get("people_consent") == "yes"
-                    )
-                    index[real_id] = Candidate(real_id, "asset", allowed)
+        groups[group] = []
+        for record in records(retrieved.get(group)):
+            real_id = str(record[key])
+            if real_id in seen:
+                if seen[real_id] != (group, record):
+                    raise ValueError(f"Conflicting C2 candidate id: {real_id}")
+                continue
+            seen[real_id] = (group, record)
+            groups[group].append(record)
+    return groups
+
+
+def candidate_index(blocks: Mapping[str, Rendered]) -> dict[str, CandidateRow]:
+    index: dict[str, CandidateRow] = {}
+    for block in blocks.values():
+        for row in block.candidates:
+            if row.display_id in index and index[row.display_id] != row:
+                raise ValueError(f"Ambiguous C2 display id: {row.display_id}")
+            index[row.display_id] = row
     return index
 
 
-def selection_errors(value: dict[str, object], index: Mapping[str, Candidate]) -> list[str]:
+def selection_errors(value: dict[str, object], index: Mapping[str, CandidateRow]) -> list[str]:
     """Run after schema validation (which enforces the count, roles and reason length)."""
     errors: list[str] = []
     seen: set[str] = set()
@@ -73,7 +55,9 @@ def selection_errors(value: dict[str, object], index: Mapping[str, Candidate]) -
             if group == "rejected":
                 continue
             if not candidate.selectable:
-                errors.append(f"Cannot select withheld or flagged candidate: {display}")
+                errors.append(
+                    f"Cannot select non-retrieved, withheld or flagged candidate: {display}"
+                )
             role = item["role"]
             if (role == "visual" and candidate.kind != "asset") or (
                 role == "proof" and candidate.kind == "asset"

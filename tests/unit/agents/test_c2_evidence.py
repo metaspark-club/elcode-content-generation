@@ -43,37 +43,50 @@ _FIVE = (*_THREE, pick("F-001"), pick("passage_elcode_04"))
 _GOOD = selection(*_THREE)
 _UNKNOWN = selection(pick("passage_elcode_18"))  # supplied but beyond the displayed five
 _EMPTY = selection(gap="No relevant material.")
+_PRIVATE = "Internal bonuses depend on quarterly margins."
 
 
 @pytest.mark.parametrize(
-    ("script", "expected_facts", "expected_passages"),
+    ("case", "script", "expected_facts", "expected_passages"),
     [
-        pytest.param([_GOOD], (_FACT,), (_PASSAGE,), id="valid-mixed-selection"),
-        pytest.param(
+        ("valid-mixed-selection", [_GOOD], (_FACT,), (_PASSAGE,)),
+        ("withheld-brief", [_GOOD], (_FACT,), (_PASSAGE,)),
+        ("pinned-not-retrieved", [selection(pick("F-013")), _GOOD], (_FACT,), (_PASSAGE,)),
+        (
+            "duplicate-passage",
+            [selection(pick("F-002", "proof"), pick("passage_elcode_01"), pick(_PHOTO, "visual"))],
+            (_FACT,),
+            ("passage_elcode_01",),
+        ),
+        ("hidden-id-in-prose", [_UNKNOWN, _GOOD], (_FACT,), (_PASSAGE,)),
+        ("rendered-id-collision", [_GOOD], (_FACT,), (_PASSAGE + "\u0001",)),
+        (
+            "consent-not-recorded",
+            [selection(pick("asset_elcode_photo_08_d16", "visual")), _GOOD],
+            (_FACT,),
+            (_PASSAGE,),
+        ),
+        (
+            "seven-then-five",
             [selection(*_FIVE, pick("F-009"), pick("F-008")), selection(*_FIVE)],
             (_FACT, "fact_elcode_001"),
             (_PASSAGE, "passage_elcode_04"),
-            id="seven-then-five",
         ),
-        pytest.param([_UNKNOWN, _GOOD], (_FACT,), (_PASSAGE,), id="unknown-id"),
-        pytest.param([selection(pick("F-002", "visual")), _GOOD], (_FACT,), (_PASSAGE,), id="role"),
-        pytest.param(
+        ("unknown-id", [_UNKNOWN, _GOOD], (_FACT,), (_PASSAGE,)),
+        ("role", [selection(pick("F-002", "visual")), _GOOD], (_FACT,), (_PASSAGE,)),
+        (
+            "minors-possible-even-with-consent",
             [selection(pick("asset_elcode_photo_08_d15", "visual")), _GOOD],
             (_FACT,),
             (_PASSAGE,),
-            id="minors-possible-even-with-consent",
         ),
-        pytest.param(
-            [selection(*_THREE, rejected="F-002"), _GOOD],
-            (_FACT,),
-            (_PASSAGE,),
-            id="duplicate",
-        ),
-        pytest.param([_EMPTY], (), (), id="empty-with-gap"),
-        pytest.param([_UNKNOWN, _UNKNOWN], None, (), id="invalid-twice"),
+        ("duplicate", [selection(*_THREE, rejected="F-002"), _GOOD], (_FACT,), (_PASSAGE,)),
+        ("empty-with-gap", [_EMPTY], (), ()),
+        ("invalid-twice", [_UNKNOWN, _UNKNOWN], None, ()),
     ],
 )
 def test_select_evidence(
+    case: str,
     script: list[dict[str, object]],
     expected_facts: tuple[str, ...] | None,
     expected_passages: tuple[str, ...],
@@ -85,7 +98,31 @@ def test_select_evidence(
     fixture = json.loads(
         (_ROOT / "tests/fixtures/retrieval/elcode_full/modular_software.json").read_bytes()
     )
-    snapshot["retrieval_candidates"] = fixture["retrieval_candidates"]
+    candidates = snapshot["retrieval_candidates"] = fixture["retrieval_candidates"]
+    passages = candidates["passages"]
+    if case == "withheld-brief":
+        snapshot["fact_ledger"].append(
+            {
+                **snapshot["fact_ledger"][0],
+                "fact_id": "fact_private",
+                "statement": _PRIVATE,
+                "public_use": "no",
+            }
+        )
+        fixture["brief"] = _PRIVATE
+    elif case == "pinned-not-retrieved":
+        fact = next(f for f in snapshot["fact_ledger"] if f["fact_id"] == "fact_elcode_013")
+        fact["linked_fields"].append("p.constraints.legal.disclaimers")
+        candidates["facts"] = [f for f in candidates["facts"] if f["fact_id"] != fact["fact_id"]]
+    elif case == "duplicate-passage":
+        passages.insert(1, dict(passages[0]))  # must not displace the fifth distinct passage
+    elif case == "hidden-id-in-prose":
+        passages[0]["text"] += " See passage_elcode_18."
+    elif case == "rendered-id-collision":
+        passages[0]["passage_id"] += "\u0001"
+        passages[5]["passage_id"] = _PASSAGE
+    elif case == "consent-not-recorded":
+        candidates["photos"][1]["people_consent"] = "not_applicable"
     brief = {
         "central_message": fixture["brief"],
         "pillar_id": "pillar_elcode_p1",
@@ -110,11 +147,12 @@ def test_select_evidence(
         "warnings": [],
         "needs_input": [],
     }
+    model = FakeLLM({"caption.evidence_selector": [Reply.json(value) for value in script]})
     invocation = select_evidence(
         brief,
         snapshot,
         platform="linkedin",
-        model=FakeLLM({"caption.evidence_selector": [Reply.json(value) for value in script]}),
+        model=model,
         prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
         models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
     )
@@ -124,12 +162,22 @@ def test_select_evidence(
         assert error.value.attempts == 2
         return
     result = asyncio.run(invocation)
+    message = model.calls[0].messages[1].content
+    if case == "withheld-brief":
+        assert _PRIVATE not in message
+        assert "<brief>\n<untrusted_note>" in message
+    elif case == "pinned-not-retrieved":
+        assert "F-013 [offer]" in message
+    elif case == "hidden-id-in-prose":
+        assert "See passage_elcode_18." in message
     assert result.attempts == len(script)
     assert result.fact_ids == expected_facts
     assert result.passage_ids == expected_passages
     assert result.asset_ids == ((_PHOTO,) if expected_facts else ())
     expected = (
-        [pick(_FACT, "proof"), pick(_PASSAGE), pick(_PHOTO, "visual")] if expected_facts else []
+        [pick(_FACT, "proof"), pick(expected_passages[0]), pick(_PHOTO, "visual")]
+        if expected_facts
+        else []
     )
     if len(expected_facts) == 2:
         expected.extend([pick("fact_elcode_001"), pick("passage_elcode_04")])
