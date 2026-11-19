@@ -67,7 +67,8 @@ ROWS = (
     Row("unknown-snapshot", error="invalid_input"),  # #66: scoped snapshot lookup, no fallback.
     Row("regenerate"),  # #66: C3 gets previous proposals and the user's revision.
     # #66 / Doc 12 C0: English only, with no model call on unsupported language.
-    Row("unsupported-language", request_text=FRENCH, language="fr", error="unsupported_language"),
+    # The contract admits only language "en"; C0 code detects French text with no model call.
+    Row("unsupported-language", request_text=FRENCH, error="unsupported_language"),
     Row("clarify", request_text=CLARIFY_REQUEST),  # #66: C0 clarification is a successful result.
     # Doc 12 C4/C7: fail after the lint budget rather than returning a single proposal.
     Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="output_invalid"),
@@ -198,6 +199,13 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             assert len(previous) == 3
             request["request_id"] = f"{request['request_id']}_revision"
             data.update(previous_candidates=previous, revision_instructions=REVISION)
+        if row.name == "brand-mismatch":
+            # The API rejects a mismatched inline context before an operation exists.
+            rejected = client.post("/v1/operations", json=request)
+            assert rejected.status_code == 422, rejected.text
+            assert "invalid_input" in rejected.text
+            assert not model.calls
+            return
         result = _submit(client, request)
     model.assert_exhausted()
 
