@@ -1,0 +1,186 @@
+"""Deterministic report aggregation, previous-run comparison and confined output."""
+
+import json
+import re
+from datetime import UTC, datetime
+from pathlib import Path
+from statistics import mean
+
+from pydantic import BaseModel, ConfigDict
+
+from content_gen.evals.runner import CaseRun
+
+
+class Aggregate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    count: int
+    mean: float
+    pass_rate: float | None
+
+
+class MetricDelta(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mean_delta: float | None
+    pass_rate_delta: float | None
+
+
+class Diff(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    metrics: dict[str, MetricDelta]
+    regressions: list[str]
+    improvements: list[str]
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    set: str
+    backend: str
+    started_at: str
+    cases: list[CaseRun]
+    aggregates: dict[str, Aggregate]
+    diff: Diff | None
+
+
+def _aggregates(cases: list[CaseRun]) -> dict[str, Aggregate]:
+    metrics = sorted({score.metric for case in cases for score in case.metrics})
+    aggregates: dict[str, Aggregate] = {}
+    for metric in metrics:
+        rows = [score for case in cases for score in case.metrics if score.metric == metric]
+        passes = [float(row.passed) for row in rows if row.passed is not None]
+        aggregates[metric] = Aggregate(
+            count=len(rows),
+            mean=mean(row.value for row in rows),
+            pass_rate=mean(passes) if passes else None,
+        )
+    return aggregates
+
+
+def _difference(current: Report, previous: Report) -> Diff:
+    deltas: dict[str, MetricDelta] = {}
+    for metric in sorted(current.aggregates.keys() | previous.aggregates.keys()):
+        now = current.aggregates.get(metric)
+        before = previous.aggregates.get(metric)
+        deltas[metric] = MetricDelta(
+            mean_delta=now.mean - before.mean if now is not None and before is not None else None,
+            pass_rate_delta=(
+                now.pass_rate - before.pass_rate
+                if now is not None
+                and before is not None
+                and now.pass_rate is not None
+                and before.pass_rate is not None
+                else None
+            ),
+        )
+    old_cases = {case.id: case.passed for case in previous.cases}
+    return Diff(
+        metrics=deltas,
+        regressions=sorted(
+            case.id for case in current.cases if old_cases.get(case.id) is True and not case.passed
+        ),
+        improvements=sorted(
+            case.id for case in current.cases if old_cases.get(case.id) is False and case.passed
+        ),
+    )
+
+
+def _cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def _number(value: float | None) -> str:
+    return "-" if value is None else f"{value:.4f}"
+
+
+def render_markdown(report: Report) -> str:
+    passed = sum(case.passed for case in report.cases)
+    lines = [
+        f"# Eval: {_cell(report.set)} ({report.backend})",
+        "",
+        f"{passed}/{len(report.cases)} cases passed.",
+        "",
+        "## Metrics",
+        "",
+        "| Metric | Count | Mean | Pass rate | Delta mean | Delta pass rate |",
+        "| --- | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for metric, aggregate in sorted(report.aggregates.items()):
+        delta = report.diff.metrics.get(metric) if report.diff is not None else None
+        lines.append(
+            f"| {_cell(metric)} | {aggregate.count} | {_number(aggregate.mean)} | "
+            f"{_number(aggregate.pass_rate)} | {_number(delta.mean_delta if delta else None)} | "
+            f"{_number(delta.pass_rate_delta if delta else None)} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Cases",
+            "",
+            "| Case | Status | Result | Metrics |",
+            "| --- | --- | --- | --- |",
+        ]
+    )
+    for case in report.cases:
+        metrics = "; ".join(
+            f"{row.metric}={_number(row.value)}"
+            + (" (pass)" if row.passed is True else " (fail)" if row.passed is False else "")
+            + (f" [{row.note}]" if row.note else "")
+            for row in case.metrics
+        )
+        lines.append(
+            f"| {_cell(case.id)} | {_cell(case.status)} | {'PASS' if case.passed else 'FAIL'} | "
+            f"{_cell(metrics)} |"
+        )
+    lines.extend(["", "## Changes", ""])
+    if report.diff is None:
+        lines.append("No previous run.")
+    else:
+        lines.extend(
+            [
+                "Pass -> fail: " + (", ".join(map(_cell, report.diff.regressions)) or "none"),
+                "",
+                "Fail -> pass: " + (", ".join(map(_cell, report.diff.improvements)) or "none"),
+            ]
+        )
+    return "\n".join(lines) + "\n"
+
+
+def write_report(
+    *, set_name: str, backend: str, started_at: datetime, cases: list[CaseRun], runs_dir: Path
+) -> Report:
+    """All artifacts stay under runs_dir, including when existing directories are symlinks."""
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", set_name) is None:
+        raise ValueError("Unsafe eval set name")
+    if started_at.tzinfo is None:
+        raise ValueError("started_at must be timezone-aware")
+    root = runs_dir.resolve()
+    directory = root / set_name
+    stamp = started_at.astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    output = directory / stamp
+    if not output.resolve().is_relative_to(root):
+        raise ValueError("Report path escapes runs-dir")
+    previous_paths = sorted(directory.glob("*/report.json"))
+    previous = (
+        Report.model_validate_json(previous_paths[-1].read_text("utf-8"))
+        if previous_paths
+        else None
+    )
+    report = Report(
+        set=set_name,
+        backend=backend,
+        started_at=started_at.astimezone(UTC).isoformat(),
+        cases=cases,
+        aggregates=_aggregates(cases),
+        diff=None,
+    )
+    if previous is not None:
+        report.diff = _difference(report, previous)
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "report.json").write_text(
+        json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True) + "\n", "utf-8"
+    )
+    (output / "report.md").write_text(render_markdown(report), "utf-8")
+    return report

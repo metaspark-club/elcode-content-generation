@@ -18,6 +18,9 @@ dependencies = [
     "referencing>=0.35",
 ]
 
+[project.scripts]
+evals = "content_gen.evals.cli:main"
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",

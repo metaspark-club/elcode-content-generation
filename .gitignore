@@ -23,6 +23,7 @@ build/
 
 # Eval outputs
 evals/reports/
+evals/runs/
 
 # OS / editors
 .DS_Store
