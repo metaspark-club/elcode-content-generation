@@ -1,0 +1,7 @@
+{
+  "example": [
+    {"kind": "json", "body": {"answer": "scripted"}},
+    {"kind": "raw", "text": "{\"answer\":"},
+    {"kind": "timeout"}
+  ]
+}
