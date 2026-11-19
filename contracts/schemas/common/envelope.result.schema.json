@@ -58,6 +58,10 @@
     "output": {
       "type": "object"
     },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
+    },
     "warnings": {
       "type": "array",
       "items": {

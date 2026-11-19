@@ -110,6 +110,12 @@ class ClarifyResult1(BaseModel):
     ]
     progress: defs_schema.Progress
     output: dict[str, Any] | None = None
+    injection_suspected: Annotated[
+        bool | None,
+        Field(
+            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
+        ),
+    ] = None
     warnings: list[defs_schema.Warning]
     needs_input: list[defs_schema.NeedsInputItem]
     provenance: defs_schema.Provenance
@@ -173,6 +179,12 @@ class ClarifyResult2(BaseModel):
     ]
     progress: defs_schema.Progress
     output: dict[str, Any] | None = None
+    injection_suspected: Annotated[
+        bool | None,
+        Field(
+            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
+        ),
+    ] = None
     warnings: list[defs_schema.Warning]
     needs_input: list[defs_schema.NeedsInputItem]
     provenance: defs_schema.Provenance
