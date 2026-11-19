@@ -48,10 +48,10 @@ class _EndpointConfig(_StrictConfig):
     alias: str
     kind: Literal["text", "vision"]
     base_url: str
-    model_name: str
+    model_name: str = Field(min_length=1, pattern=r"\S")
     supports_guided_json: bool
     supports_reasoning: bool
-    timeout_s: float
+    timeout_s: float = Field(gt=0, allow_inf_nan=False)
 
 
 class _AgentConfig(_StrictConfig):
@@ -71,6 +71,7 @@ class _Config(_StrictConfig):
 def _check_url(alias: str, base_url: str) -> None:
     try:
         url = urlsplit(base_url)
+        _ = url.port  # raises ValueError for a malformed port such as "localhost:bad"
         if url.scheme in {"http", "https"} and url.hostname:
             return
     except ValueError as exc:

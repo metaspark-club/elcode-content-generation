@@ -57,6 +57,11 @@ def _load(tmp_path: Path, config: str) -> ModelRegistry:
         pytest.param(
             _TEXT.replace("http://", "ftp://"), "base_url must be an HTTP(S) URL", id="url-scheme"
         ),
+        pytest.param(
+            _TEXT.replace("localhost:8001", "localhost:bad"),
+            "base_url must be an HTTP(S) URL",
+            id="url-port",
+        ),
         pytest.param(_TEXT + _C1 + "temperature = 2.1\n", "temperature", id="sampling-range"),
     ],
 )
@@ -76,9 +81,9 @@ def test_load_errors(tmp_path: Path, config: str, error: str) -> None:
             + "\n"
             + _TEXT.replace("text-main", "text-alt").replace("text-model", "alt-model")
             + _C1
-            + 'model_alias = "text-alt"\ntemperature = 0.2\n',
+            + 'model_alias = "text-alt"\ntemperature = 0.0\n',
             "C1",
-            replace(_CALL, model_alias="text-alt", model_name="alt-model", temperature=0.2),
+            replace(_CALL, model_alias="text-alt", model_name="alt-model", temperature=0.0),
             id="partial-binding",
         ),
         pytest.param(
