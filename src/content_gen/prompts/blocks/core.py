@@ -25,6 +25,7 @@ class Line:
     text: str
     proposed: bool = False
     final: bool = False  # XML-escaped untrusted payload; never rewrite it.
+    option_alias: str | None = None  # Identifies this option row, never a mention in its text.
 
     def render(self) -> str:
         return self.text + (" (proposed)" if self.proposed else "")
@@ -64,6 +65,7 @@ class Rendered:
     removable: int = 0
     fact_dependencies: frozenset[str] = frozenset()
     removable_fact_ids: tuple[str, ...] = ()
+    selectable_aliases: frozenset[str] = frozenset()
 
 
 class RenderOptions(TypedDict, total=False):
@@ -74,6 +76,7 @@ class RenderOptions(TypedDict, total=False):
     max_facts: int
     max_voc: int
     max_hooks: int
+    include_hook_policy: bool
     selected_facts_only: bool
     pinned_fact_ids: frozenset[str]
 
@@ -413,6 +416,7 @@ class Context:
         )
         rendered_lines = []
         alias_sources = []
+        selectable = set[str]()
         for item in lines:
             line = item if isinstance(item, Line) else Line(item)
             if line.text and (line.final or not self.blocked_text(line.text)):
@@ -422,6 +426,8 @@ class Context:
                     safe = neutralize(line.render())
                     rendered_lines.append(safe)
                     alias_sources.append(safe)
+                    if line.option_alias is not None:
+                        selectable.add(line.option_alias)
         body = "\n".join(rendered_lines) or "none supplied"
         trusted = "\n".join(alias_sources)
         if not self.supports_citations(trusted):
@@ -448,6 +454,7 @@ class Context:
             removable,
             frozenset(self.fact_dependencies),
             removable_fact_ids,
+            frozenset(selectable),
         )
 
 

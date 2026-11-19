@@ -7,6 +7,7 @@ from typing import Unpack
 from .core import (
     BlockLine,
     Context,
+    Line,
     Rendered,
     RenderInput,
     RenderOptions,
@@ -21,7 +22,9 @@ def fact_ledger(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         "selected_facts_only", False
     )
     ctx = Context(inp, {**options, "selected_facts_only": selected_only})
-    lines = list(ctx.ledger_rows.values())
+    lines: list[BlockLine] = [
+        Line(row, option_alias=ctx.reference(real_id)) for real_id, row in ctx.ledger_rows.items()
+    ]
     excluded: list[str] = []
     if not selected_only:
         withheld_ids = {str(fact["fact_id"]) for fact in ctx.withheld}
