@@ -1,7 +1,7 @@
 """Run C9 as one cancellable stage and return only contract-validated output."""
 
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from typing import Literal, Protocol
 
@@ -18,6 +18,7 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
+from content_gen.prompts.untrusted import detect_instructions
 
 
 class _Validated(Protocol):
@@ -98,6 +99,16 @@ async def run_clarify(
         inp = ClarifyInput.model_validate(raw)
     except (ContractViolation, ValidationError):
         return failure("invalid_input", "Invalid clarification request")
+    findings = tuple(
+        finding.warning()
+        for ref, text in (
+            ("ambiguity", inp.ambiguity),
+            ("request", inp.context.request),
+            ("comment", inp.context.comment),
+            ("design_summary", inp.context.design_summary),
+        )
+        if text is not None and (finding := detect_instructions(ref, text))
+    )
     try:
         result = await deps.call(
             ctx,
@@ -105,7 +116,11 @@ async def run_clarify(
             lambda model: clarify(inp, model=model, prompts=deps.prompts, models=deps.models),
         )
     except StructuredOutputError as exc:
-        return failure("output_invalid", str(exc))
-    if not output_validator("clarify").is_valid(result.value):
-        return failure("output_invalid", "Invalid clarification output")
-    return ClarifyResult("ready", result.value)
+        outcome = failure("output_invalid", str(exc))
+    else:
+        outcome = (
+            ClarifyResult("ready", result.value)
+            if output_validator("clarify").is_valid(result.value)
+            else failure("output_invalid", "Invalid clarification output")
+        )
+    return replace(outcome, injection_suspected=bool(findings), warnings=findings)
