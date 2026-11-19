@@ -11,11 +11,18 @@ from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import records, strings
 from content_gen.prompts.core_rules import FINAL_REMINDER
 from content_gen.prompts.registry import PromptRegistry
-from content_gen.prompts.semantic import not_english
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.views import compile_context
 
-from .c0_checks import Options, intent_schema, intent_validator, missing_claims
+from .c0_checks import (
+    Options,
+    intent_schema,
+    intent_validator,
+    missing_claims,
+    unsupported_request_language,
+)
+
+_FALLBACK = "Which platform and audience is this post for?"
 
 
 @dataclass(frozen=True)
@@ -70,8 +77,7 @@ def build_button_request(
     cta_id: str | None = None,
 ) -> ButtonRequest:
     options = Options.from_snapshot(snapshot)
-    segment_id = options.default_segment if segment_id is None else segment_id
-    selection = dict(
+    selection: dict[str, object] = dict(
         platform=platform,
         pillar_id=pillar_id,
         campaign_id=campaign_id,
@@ -79,12 +85,14 @@ def build_button_request(
         objective_id=objective_id,
         cta_id=cta_id,
     )
+    if not options.apply_defaults(selection):
+        raise ValueError("No in-scope platform or segment for button request")
     if errors := options.errors(selection):
         raise ValueError("; ".join(errors))
     labels = options.labels
     pillar = labels["pillar_id"][pillar_id]
     campaign = f' within the campaign "{labels["campaign_id"][campaign_id]}"' if campaign_id else ""
-    segment = labels["segment_id"][segment_id] if segment_id else "none"
+    segment = labels["segment_id"][str(selection["segment_id"])]
     objective = labels["objective_id"][objective_id] if objective_id else "none"
     action = labels["cta_id"][cta_id] if cta_id else "none"
     text = (
@@ -105,7 +113,7 @@ async def parse_intent(
     models: ModelRegistry,
 ) -> C0Result:
     options = Options.from_snapshot(snapshot)
-    if not_english({"request": request_text}):
+    if unsupported_request_language(request_text, snapshot):
         intent = _base_intent(options, "Unsupported language")
         intent["unsupported_language_detected"] = True
         intent_validator().validate(intent)
@@ -137,24 +145,22 @@ async def parse_intent(
         messages,
         schema,
         guided=models.endpoint(call.model_alias).supports_guided_json,
-        semantic=options.errors,
+        semantic=lambda intent: options.errors(intent, request_text),
     )
     intent = parsed.value
-    if intent["platform"] is None:
-        intent["platform"] = options.default_platform
-    if intent["segment_id"] is None:
-        intent["segment_id"] = options.default_segment
+    has_defaults = options.apply_defaults(intent)
 
     status: Status = "ready"
     question = None
     needs_input: list[str] = []
     if intent["unsupported_language_detected"]:
         status = "unsupported_language"
+    elif not has_defaults:
+        status = "clarify"
+        question = _FALLBACK
     elif any(row["importance"] == "high" for row in records(intent["ambiguities"])):
         status = "clarify"
-        question = str(
-            intent["clarifying_question"] or "Which platform and audience is this post for?"
-        )
+        question = str(intent["clarifying_question"] or _FALLBACK)
     else:
         needs_input = missing_claims(intent, snapshot)
     intent["clarifying_question"] = question

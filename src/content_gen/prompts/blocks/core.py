@@ -5,12 +5,11 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from html import escape
 from itertools import pairwise
 from types import MappingProxyType
 from typing import Protocol, TypedDict, Unpack, cast
 
-from content_gen.prompts.untrusted import UntrustedKind, wrap_untrusted
+from content_gen.prompts.untrusted import UntrustedKind, neutralize, wrap_untrusted
 
 VERSION = "1.0.0"
 _DISPLAY_ID = re.compile(r"\b(?:F-\d+|M\d+|CTA\d+|L-\d+)\b")
@@ -409,19 +408,27 @@ class Context:
         **attrs: str,
     ) -> Rendered:
         attributes = "".join(
-            f' {key}="{escape(value, quote=True)}"' for key, value in sorted(attrs.items())
+            f' {key}="{neutralize(value).replace(chr(34), "&quot;")}"'
+            for key, value in sorted(attrs.items())
         )
         rendered_lines = []
+        alias_sources = []
         for item in lines:
             line = item if isinstance(item, Line) else Line(item)
             if line.text and (line.final or not self.blocked_text(line.text)):
-                rendered_lines.append(line.render())
+                if line.final:  # wrap_untrusted already escaped it; its data cannot cite facts.
+                    rendered_lines.append(line.text)
+                else:
+                    safe = neutralize(line.render())
+                    rendered_lines.append(safe)
+                    alias_sources.append(safe)
         body = "\n".join(rendered_lines) or "none supplied"
-        if not self.supports_citations(body):
+        trusted = "\n".join(alias_sources)
+        if not self.supports_citations(trusted):
             raise FactScopeError("Fact citation is not in the rendered ledger")
         # Include aliases mentioned in source locators and exclusion notes too.
         known = {display: real_id for real_id, display in self.allocations.items()}
-        for display in _DISPLAY_ID.findall(body):
+        for display in _DISPLAY_ID.findall(trusted):
             if display not in known:
                 raise ValueError(f"Unresolvable display id: {display}")
             real_id = known[display]

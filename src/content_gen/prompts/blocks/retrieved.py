@@ -220,7 +220,7 @@ def evidence(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
             path,
             attrs={"id": str(item["passage_id"])},
         )
-        if not line.text or not ctx.supports_citations(line.text):
+        if not line.text:
             continue
         lines.append(line)
         if len(lines) == 5:
