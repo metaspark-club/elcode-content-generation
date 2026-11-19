@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+
+from content_gen.operations.models import OperationRecord
 from content_gen.operations.runner import (
     OperationRunner,
     Pipeline,
     RunnerConfig,
     StageContext,
 )
-
-from content_gen.operations.models import OperationRecord
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
 from content_gen.ports import ModelError
