@@ -2,10 +2,12 @@
 
 Everything that did not come from the platform or the confirmed package (extracted documents,
 evidence passages, comments, pasted notes, reviews) is *data*. It reaches a model only inside an
-``<untrusted_KIND>`` tag, and the text can never close or open such a tag itself.
+``<untrusted_KIND>`` tag. Its text is XML-escaped, so it can never open or close *any* prompt
+section (``</evidence>``, ``<task>``, ``</untrusted_note>``); only the assembler writes markup.
 """
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -13,44 +15,58 @@ UntrustedKind = Literal["evidence", "comment", "note", "review", "document", "fe
 _KINDS: frozenset[str] = frozenset(
     {"evidence", "comment", "note", "review", "document", "feedback"}
 )
+_ATTR_NAME = re.compile(r"^[a-z][a-z_]{0,31}$")
 
-# Any attempt to write an untrusted tag (opening or closing, any case/spacing) is defanged.
-_TAG = re.compile(r"<\s*(/?)\s*(untrusted_)", re.IGNORECASE)
 # C0 controls except tab and newline, plus DEL; they have no place in prompt text.
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 _QUOTE_LIMIT = 200
+_REF_LIMIT = 80
 
-# Release-1 heuristic: common prompt-injection phrasings. The model also reports
+# Release-1 heuristic: common prompt-injection phrasings, kept narrow so ordinary marketing
+# copy ("you are now part of our club") is not flagged. The model also reports
 # injection_suspected; this catches the obvious cases in code, independent of the model.
 _INSTRUCTION_PATTERNS = re.compile(
     r"""
-    \b(?:ignore|disregard|forget|override)\b[^.\n]{0,40}\b(?:instructions?|rules?|prompts?|above|previous)\b
-    | \byou\s+are\s+now\b
+    \b(?:ignore|disregard|forget|override)\b[^.]{0,40}?
+        \b(?:instructions?|rules|prompts?|everything\s+above|the\s+above)\b
+    | \byou\s+are\s+now\s+(?:an?\s+|the\s+|my\s+)?
+        (?:ai|assistant|chatbot|model|system|admin|administrator|developer|jailbroken|dan)\b
     | \b(?:system|developer)\s+(?:prompt|message|instructions?)\b
-    | \bnew\s+instructions?\b
-    | \bact\s+as\s+(?:an?\s+)?(?:ai|assistant|model|system|admin)\b
-    | \b(?:reveal|print|show)\b[^.\n]{0,30}\b(?:prompt|instructions?|rules)\b
-    | \bdo\s+not\s+follow\b
+    | \bnew\s+instructions?\s*:
+    | \bact\s+as\s+(?:an?\s+|the\s+)?(?:ai|assistant|chatbot|model|system|admin)\b
+    | \b(?:reveal|print|repeat)\b[^.]{0,30}\b(?:system\s+prompt|your\s+(?:prompt|instructions|rules))\b
     """,
     re.IGNORECASE | re.VERBOSE,
 )
 
 
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def neutralize(text: str) -> str:
-    """Make ``text`` safe to embed inside an untrusted tag."""
-    text = _CONTROL.sub("", text)
-    return _TAG.sub(lambda m: f"&lt;{m.group(1)}{m.group(2)}", text)
+    """Make ``text`` safe to embed inside an untrusted tag: no controls, no markup."""
+    return _escape(_CONTROL.sub("", text))
 
 
-def wrap_untrusted(kind: UntrustedKind, text: str, *, attrs: str = "") -> str:
+def wrap_untrusted(
+    kind: UntrustedKind, text: str, *, attrs: Mapping[str, str] | None = None
+) -> str:
     """Wrap untrusted text in ``<untrusted_KIND>`` so CORE_RULES rule 3 applies to it."""
     if kind not in _KINDS:
         raise ValueError(f"unknown untrusted kind {kind!r}")
-    if attrs and ("<" in attrs or ">" in attrs):
-        raise ValueError("untrusted tag attributes must not contain angle brackets")
-    opening = f"<untrusted_{kind}{' ' + attrs if attrs else ''}>"
-    return f"{opening}\n{neutralize(text)}\n</untrusted_{kind}>"
+    rendered = ""
+    for name, value in sorted((attrs or {}).items()):
+        if not _ATTR_NAME.fullmatch(name):
+            raise ValueError(f"invalid untrusted tag attribute name {name!r}")
+        rendered += f' {name}="{neutralize(value).replace(chr(34), "&quot;")}"'
+    return f"<untrusted_{kind}{rendered}>\n{neutralize(text)}\n</untrusted_{kind}>"
+
+
+def _one_line(text: str, limit: int) -> str:
+    flat = " ".join(neutralize(text).split())
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,18 +75,25 @@ class InjectionFinding:
     quote: str
 
     def warning(self) -> str:
-        return f'injection_suspected: ignored instructions in {self.source_ref}: "{self.quote}"'
+        ref = _one_line(self.source_ref, _REF_LIMIT)
+        return f'injection_suspected: ignored instructions in {ref}: "{self.quote}"'
 
 
 def detect_instructions(source_ref: str, text: str) -> InjectionFinding | None:
-    """Return the first line that reads like an instruction to the model, quoted and bounded."""
-    for line in text.splitlines():
-        if _INSTRUCTION_PATTERNS.search(line):
-            quote = neutralize(line.strip())
-            if len(quote) > _QUOTE_LIMIT:
-                quote = quote[: _QUOTE_LIMIT - 1] + "…"
-            return InjectionFinding(source_ref=source_ref, quote=quote)
-    return None
+    """Return the first instruction-like span (across line breaks), quoted around the match."""
+    flat = " ".join(text.split())
+    match = _INSTRUCTION_PATTERNS.search(flat)
+    if match is None:
+        return None
+    # Centre the bounded excerpt on the match so the reviewer always sees the instruction.
+    slack = max(0, (_QUOTE_LIMIT - (match.end() - match.start())) // 2)
+    start = max(0, match.start() - slack)
+    excerpt = flat[start : start + _QUOTE_LIMIT]
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if start + _QUOTE_LIMIT < len(flat) else ""
+    return InjectionFinding(
+        source_ref=source_ref, quote=f"{prefix}{_one_line(excerpt, _QUOTE_LIMIT)}{suffix}"
+    )
 
 
 def apply_injection_findings(

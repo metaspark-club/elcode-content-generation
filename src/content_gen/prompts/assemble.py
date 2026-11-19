@@ -1,6 +1,6 @@
 """Prompt assembly in the fixed doc 12 §1.3 order, with the §3.3 calling conventions.
 
-    SYSTEM   role + CORE_RULES + agent rules (static; no brand data)
+    SYSTEM   CORE_RULES + the locked prompt file's role and agent rules (static; no brand data)
     USER     static context blocks, dynamic context blocks, task, output spec, "Return JSON only."
 
 Brand data never goes in the system message, so system prompts stay identical across tenants and
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from content_gen.ports.model import ChatMessage
 
 from .core_rules import CORE_RULES_V1, FINAL_REMINDER
+from .registry import PromptVersion
 
 # Blocks whose content comes from the brand package or the request (doc 12 §2.2).
 BRAND_BLOCKS: frozenset[str] = frozenset(
@@ -38,8 +39,23 @@ BRAND_BLOCKS: frozenset[str] = frozenset(
         "user_request",
     }
 )
-# §1.3: static context (changes only with the package version) precedes dynamic context.
+# §1.3: static context (changes only with the package version) precedes dynamic context,
+# each in a fixed order; the user request (rank 3) sits directly above the task.
 STATIC_ORDER = ("brand_profile", "voice", "positioning", "audience", "fact_ledger", "constraints")
+DYNAMIC_ORDER = (
+    "pillar",
+    "campaign",
+    "channel_spec",
+    "visual_identity",
+    "learned_rules",
+    "exemplars",
+    "recent_posts",
+    "evidence",
+    "assets",
+    "missing_context",
+    "user_request",
+)
+assert set(STATIC_ORDER) | set(DYNAMIC_ORDER) == BRAND_BLOCKS
 
 # A closing tag means block *content* is embedded; mentioning a tag by name (as CORE_RULES
 # does with <fact_ledger>) is allowed.
@@ -52,15 +68,16 @@ class PromptAssemblyError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class PromptParts:
-    role: str
-    agent_rules: str
+    prompt: PromptVersion  # locked prompt file: its system_text is platform-written, static
     blocks: Mapping[str, str]  # block name -> rendered block text (from prompts.blocks)
     task: str
     output_schema: Mapping[str, object]
 
 
-def _system_text(role: str, agent_rules: str) -> str:
-    system = f"{role.strip()}\n\n{CORE_RULES_V1}\n\n{agent_rules.strip()}".rstrip()
+def _system_text(prompt: PromptVersion) -> str:
+    # Role and agent rules come only from the locked prompt file (never tenant data); CORE_RULES
+    # leads so the precedence rule is read first. The scan below is defence in depth.
+    system = f"{CORE_RULES_V1}\n\n{prompt.system_text.strip()}".rstrip()
     for match in _CLOSING_TAG.finditer(system):
         tag = match.group(1).lower()
         if tag in BRAND_BLOCKS or tag.startswith("untrusted_"):
@@ -74,16 +91,12 @@ def _ordered(blocks: Mapping[str, str]) -> Sequence[str]:
     unknown = sorted(set(blocks) - BRAND_BLOCKS)
     if unknown:
         raise PromptAssemblyError(f"unknown prompt blocks: {', '.join(unknown)}")
-    static = [name for name in STATIC_ORDER if name in blocks]
-    dynamic = sorted(n for n in blocks if n not in STATIC_ORDER and n != "user_request")
-    # The user request (rank 3) sits directly above the task, after all package context.
-    request = ["user_request"] if "user_request" in blocks else []
-    return [blocks[name].strip() for name in (*static, *dynamic, *request)]
+    return [blocks[name].strip() for name in (*STATIC_ORDER, *DYNAMIC_ORDER) if name in blocks]
 
 
 def assemble(parts: PromptParts) -> list[ChatMessage]:
     """Build [system, user] messages in the fixed order; the output spec is always last."""
-    system = _system_text(parts.role, parts.agent_rules)
+    system = _system_text(parts.prompt)
     schema = json.dumps(parts.output_schema, ensure_ascii=False, sort_keys=True, indent=1)
     sections = [
         *_ordered(parts.blocks),
