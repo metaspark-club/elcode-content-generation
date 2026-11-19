@@ -1,0 +1,74 @@
+"""Text and vision model interfaces (decisions #9 and #33)."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class ChatMessage:
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+@dataclass(frozen=True, slots=True)
+class ImageInput:
+    asset_id: str
+    s3_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    prompt_tokens: int
+    completion_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
+class ModelCall:
+    agent: str
+    prompt_ref: str
+    model_alias: str
+    model_name: str
+    temperature: float
+    top_p: float
+    max_tokens: int
+    seed: int | None
+    reasoning: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ModelResponse:
+    """Raw answer text, excluding reasoning; the caller validates and repairs it."""
+
+    content: str
+    usage: Usage
+    model_name: str
+    latency_ms: int
+    finish_reason: str
+
+
+class ModelError(Exception):
+    """Transport failure with retry guidance."""
+
+    def __init__(self, message: str, *, retryable: bool = False) -> None:
+        super().__init__(message)
+        self.retryable = retryable
+
+
+class ModelPort(Protocol):
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse: ...
+
+
+class VisionModelPort(Protocol):
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        images: Sequence[ImageInput],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse: ...
