@@ -83,6 +83,14 @@ llm_calls = Table(
     Column("status", Text, nullable=False),
     Column("error_code", Text),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("bundle_version", Integer),
+    Column("content_hash", Text),
+    Column("seed", BigInteger),
+    Column("input_hash", Text),
+    Column("attempt", Integer),
+    Column("schema_failures", Integer, nullable=False, server_default=text("0")),
+    Column("transport_attempt", Integer, nullable=False, server_default=text("1")),
+    Column("node", Text),
 )
 
 image_jobs = Table(

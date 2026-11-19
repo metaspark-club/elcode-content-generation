@@ -13,6 +13,11 @@ from types import MappingProxyType
 
 from content_gen.api.errors import ErrorCode
 from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, Progress, utc_now
+from content_gen.operations.provenance import (
+    InMemoryProvenanceSink,
+    ProvenanceRecorder,
+    ProvenanceSink,
+)
 from content_gen.operations.store import OperationStore
 from content_gen.operations.stubs import failure_result, finalize_result
 from content_gen.ports.model import ModelError
@@ -73,6 +78,7 @@ class StageContext:
     def __init__(self, store: OperationStore, record: OperationRecord) -> None:
         self._store = store
         self._record = record
+        self.provenance = ProvenanceRecorder(record.request)
 
     async def stage(self, name: str, done: int, total: int) -> None:
         """Persist a stage boundary and check cancellation on both sides of the write."""
@@ -98,11 +104,19 @@ Pipeline = Callable[[OperationRecord, StageContext], Awaitable[dict[str, object]
 
 class OperationRunner:
     def __init__(
-        self, store: OperationStore, pipelines: Mapping[str, Pipeline], config: RunnerConfig
+        self,
+        store: OperationStore,
+        pipelines: Mapping[str, Pipeline],
+        config: RunnerConfig,
+        *,
+        provenance_sink: ProvenanceSink | None = None,
     ) -> None:
         self._store = store
         self._pipelines = pipelines
         self._config = config
+        self._provenance_sink = (
+            provenance_sink if provenance_sink is not None else InMemoryProvenanceSink()
+        )
         self._queue: asyncio.Queue[str] = asyncio.Queue()
         self._scheduled: set[str] = set()
         self._workers: list[asyncio.Task[None]] = []
@@ -175,11 +189,28 @@ class OperationRunner:
         finalize_result(record, result)
         await asyncio.shield(self._start_terminal_write(record))
 
-    def _start_terminal_write(self, record: OperationRecord) -> asyncio.Task[None]:
-        task = asyncio.create_task(self._retry_terminal_write(record))
+    def _start_terminal_write(
+        self, record: OperationRecord, recorder: ProvenanceRecorder | None = None
+    ) -> asyncio.Task[None]:
+        task = asyncio.create_task(self._write_terminal(record, recorder))
         self._terminal_writes[record.operation_id] = task
         task.add_done_callback(lambda _: self._terminal_writes.pop(record.operation_id))
         return task
+
+    async def _write_terminal(
+        self, record: OperationRecord, recorder: ProvenanceRecorder | None
+    ) -> None:
+        await self._retry_terminal_write(record)
+        if recorder is not None and record.result is not None:
+            provenance = record.result.get("provenance")
+            if isinstance(provenance, Mapping):
+                try:
+                    await recorder.flush(record.operation_id, provenance, self._provenance_sink)
+                except Exception:
+                    logger.warning(
+                        "Could not flush model provenance",
+                        extra={"operation_id": record.operation_id},
+                    )
 
     async def _retry_terminal_write(self, record: OperationRecord) -> None:
         delay = min(self._config.terminal_write_base_delay_s, _TERMINAL_WRITE_MAX_DELAY_S)
@@ -229,45 +260,59 @@ class OperationRunner:
             await self._run_pipeline(record)
 
     def _finish_pipeline(
-        self, record: OperationRecord, child: asyncio.Task[dict[str, object]] | None
+        self,
+        record: OperationRecord,
+        child: asyncio.Task[dict[str, object]] | None,
+        recorder: ProvenanceRecorder | None = None,
     ) -> None:
         try:
             if record.cancel_requested:
                 raise OperationCancelled
             if child is None:
                 raise TimeoutError
-            finalize_result(record, child.result())
+            result = child.result()
         except OperationCancelled:
-            finalize_result(
-                record,
-                failure_result(
-                    record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-                ),
+            result = failure_result(
+                record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
             )
         except TimeoutError:
-            finalize_result(
-                record, failure_result(record, ErrorCode.TIMEOUT, "Operation exceeded its timeout")
-            )
+            result = failure_result(record, ErrorCode.TIMEOUT, "Operation exceeded its timeout")
         except ModelError:
-            finalize_result(
-                record, failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "Model unavailable")
-            )
+            result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "Model unavailable")
         except _InvalidStageNameError:
-            finalize_result(
-                record, failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid pipeline stage")
-            )
+            result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid pipeline stage")
         except (Exception, asyncio.CancelledError):
-            logger.exception("Internal pipeline error for operation %s", record.operation_id)
-            finalize_result(
-                record,
-                failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error"),
-            )
+            # Pipeline exceptions can include raw model output in validation diagnostics.
+            logger.error("Internal pipeline error", extra={"operation_id": record.operation_id})
+            result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error")
+
+        if recorder is None:
+            finalize_result(record, result)
+            return
+
+        def with_provenance(result: dict[str, object] | None) -> dict[str, object] | None:
+            provenance = result.get("provenance") if isinstance(result, dict) else None
+            if result is None or not isinstance(provenance, dict):
+                return result
+            return {
+                **result,
+                "provenance": {
+                    **provenance,
+                    **recorder.snapshot_provenance(),
+                    **recorder.result_provenance(),
+                },
+            }
+
+        if finalize_result(record, with_provenance(result)):
+            # Keep validated call data when the pipeline's output used an invalid envelope.
+            finalize_result(record, with_provenance(record.result))
 
     async def _run_pipeline(self, record: OperationRecord) -> None:
         loop = asyncio.get_running_loop()
         timeout = self._config.timeouts.get(record.operation_type)
         deadline = loop.time() + timeout if timeout is not None else float("inf")
         finished_at = float("inf")
+        ctx = StageContext(self._store, record)
 
         async def invoke() -> dict[str, object]:
             nonlocal finished_at
@@ -275,7 +320,7 @@ class OperationRunner:
                 if timeout is None:
                     raise RuntimeError("Missing operation timeout")
                 pipeline = self._pipelines[record.operation_type]
-                return await pipeline(record, StageContext(self._store, record))
+                return await pipeline(record, ctx)
             finally:
                 finished_at = loop.time()
 
@@ -287,8 +332,8 @@ class OperationRunner:
         except asyncio.CancelledError:
             if worker is not None and worker.cancelling():
                 if child.done() and finished_at < deadline:
-                    self._finish_pipeline(record, child)
-                    self._start_terminal_write(record)  # stop() will wait for this write.
+                    self._finish_pipeline(record, child, ctx.provenance)
+                    self._start_terminal_write(record, ctx.provenance)  # stop() waits for this.
                 else:
                     child.cancel()
                     await asyncio.gather(child, return_exceptions=True)
@@ -298,9 +343,9 @@ class OperationRunner:
             pass
 
         if finished_at < deadline:
-            self._finish_pipeline(record, child)
+            self._finish_pipeline(record, child, ctx.provenance)
         else:
             child.cancel()
             await asyncio.gather(child, return_exceptions=True)
-            self._finish_pipeline(record, None)
-        await asyncio.shield(self._start_terminal_write(record))
+            self._finish_pipeline(record, None, ctx.provenance)
+        await asyncio.shield(self._start_terminal_write(record, ctx.provenance))

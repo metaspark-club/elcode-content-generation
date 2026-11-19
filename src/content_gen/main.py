@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response
+from sqlalchemy import Engine, create_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
 from content_gen import __version__
@@ -22,12 +23,15 @@ from content_gen.api.errors import register_exception_handlers
 from content_gen.api.health import router as health_router
 from content_gen.api.operations import v1_router
 from content_gen.config import Settings, get_settings
+from content_gen.logging import configure_logging
 from content_gen.operations.executor import Executor, ExecutorFactory
 from content_gen.operations.models import OperationRecord
+from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceSink
 from content_gen.operations.runner import OperationRunner, Pipeline, RunnerConfig, StageContext
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import STUB_PIPELINES, StubError, failure_result, run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
+from content_gen.persistence.provenance import PostgresProvenanceSink
 
 
 async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
@@ -44,6 +48,7 @@ def create_app(
     store: OperationStore | None = None,
     executor_factory: ExecutorFactory | None = None,
 ) -> FastAPI:
+    configure_logging()
     settings = settings if settings is not None else get_settings()
     if settings.auth_disabled and settings.environment != "local":
         raise RuntimeError("auth_disabled is permitted only in environment=local")
@@ -79,11 +84,26 @@ def create_app(
                 operation_store = InMemoryOperationStore()
         app.state.operation_store = operation_store
         runner: OperationRunner | None = None
+        provenance_engine: Engine | None = None
         try:
             if executor_factory is None:
+                sink: ProvenanceSink
+                if settings.store_backend == "postgres":
+                    provenance_engine = create_engine(
+                        settings.database_url,
+                        pool_pre_ping=True,
+                        hide_parameters=True,
+                        connect_args={"options": "-c lock_timeout=5000 -c statement_timeout=15000"},
+                    )
+                    sink = PostgresProvenanceSink(provenance_engine)
+                else:
+                    sink = InMemoryProvenanceSink()
                 pipelines: dict[str, Pipeline] = dict.fromkeys(STUB_PIPELINES, _stub_pipeline)
                 operation_runner = OperationRunner(
-                    operation_store, pipelines, RunnerConfig(workers=settings.runner_workers)
+                    operation_store,
+                    pipelines,
+                    RunnerConfig(workers=settings.runner_workers),
+                    provenance_sink=sink,
                 )
                 runner = operation_runner
 
@@ -101,6 +121,8 @@ def create_app(
                 if runner is not None:
                     await runner.stop()
             finally:
+                if provenance_engine is not None:
+                    await asyncio.to_thread(provenance_engine.dispose)
                 if postgres is not None:
                     await asyncio.to_thread(postgres.close)
 
