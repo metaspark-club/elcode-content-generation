@@ -285,7 +285,6 @@
       "fact_elcode_007",
       "fact_elcode_008",
       "fact_elcode_009",
-      "fact_elcode_010",
       "fact_elcode_011",
       "fact_elcode_012",
       "fact_elcode_013",
@@ -391,19 +390,19 @@
     },
     "s5.samples.golden": [
       {
-        "sample_id": "sample_elcode_1",
+        "sample_id": "sample_elcode_full_1",
         "platform": "instagram",
         "text": "The tool should fit the work, not the other way round. What do you still do by hand because your tools don’t fit?",
         "reason": "A concrete contrast without a promise."
       },
       {
-        "sample_id": "sample_elcode_2",
+        "sample_id": "sample_elcode_full_2",
         "platform": "instagram",
         "text": "Start with the problem, then ask what skills it takes to solve it. A network, not just an agency.",
         "reason": "Collective and practical, with an earned signature line."
       },
       {
-        "sample_id": "sample_elcode_3",
+        "sample_id": "sample_elcode_full_3",
         "platform": "instagram",
         "text": "Picture a workflow you can change one piece at a time. What would you keep, and what would you replace?",
         "reason": "Plain language for modular thinking, without a licence claim."
@@ -411,7 +410,7 @@
     ],
     "s5.samples.offbrand": [
       {
-        "sample_id": "sample_elcode_4",
+        "sample_id": "sample_elcode_full_4",
         "platform": "instagram",
         "text": "Unlock unmatched synergy for your digital transformation.",
         "reason": "Generic and inflated; it neither names a problem nor demonstrates an idea."
@@ -787,7 +786,7 @@
           "seg_elcode_a"
         ],
         "topics": [
-          "Modular software"
+          "Modular software and attractions"
         ],
         "hooks": [
           "What would you keep if you could replace just one piece?"
@@ -967,18 +966,6 @@
       ]
     },
     {
-      "fact_id": "fact_elcode_010",
-      "statement": "ElCode believes people should own what they build.",
-      "type": "claim_of_belief",
-      "source": "user_statement",
-      "status": "confirmed",
-      "public_use": "yes",
-      "support_level": "stated",
-      "linked_fields": [
-        "s4.key_messages"
-      ]
-    },
-    {
       "fact_id": "fact_elcode_011",
       "statement": "ElCode believes talent deserves opportunity.",
       "type": "claim_of_belief",
@@ -1114,18 +1101,6 @@
         ]
       },
       {
-        "fact_id": "fact_elcode_010",
-        "statement": "ElCode believes people should own what they build.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s4.key_messages"
-        ]
-      },
-      {
         "fact_id": "fact_elcode_011",
         "statement": "ElCode believes talent deserves opportunity.",
         "type": "claim_of_belief",
@@ -1171,102 +1146,6 @@
         "support_level": "stated",
         "linked_fields": [
           "s3.segments"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_015",
-        "statement": "The network name is written ElCode, not Elcode or ELCODE.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.name.variants"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_016",
-        "statement": "The custom software name is written EL-OS.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.name.glossary"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_017",
-        "statement": "ElCode speaks as “we” and addresses the reader as “you”.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s5.pov"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_018",
-        "statement": "ElCode believes that connection creates possibilities.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s4.key_messages"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_019",
-        "statement": "ElCode believes alternatives are possible.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s4.key_messages"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_020",
-        "statement": "ElCode works on alternative digital systems and creative projects.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "p.offer.oneliner"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_021",
-        "statement": "ElCode invites small businesses and independent entrepreneurs to bring a problem or idea.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s3.segments"
-        ]
-      },
-      {
-        "fact_id": "fact_elcode_022",
-        "statement": "The ElCode palette is described as grey, black, orange and white.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated",
-        "linked_fields": [
-          "s6.colours"
         ]
       }
     ],
@@ -1875,8 +1754,8 @@
   },
   "exemplars": [
     {
-      "post_id": "post_elcode_sample_1",
-      "caption_revision_id": "cap_elcode_sample_1_r1",
+      "post_id": "post_elcode_full_1",
+      "caption_revision_id": "cap_elcode_full_1_r1",
       "platform": "instagram",
       "language": "en",
       "caption": "The tool should fit the work, not the other way round. What do you still do by hand because your tools don’t fit?",
@@ -1885,8 +1764,8 @@
       "pillar_id": "pillar_elcode_p1"
     },
     {
-      "post_id": "post_elcode_sample_2",
-      "caption_revision_id": "cap_elcode_sample_2_r1",
+      "post_id": "post_elcode_full_2",
+      "caption_revision_id": "cap_elcode_full_2_r1",
       "platform": "instagram",
       "language": "en",
       "caption": "Start with the problem, then ask what skills it takes to solve it. A network, not just an agency.",
@@ -1895,18 +1774,18 @@
       "pillar_id": "pillar_elcode_p3"
     },
     {
-      "post_id": "post_elcode_sample_3",
-      "caption_revision_id": "cap_elcode_sample_3_r1",
+      "post_id": "post_elcode_full_3",
+      "caption_revision_id": "cap_elcode_full_3_r1",
       "platform": "instagram",
       "language": "en",
-      "caption": "Picture a workflow you can change one piece at a time. What would you keep, and what would you replace?",
+      "caption": "Before replacing a tool, sketch the steps on paper. Which part would you change first, and what is already doing its job?",
       "polarity": "+",
       "reason": "Plain language for modular thinking, without a licence claim.",
       "pillar_id": "pillar_elcode_p2"
     },
     {
-      "post_id": "post_elcode_sample_4",
-      "caption_revision_id": "cap_elcode_sample_4_r1",
+      "post_id": "post_elcode_full_4",
+      "caption_revision_id": "cap_elcode_full_4_r1",
       "platform": "instagram",
       "language": "en",
       "caption": "Unlock unmatched synergy for your digital transformation.",
@@ -2009,14 +1888,14 @@
   "voice_anchors": {
     "golden": [
       {
-        "sample_id": "sample_elcode_1",
+        "sample_id": "sample_elcode_full_1",
         "platform": "instagram",
         "text": "The tool should fit the work, not the other way round. What do you still do by hand because your tools don’t fit?",
         "reason": "A concrete contrast without a promise.",
         "language": "en"
       },
       {
-        "sample_id": "sample_elcode_2",
+        "sample_id": "sample_elcode_full_2",
         "platform": "instagram",
         "text": "Start with the problem, then ask what skills it takes to solve it. A network, not just an agency.",
         "reason": "Collective and practical, with an earned signature line.",
@@ -2025,7 +1904,7 @@
     ],
     "off_brand": [
       {
-        "sample_id": "sample_elcode_4",
+        "sample_id": "sample_elcode_full_4",
         "platform": "instagram",
         "text": "Unlock unmatched synergy for your digital transformation.",
         "reason": "Generic and inflated; it neither names a problem nor demonstrates an idea.",
@@ -2034,7 +1913,12 @@
     ]
   },
   "template_catalogue_version": "templates_elcode_v1",
-  "missing_context": [],
+  "missing_context": [
+    "s3.segments[1].pains",
+    "s3.segments[2].pains",
+    "s4.offers",
+    "s7.pillars[1].topics"
+  ],
   "proposed_keys": [
     "exemplars",
     "p.constraints.competitor_policy",
@@ -2049,7 +1933,6 @@
     "s3.segments[1].priority",
     "s3.segments[2].motivations",
     "s3.segments[2].needs",
-    "s3.segments[2].pains",
     "s3.segments[2].priority",
     "s4.competitive_framing",
     "s4.ctas[0].audience",
@@ -2069,7 +1952,6 @@
     "s4.objectives[4]",
     "s4.objectives[5]",
     "s4.objectives[6]",
-    "s4.offers",
     "s4.promise",
     "s5.cta.library",
     "s5.hashtags",
@@ -2116,11 +1998,21 @@
     "s7.pillars[0].channels",
     "s7.pillars[0].ctas",
     "s7.pillars[0].hooks",
+    "s7.pillars[0].name",
+    "s7.pillars[0].purpose",
     "s7.pillars[0].tone_variant",
     "s7.pillars[0].topics",
     "s7.pillars[0].visual_treatment",
     "s7.pillars[0].weight",
-    "s7.pillars[1]",
+    "s7.pillars[1].audiences",
+    "s7.pillars[1].channels",
+    "s7.pillars[1].ctas",
+    "s7.pillars[1].hooks",
+    "s7.pillars[1].name",
+    "s7.pillars[1].purpose",
+    "s7.pillars[1].tone_variant",
+    "s7.pillars[1].visual_treatment",
+    "s7.pillars[1].weight",
     "s7.pillars[2].audiences",
     "s7.pillars[2].channels",
     "s7.pillars[2].ctas",
@@ -2134,5 +2026,5 @@
     "voice_anchors"
   ],
   "learned_rules": [],
-  "content_hash": "fd05eef817cdb176cc6b4848ce49711d975936df613b590194d08b9ca11800f7"
+  "content_hash": "f07b99b6f681ff90c25a153096a785ac0e774c5b392c33458ccfcda16c94ec0d"
 }

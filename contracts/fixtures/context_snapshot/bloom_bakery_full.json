@@ -86,7 +86,7 @@
         ]
       }
     ],
-    "p.offer.oneliner": "A neighbourhood bakery in Bristol for crusty loaves, flaky pastries and a Saturday box to share.",
+    "p.offer.oneliner": "A neighbourhood bakery in Bristol for crusty loaves, flaky pastries and a Saturday Box to share.",
     "p.purpose": "Make it easy to put good bread on a neighbour’s table.",
     "p.values": [
       {
@@ -853,96 +853,6 @@
         "status": "confirmed",
         "public_use": "yes",
         "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_011",
-        "statement": "Pastry selection may change between baking days.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_012",
-        "statement": "All Saturday Box pickups are in person; there is no delivery option for the box.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_013",
-        "statement": "Bloom sells whole loaves over the counter.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_014",
-        "statement": "Pastries are available individually at the counter.",
-        "type": "offer",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_015",
-        "statement": "A preorder is not reserved until Bloom replies to confirm it.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_016",
-        "statement": "The bakery does not accept orders through public comments.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_017",
-        "statement": "Staff can check the ingredient list for the current batch at the counter.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_018",
-        "statement": "Saturday Boxes are packed in card cartons.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_019",
-        "statement": "Bloom believes bread belongs on the table, not on a pedestal.",
-        "type": "claim_of_belief",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
-      },
-      {
-        "fact_id": "fact_bloom_020",
-        "statement": "Counter pastry availability can change over the course of the morning.",
-        "type": "policy",
-        "source": "user_statement",
-        "status": "confirmed",
-        "public_use": "yes",
-        "support_level": "stated"
       }
     ],
     "passages": [
@@ -1523,46 +1433,6 @@
         "people_consent": "not_applicable"
       },
       {
-        "asset_id": "asset_bloom_logo_wordmark_oat",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_oat_r1",
-        "description": "Wide Bloom Bakery wordmark. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_jam",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_jam_r1",
-        "description": "Wide Bloom Bakery wordmark. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_sage",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_sage_r1",
-        "description": "Wide Bloom Bakery wordmark. Sage Leaf for ingredient cards.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_wordmark_ink",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_wordmark_ink_r1",
-        "description": "Wide Bloom Bakery wordmark. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_rye",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_rye_r1",
-        "description": "Stacked Bloom Bakery lettering with wheat sprig. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
         "asset_id": "asset_bloom_logo_stack_oat",
         "kind": "logo",
         "source_revision_id": "src_bloom_logo_stack_oat_r1",
@@ -1571,98 +1441,10 @@
         "people_consent": "not_applicable"
       },
       {
-        "asset_id": "asset_bloom_logo_stack_jam",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_jam_r1",
-        "description": "Stacked Bloom Bakery lettering with wheat sprig. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_sage",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_sage_r1",
-        "description": "Stacked Bloom Bakery lettering with wheat sprig. Sage Leaf for ingredient cards.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_stack_ink",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_stack_ink_r1",
-        "description": "Stacked Bloom Bakery lettering with wheat sprig. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_rye",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_rye_r1",
-        "description": "Round Bloom Bakery counter badge. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_oat",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_oat_r1",
-        "description": "Round Bloom Bakery counter badge. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
         "asset_id": "asset_bloom_logo_badge_jam",
         "kind": "logo",
         "source_revision_id": "src_bloom_logo_badge_jam_r1",
         "description": "Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_sage",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_sage_r1",
-        "description": "Round Bloom Bakery counter badge. Sage Leaf for ingredient cards.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_badge_ink",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_badge_ink_r1",
-        "description": "Round Bloom Bakery counter badge. One-colour ink stamp for uncoated paper.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_rye",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_rye_r1",
-        "description": "Wheat sprig without lettering. Dark Rye on Oat Milk for light surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_oat",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_oat_r1",
-        "description": "Wheat sprig without lettering. Oat Milk for dark surfaces.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_jam",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_jam_r1",
-        "description": "Wheat sprig without lettering. Blackberry Jam for weekend packaging.",
-        "flags": [],
-        "people_consent": "not_applicable"
-      },
-      {
-        "asset_id": "asset_bloom_logo_sprig_sage",
-        "kind": "logo",
-        "source_revision_id": "src_bloom_logo_sprig_sage_r1",
-        "description": "Wheat sprig without lettering. Sage Leaf for ingredient cards.",
         "flags": [],
         "people_consent": "not_applicable"
       },
@@ -1698,11 +1480,11 @@
       "pillar_id": "pillar_bloom_p2"
     },
     {
-      "post_id": "post_bloom_sample_3",
-      "caption_revision_id": "cap_bloom_sample_3_r1",
+      "post_id": "post_bloom_recent_3",
+      "caption_revision_id": "cap_bloom_recent_3_r1",
       "platform": "instagram",
       "language": "en",
-      "caption": "There’s a moment before the shutters go up when the whole counter smells of butter. Come by and ask what’s on the tray today.",
+      "caption": "The first tray makes the shortest trip in the bakery.\n\nFrom the rack to the counter, still smelling of butter. Come by and ask what is on the tray today.",
       "polarity": "+",
       "reason": "An honest observation with a neighbourly invitation.",
       "pillar_id": "pillar_bloom_p3"
@@ -1836,5 +1618,5 @@
       "visual_description": "Close crop of the underside of a baked loaf."
     }
   ],
-  "content_hash": "9c4428289f2f1a8ea2c95974e8ce24f76a414119957b50bcdbf68aa8ccde7aeb"
+  "content_hash": "1ce416f2dda153da9590bbeda3fc866bf948c5a42bd09be95c1ebab24a8d7d93"
 }
