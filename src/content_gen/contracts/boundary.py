@@ -55,19 +55,31 @@ class ContractViolation(ValueError):  # noqa: N818
 
 
 @cache
-def _validators() -> dict[str, Draft202012Validator]:
+def _contract_schemas() -> dict[str, dict[str, object]]:
     # The vendored contracts live beside src/, independent of the caller's CWD.
     root = Path(__file__).resolve().parents[3] / "contracts"
     schemas: dict[str, dict[str, object]] = {
         path.relative_to(root).as_posix(): json.loads(path.read_text(encoding="utf-8"))
         for path in sorted((root / "schemas").rglob("*.schema.json"))
     }
+    return schemas
+
+
+@cache
+def contract_registry() -> Registry[Schema]:
+    """Return the shared offline registry of vendored contracts, indexed by $id."""
     # No retrieve callback: references resolve locally by $id, never over the network.
-    registry = Registry[Schema]().with_resources(
-        (str(schema["$id"]), Resource.from_contents(schema)) for schema in schemas.values()
+    return Registry[Schema]().with_resources(
+        (str(schema["$id"]), Resource.from_contents(schema))
+        for schema in _contract_schemas().values()
     )
+
+
+@cache
+def _validators() -> dict[str, Draft202012Validator]:
     return {
-        path: Draft202012Validator(schema, registry=registry) for path, schema in schemas.items()
+        path: Draft202012Validator(schema, registry=contract_registry())
+        for path, schema in _contract_schemas().items()
     }
 
 
