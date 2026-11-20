@@ -1,0 +1,52 @@
+{
+  "template_id": "template_headline_top_v1",
+  "version": "1.0.0",
+  "name": "Headline top",
+  "description": "Keep the upper text area and bottom action area calm, with the subject in the open middle below the headline.",
+  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
+  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 80},
+  "background_modes": ["generate", "asset"],
+  "preferred_background_mode": "generate",
+  "text_slots": [
+    {
+      "role": "tag", "required": false,
+      "bbox": {"x": 80, "y": 80, "w": 480, "h": 48},
+      "max_chars": 16, "max_lines": 1, "font_role": "body",
+      "font_size_min": 24, "font_size_max": 28, "line_height": 1.25,
+      "align": "left", "valign": "top"
+    },
+    {
+      "role": "headline", "required": true,
+      "bbox": {"x": 80, "y": 150, "w": 920, "h": 260},
+      "max_chars": 38, "max_lines": 2, "font_role": "headline",
+      "font_size_min": 64, "font_size_max": 96, "line_height": 1.1,
+      "align": "left", "valign": "top"
+    },
+    {
+      "role": "subhead", "required": false,
+      "bbox": {"x": 80, "y": 430, "w": 920, "h": 140},
+      "max_chars": 70, "max_lines": 2, "font_role": "body",
+      "font_size_min": 32, "font_size_max": 40, "line_height": 1.25,
+      "align": "left", "valign": "top"
+    },
+    {
+      "role": "cta", "required": false,
+      "bbox": {"x": 80, "y": 1150, "w": 560, "h": 100},
+      "max_chars": 24, "max_lines": 1, "font_role": "body",
+      "font_size_min": 32, "font_size_max": 44, "line_height": 1.25,
+      "align": "left", "valign": "middle"
+    }
+  ],
+  "logo_zone": {"anchor": "bottom_end", "bbox": {"x": 800, "y": 1170, "w": 200, "h": 100}},
+  "photo_slot": null,
+  "panel": null,
+  "scrim": {
+    "mode": "gradient", "bbox": {"x": 0, "y": 0, "w": 1080, "h": 620},
+    "colour_role": "background", "opacity": 0.35
+  },
+  "text_safe_zones": [
+    {"x": 80, "y": 80, "w": 920, "h": 490},
+    {"x": 80, "y": 1150, "w": 920, "h": 120}
+  ],
+  "max_total_words": 16
+}

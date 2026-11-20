@@ -1,0 +1,32 @@
+{
+  "template_id": "template_photo_hero_v1",
+  "version": "1.0.0",
+  "name": "Photo hero",
+  "description": "Place the subject in the full-width upper photo and keep the bottom caption strip calm for the headline, action and logo.",
+  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
+  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 80},
+  "background_modes": ["asset", "generate"],
+  "preferred_background_mode": "asset",
+  "text_slots": [
+    {
+      "role": "headline", "required": true,
+      "bbox": {"x": 80, "y": 970, "w": 920, "h": 220},
+      "max_chars": 38, "max_lines": 2, "font_role": "headline",
+      "font_size_min": 64, "font_size_max": 96, "line_height": 1.1,
+      "align": "left", "valign": "top"
+    },
+    {
+      "role": "cta", "required": false,
+      "bbox": {"x": 80, "y": 1210, "w": 560, "h": 60},
+      "max_chars": 24, "max_lines": 1, "font_role": "body",
+      "font_size_min": 32, "font_size_max": 44, "line_height": 1.25,
+      "align": "left", "valign": "middle"
+    }
+  ],
+  "logo_zone": {"anchor": "bottom_end", "bbox": {"x": 800, "y": 1190, "w": 200, "h": 80}},
+  "photo_slot": {"bbox": {"x": 0, "y": 0, "w": 1080, "h": 960}, "fit": "cover"},
+  "panel": {"bbox": {"x": 0, "y": 960, "w": 1080, "h": 390}, "colour_role": "background"},
+  "scrim": {"mode": "none", "bbox": null, "colour_role": "background", "opacity": 0},
+  "text_safe_zones": [{"x": 80, "y": 970, "w": 920, "h": 300}],
+  "max_total_words": 12
+}

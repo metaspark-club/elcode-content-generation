@@ -1,0 +1,11 @@
+{
+  "catalogue_version": "templates_v1",
+  "templates": [
+    "template_headline_top_v1",
+    "template_headline_band_v1",
+    "template_photo_hero_v1",
+    "template_split_block_v1",
+    "template_statement_v1",
+    "template_cta_forward_v1"
+  ]
+}
