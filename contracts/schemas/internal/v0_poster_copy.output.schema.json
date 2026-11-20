@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/v0_poster_copy.output.schema.json",
+  "title": "V0 poster copy planner model output",
+  "description": "INTERNAL — not an app contract. The raw V0 model answer (doc 12 V0, decision #16). Code recomputes total_words, modified, review_required and the overall meaning_risk, and checks every slot against the approved caption and the selected template before building the v0_poster_copy contract shape.",
+  "type": "object",
+  "properties": {
+    "slots": {
+      "type": "object",
+      "properties": {
+        "headline": { "$ref": "#/$defs/slot" },
+        "subhead": { "$ref": "#/$defs/slot" },
+        "cta": { "$ref": "#/$defs/slot" },
+        "tag": { "$ref": "#/$defs/slot" }
+      },
+      "required": ["headline", "subhead", "cta", "tag"],
+      "additionalProperties": false
+    },
+    "total_words": { "type": "integer", "minimum": 0 },
+    "meaning_risk": { "enum": ["none", "low", "medium"] },
+    "notes": { "type": "string", "maxLength": 400 }
+  },
+  "required": ["slots", "total_words", "meaning_risk", "notes"],
+  "additionalProperties": false,
+  "$defs": {
+    "slot": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "source_span": { "type": "string", "minLength": 1 },
+            "modified": { "type": "boolean" },
+            "meaning_risk": { "enum": ["none", "low", "medium"] }
+          },
+          "required": ["text", "source_span", "modified", "meaning_risk"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    }
+  }
+}
