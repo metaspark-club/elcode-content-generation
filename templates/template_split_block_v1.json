@@ -3,37 +3,118 @@
   "version": "1.0.0",
   "name": "Split block",
   "description": "Keep the left colour panel calm for stacked text and the logo, with the subject entirely in the right-hand photo.",
-  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
-  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 40},
-  "background_modes": ["asset", "generate"],
+  "canvas": {
+    "w": 1080,
+    "h": 1350,
+    "format": "instagram_static_4_5"
+  },
+  "margins": {
+    "top": 80,
+    "right": 80,
+    "bottom": 80,
+    "left": 80
+  },
+  "background_modes": [
+    "asset",
+    "generate"
+  ],
   "preferred_background_mode": "asset",
   "text_slots": [
     {
-      "role": "headline", "required": true,
-      "bbox": {"x": 40, "y": 160, "w": 480, "h": 330},
-      "max_chars": 38, "max_lines": 3, "font_role": "headline",
-      "font_size_min": 64, "font_size_max": 96, "line_height": 1.1,
-      "align": "left", "valign": "top"
+      "role": "headline",
+      "required": true,
+      "bbox": {
+        "x": 80,
+        "y": 160,
+        "w": 420,
+        "h": 280
+      },
+      "max_chars": 38,
+      "max_lines": 3,
+      "font_role": "headline",
+      "font_size_min": 56,
+      "font_size_max": 80,
+      "line_height": 1.1,
+      "align": "left",
+      "valign": "top"
     },
     {
-      "role": "subhead", "required": false,
-      "bbox": {"x": 40, "y": 530, "w": 480, "h": 160},
-      "max_chars": 70, "max_lines": 3, "font_role": "body",
-      "font_size_min": 32, "font_size_max": 40, "line_height": 1.25,
-      "align": "left", "valign": "top"
+      "role": "subhead",
+      "required": false,
+      "bbox": {
+        "x": 80,
+        "y": 480,
+        "w": 420,
+        "h": 160
+      },
+      "max_chars": 70,
+      "max_lines": 3,
+      "font_role": "body",
+      "font_size_min": 28,
+      "font_size_max": 36,
+      "line_height": 1.25,
+      "align": "left",
+      "valign": "top"
     },
     {
-      "role": "cta", "required": false,
-      "bbox": {"x": 40, "y": 740, "w": 480, "h": 80},
-      "max_chars": 24, "max_lines": 1, "font_role": "body",
-      "font_size_min": 32, "font_size_max": 44, "line_height": 1.25,
-      "align": "left", "valign": "middle"
+      "role": "cta",
+      "required": false,
+      "bbox": {
+        "x": 80,
+        "y": 680,
+        "w": 420,
+        "h": 80
+      },
+      "max_chars": 24,
+      "max_lines": 1,
+      "font_role": "body",
+      "font_size_min": 30,
+      "font_size_max": 40,
+      "line_height": 1.25,
+      "align": "left",
+      "valign": "middle"
     }
   ],
-  "logo_zone": {"anchor": "bottom_start", "bbox": {"x": 40, "y": 1170, "w": 200, "h": 100}},
-  "photo_slot": {"bbox": {"x": 540, "y": 0, "w": 540, "h": 1350}, "fit": "cover"},
-  "panel": {"bbox": {"x": 0, "y": 0, "w": 540, "h": 1350}, "colour_role": "background"},
-  "scrim": {"mode": "none", "bbox": null, "colour_role": "background", "opacity": 0},
-  "text_safe_zones": [{"x": 40, "y": 80, "w": 480, "h": 1190}],
+  "logo_zone": {
+    "anchor": "bottom_start",
+    "bbox": {
+      "x": 80,
+      "y": 1170,
+      "w": 200,
+      "h": 100
+    }
+  },
+  "photo_slot": {
+    "bbox": {
+      "x": 540,
+      "y": 0,
+      "w": 540,
+      "h": 1350
+    },
+    "fit": "cover"
+  },
+  "panel": {
+    "bbox": {
+      "x": 0,
+      "y": 0,
+      "w": 540,
+      "h": 1350
+    },
+    "colour_role": "background"
+  },
+  "scrim": {
+    "mode": "none",
+    "bbox": null,
+    "colour_role": "background",
+    "opacity": 0
+  },
+  "text_safe_zones": [
+    {
+      "x": 80,
+      "y": 80,
+      "w": 420,
+      "h": 1190
+    }
+  ],
   "max_total_words": 18
 }
