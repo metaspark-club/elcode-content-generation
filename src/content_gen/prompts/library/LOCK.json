@@ -9,5 +9,6 @@
   "caption.voice_critic@1.0.0": "bbd1182b69cf508fbcef6d39372d7a0305c0073eb90d769df0610b065070d190",
   "visual.art_director@1.0.0": "270e3ec600b12dd5ef88d1b27a7b6f45d33ca249f11a7074b35463d3f1113aad",
   "visual.asset_selector@1.0.0": "9aaf2657706e14929af8a56307064aa75e43156ff5d2e062b865b5bdedc42a6a",
-  "visual.poster_copy_planner@1.0.0": "d3120447f2ef293df6f58891e5ccd5f046f0270b075fefa475f4d160ff887dde"
+  "visual.poster_copy_planner@1.0.0": "d3120447f2ef293df6f58891e5ccd5f046f0270b075fefa475f4d160ff887dde",
+  "visual.vision_critic@1.0.0": "c9e416d4f204322733699ccf897e208df4cf93c3958428d05a42812dc1d8ecc6"
 }
