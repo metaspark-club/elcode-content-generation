@@ -329,7 +329,8 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
     if not isinstance(needed, bool):
         raise ComposeError("V1 scrim.needed must be a boolean.")
     if needed:
-        box = template.scrim.bbox or _padded_text_box(texts, canvas)
+        template_box = template.scrim.bbox if template.scrim is not None else None
+        box = template_box or _padded_text_box(texts, canvas)
         fill = _hex(scrim.get("colour"), "V1 scrim.colour")
         opacity = scrim.get("opacity")
         if (
