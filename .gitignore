@@ -30,3 +30,6 @@ evals/runs/
 Thumbs.db
 .idea/
 .vscode/
+
+# Test reports (scripts/gates.sh)
+reports/

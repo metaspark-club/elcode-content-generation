@@ -29,6 +29,8 @@ from content_gen.ports.model import ChatMessage, ModelCall, ModelError
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.structured import StructuredOutputError, call_structured
 
+pytestmark = pytest.mark.xdist_group("postgres")
+
 FIXTURE = (
     Path(__file__).resolve().parents[2]
     / "contracts/fixtures/generate_captions/low_voice_confidence.request.json"

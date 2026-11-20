@@ -23,6 +23,8 @@ from content_gen.operations.store import IdempotencyConflict, InMemoryOperationS
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.tables import metadata
 
+pytestmark = pytest.mark.xdist_group("postgres")
+
 DB_URL = os.environ.get("CONTENT_GEN_TEST_DATABASE_URL")
 TABLES = ("operations", "operation_results", "llm_calls", "image_jobs")
 
