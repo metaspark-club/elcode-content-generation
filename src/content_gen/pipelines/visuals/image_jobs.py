@@ -9,12 +9,12 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from math import isfinite
 
-from content_gen.adapters.real.image_worker import ImageWorkerError
 from content_gen.operations.runner import OperationCancelled
 from content_gen.ports.image import (
     GenerateImageRequest,
     ImageOutput,
     ImagePort,
+    ImageWorkerError,
     UpscaleImageRequest,
 )
 
@@ -83,7 +83,7 @@ def _validate_outputs(
     elif len(outputs) != 1 or (outputs[0].width, outputs[0].height) != (1080, 1350):
         raise ImageJobFailed(job_id, "Upscale outputs must contain one 1080 by 1350 image")
     for output in outputs:
-        if not output.s3_key.startswith(req.output_prefix):
+        if not output.s3_key.startswith(req.output_prefix.rstrip("/") + "/"):
             raise ImageJobFailed(job_id, "Output key is outside the requested prefix")
         if not output.model or not output.model_version or output.steps < 0:
             raise ImageJobFailed(job_id, "Output model provenance is missing or invalid")

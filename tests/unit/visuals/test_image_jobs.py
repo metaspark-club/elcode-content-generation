@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from content_gen.adapters.fakes.image import FakeImageWorker, ImageKnobs
-from content_gen.adapters.real.image_worker import ImageWorkerUnavailable
+from content_gen.ports.image import ImageWorkerUnavailable
 from content_gen.operations.runner import OperationCancelled
 from content_gen.pipelines.visuals.image_jobs import (
     ImageJobFailed,

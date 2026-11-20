@@ -10,31 +10,25 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from content_gen.ports.image import (
     GenerateImageRequest,
+    ImageIdempotencyConflict,
     ImageJob,
     ImageOutput,
     ImagePort,
+    ImageWorkerError,
+    ImageWorkerProtocolError,
+    ImageWorkerUnavailable,
     UpscaleImageRequest,
 )
 
 logger = logging.getLogger(__name__)
 
-
-class ImageWorkerError(Exception):
-    """Safe image-worker failure; never include headers or response/transport text."""
-
-
-# These public exception names are specified by the #73 interface.
-class ImageWorkerUnavailable(ImageWorkerError):  # noqa: N818
-    """Transient transport, timeout, rate-limit or server failure."""
-
-
-# Public name required by #73.
-class ImageIdempotencyConflict(ImageWorkerError):  # noqa: N818
-    """The request ID was reused with different input."""
-
-
-class ImageWorkerProtocolError(ImageWorkerError):
-    """Unexpected HTTP status or a response outside the worker contract."""
+__all__ = [
+    "HttpImageWorker",
+    "ImageIdempotencyConflict",
+    "ImageWorkerError",
+    "ImageWorkerProtocolError",
+    "ImageWorkerUnavailable",
+]
 
 
 class _StrictBody(BaseModel):
