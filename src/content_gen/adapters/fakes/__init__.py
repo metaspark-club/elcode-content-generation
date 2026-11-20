@@ -9,9 +9,11 @@ from content_gen.adapters.fakes.llm import (
     RecordedCall,
     Reply,
 )
+from content_gen.adapters.fakes.ocr import FakeOcr
 
 __all__ = [
     "FakeLLM",
+    "FakeOcr",
     "FakeScriptError",
     "FakeVisionLLM",
     "FixtureContextPort",
