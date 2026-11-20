@@ -57,6 +57,23 @@ class ImageJob:
     error: str | None = None
 
 
+# Port-level errors so pipelines never import an adapter (#73).
+class ImageWorkerError(Exception):
+    """Safe image-worker failure; never include headers or response/transport text."""
+
+
+class ImageWorkerUnavailable(ImageWorkerError):  # noqa: N818
+    """Transient transport, timeout, rate-limit or server failure."""
+
+
+class ImageIdempotencyConflict(ImageWorkerError):  # noqa: N818
+    """The request ID was reused with different input."""
+
+
+class ImageWorkerProtocolError(ImageWorkerError):
+    """Unexpected HTTP status or a response outside the worker contract."""
+
+
 class ImagePort(Protocol):
     """Submit jobs idempotently by request_id and manage them by job ID."""
 

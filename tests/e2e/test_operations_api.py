@@ -3,6 +3,7 @@
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from time import monotonic
 from typing import cast
 from uuid import uuid4
 
@@ -55,8 +56,13 @@ def test_contract_round(operation_type: str) -> None:
         assert submitted.status_code == 202
         assert submitted.json()["status"] == "queued"
         operation_id = submitted.json()["operation_id"]
-        status = client.get(f"/v1/operations/{operation_id}")
-        assert status.status_code == 200
+        # The runner finishes in the background: poll instead of racing one GET (#86 CI flake).
+        deadline = monotonic() + 5
+        while True:
+            status = client.get(f"/v1/operations/{operation_id}")
+            assert status.status_code == 200
+            if status.json()["status"] not in {"queued", "running"} or monotonic() > deadline:
+                break
         assert status.json()["status"] == "succeeded"
         result = client.get(f"/v1/operations/{operation_id}/result")
         assert result.status_code == 200
