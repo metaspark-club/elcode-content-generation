@@ -101,8 +101,8 @@ def slot_errors(
         for term in sorted(_offers(text) - offers):
             errors.append(f'{role}: new offer or claim word "{term}" not in caption')
         words += len(text.split())
-        if words > word_cap:
-            errors.append(f"{role}: poster exceeds max_total_words {word_cap}; shorten the copy")
+    if words > word_cap:
+        errors.append(f"poster: {words} words exceed max_total_words {word_cap}; shorten the copy")
     return errors
 
 
