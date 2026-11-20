@@ -73,6 +73,9 @@ class FakeImageWorker:
     def read(self, key: str) -> bytes:
         return self.objects[key]
 
+    async def get(self, key: str) -> bytes:
+        return self.read(key)
+
     async def generate(self, req: GenerateImageRequest) -> str:
         return self._submit(req)
 
