@@ -35,7 +35,8 @@ run check_generated_models
 run uv run ruff format --check .
 run uv run ruff check .
 run uv run mypy
-run uv run pytest -q
+# 4 workers: faster than auto on Windows (worker startup cost); override with PYTEST_WORKERS.
+run uv run pytest -q -n "${PYTEST_WORKERS:-4}" --dist loadgroup --junitxml=reports/junit.xml
 
 if [[ $fail -ne 0 ]]; then echo "GATES: FAIL"; exit 1; fi
 echo "GATES: PASS"

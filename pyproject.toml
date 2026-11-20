@@ -23,13 +23,14 @@ evals = "content_gen.evals.cli:main"
 
 [dependency-groups]
 dev = [
-    "pytest>=8.3",
+    "pytest>=8.3,<9.2",  # xdist 3.8 grouping breaks on 9.2 (docs/ci-gates.md)
     "hypothesis>=6.115",
     "ruff>=0.8",
     "mypy>=1.13",
     "pre-commit>=4.0",
     "datamodel-code-generator==0.98.0",
     "types-jsonschema>=4.23",
+    "pytest-xdist>=3.8.0",
 ]
 
 [build-system]
@@ -72,3 +73,6 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+markers = [
+    "xdist_group(name): keep tests sharing PostgreSQL on the same worker",
+]

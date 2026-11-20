@@ -33,6 +33,12 @@ jobs:
         env:
           CONTENT_GEN_TEST_DATABASE_URL: postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen_test
         run: bash scripts/gates.sh
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit
+          path: reports/junit.xml
 
   docker:
     runs-on: ubuntu-latest
