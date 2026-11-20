@@ -1,0 +1,35 @@
+{
+  "template_id": "template_headline_band_v1",
+  "version": "1.0.0",
+  "name": "Headline band",
+  "description": "Keep the bottom band calm for the headline and action, place the subject in the upper image area, and leave the top-left logo clear.",
+  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
+  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 80},
+  "background_modes": ["generate", "asset"],
+  "preferred_background_mode": "generate",
+  "text_slots": [
+    {
+      "role": "headline", "required": true,
+      "bbox": {"x": 80, "y": 950, "w": 920, "h": 220},
+      "max_chars": 38, "max_lines": 2, "font_role": "headline",
+      "font_size_min": 64, "font_size_max": 96, "line_height": 1.1,
+      "align": "left", "valign": "top"
+    },
+    {
+      "role": "cta", "required": false,
+      "bbox": {"x": 80, "y": 1200, "w": 560, "h": 70},
+      "max_chars": 24, "max_lines": 1, "font_role": "body",
+      "font_size_min": 32, "font_size_max": 44, "line_height": 1.25,
+      "align": "left", "valign": "middle"
+    }
+  ],
+  "logo_zone": {"anchor": "top_start", "bbox": {"x": 80, "y": 80, "w": 200, "h": 100}},
+  "photo_slot": null,
+  "panel": null,
+  "scrim": {
+    "mode": "band", "bbox": {"x": 0, "y": 900, "w": 1080, "h": 450},
+    "colour_role": "background", "opacity": 0.6
+  },
+  "text_safe_zones": [{"x": 80, "y": 900, "w": 920, "h": 370}],
+  "max_total_words": 12
+}

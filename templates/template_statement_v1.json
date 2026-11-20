@@ -1,0 +1,35 @@
+{
+  "template_id": "template_statement_v1",
+  "version": "1.0.0",
+  "name": "Statement",
+  "description": "Keep the centre calm for a large statement and its tag, with any subject near the edges and clear of the bottom-left logo.",
+  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
+  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 80},
+  "background_modes": ["generate", "asset"],
+  "preferred_background_mode": "generate",
+  "text_slots": [
+    {
+      "role": "tag", "required": false,
+      "bbox": {"x": 300, "y": 300, "w": 480, "h": 48},
+      "max_chars": 16, "max_lines": 1, "font_role": "body",
+      "font_size_min": 24, "font_size_max": 28, "line_height": 1.25,
+      "align": "center", "valign": "top"
+    },
+    {
+      "role": "headline", "required": true,
+      "bbox": {"x": 80, "y": 420, "w": 920, "h": 400},
+      "max_chars": 90, "max_lines": 4, "font_role": "headline",
+      "font_size_min": 56, "font_size_max": 80, "line_height": 1.1,
+      "align": "center", "valign": "middle"
+    }
+  ],
+  "logo_zone": {"anchor": "bottom_start", "bbox": {"x": 80, "y": 1170, "w": 200, "h": 100}},
+  "photo_slot": null,
+  "panel": null,
+  "scrim": {
+    "mode": "gradient", "bbox": {"x": 0, "y": 240, "w": 1080, "h": 660},
+    "colour_role": "background", "opacity": 0.3
+  },
+  "text_safe_zones": [{"x": 80, "y": 280, "w": 920, "h": 560}],
+  "max_total_words": 18
+}

@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/poster_template.schema.json",
+  "title": "Poster template",
+  "description": "INTERNAL — not an app contract. One brand-agnostic poster template (decisions #18, #26, #27): geometry in 1080x1350 artboard units. Geometry rules that JSON Schema cannot express (containment, overlap, text fit) are enforced by pipelines/visuals/templates.check_template.",
+  "type": "object",
+  "properties": {
+    "template_id": { "type": "string", "pattern": "^template_[a-z0-9_]+_v[0-9]+$" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "canvas": {
+      "type": "object",
+      "properties": {
+        "w": { "const": 1080 },
+        "h": { "const": 1350 },
+        "format": { "const": "instagram_static_4_5" }
+      },
+      "required": ["w", "h", "format"],
+      "additionalProperties": false
+    },
+    "margins": {
+      "type": "object",
+      "properties": {
+        "top": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "right": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "bottom": { "type": "integer", "minimum": 0, "maximum": 300 },
+        "left": { "type": "integer", "minimum": 0, "maximum": 300 }
+      },
+      "required": ["top", "right", "bottom", "left"],
+      "additionalProperties": false
+    },
+    "background_modes": {
+      "description": "Supported non-fallback modes, in the request's background_mode vocabulary. A solid brand fallback (decision #31) is always allowed and not listed.",
+      "type": "array",
+      "items": { "enum": ["generate", "asset"] },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "preferred_background_mode": { "enum": ["generate", "asset"] },
+    "text_slots": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/text_slot" },
+      "minItems": 1,
+      "maxItems": 4
+    },
+    "logo_zone": {
+      "type": "object",
+      "properties": {
+        "anchor": { "enum": ["top_start", "top_end", "bottom_start", "bottom_end"] },
+        "bbox": { "$ref": "#/$defs/bbox" }
+      },
+      "required": ["anchor", "bbox"],
+      "additionalProperties": false
+    },
+    "photo_slot": {
+      "description": "Where a selected brand photo sits when it is not the full background (photo-hero, split). Null when the photo, if any, is the full-bleed background.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "bbox": { "$ref": "#/$defs/bbox" },
+            "fit": { "enum": ["cover", "contain"] }
+          },
+          "required": ["bbox", "fit"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
+    "panel": {
+      "description": "A solid colour block behind text (split colour block, caption strip). colour_role names a brand s6.colours role.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "bbox": { "$ref": "#/$defs/bbox" },
+            "colour_role": { "enum": ["background", "text", "accent", "neutral"] }
+          },
+          "required": ["bbox", "colour_role"],
+          "additionalProperties": false
+        },
+        { "type": "null" }
+      ]
+    },
+    "scrim": {
+      "type": "object",
+      "properties": {
+        "mode": { "enum": ["none", "band", "gradient"] },
+        "bbox": { "anyOf": [{ "$ref": "#/$defs/bbox" }, { "type": "null" }] },
+        "colour_role": { "enum": ["background", "text", "accent", "neutral"] },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": ["mode", "bbox", "colour_role", "opacity"],
+      "additionalProperties": false
+    },
+    "text_safe_zones": {
+      "description": "Calm, low-detail regions the background must keep clear (V1 calm_regions, V3 calm_regions_clear). Every text slot lies inside one zone or inside the panel.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/bbox" },
+      "minItems": 1
+    },
+    "max_total_words": { "type": "integer", "minimum": 1, "maximum": 40 }
+  },
+  "required": [
+    "template_id",
+    "version",
+    "name",
+    "description",
+    "canvas",
+    "margins",
+    "background_modes",
+    "preferred_background_mode",
+    "text_slots",
+    "logo_zone",
+    "photo_slot",
+    "panel",
+    "scrim",
+    "text_safe_zones",
+    "max_total_words"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "bbox": {
+      "type": "object",
+      "properties": {
+        "x": { "type": "integer", "minimum": 0, "maximum": 1079 },
+        "y": { "type": "integer", "minimum": 0, "maximum": 1349 },
+        "w": { "type": "integer", "minimum": 1, "maximum": 1080 },
+        "h": { "type": "integer", "minimum": 1, "maximum": 1350 }
+      },
+      "required": ["x", "y", "w", "h"],
+      "additionalProperties": false
+    },
+    "text_slot": {
+      "type": "object",
+      "properties": {
+        "role": { "enum": ["headline", "subhead", "cta", "tag"] },
+        "required": { "type": "boolean" },
+        "bbox": { "$ref": "#/$defs/bbox" },
+        "max_chars": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "max_lines": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "font_role": { "enum": ["headline", "body"] },
+        "font_size_min": { "type": "integer", "minimum": 12, "maximum": 200 },
+        "font_size_max": { "type": "integer", "minimum": 12, "maximum": 200 },
+        "line_height": { "type": "number", "minimum": 0.9, "maximum": 2 },
+        "align": { "enum": ["left", "center", "right"] },
+        "valign": { "enum": ["top", "middle", "bottom"] }
+      },
+      "required": [
+        "role",
+        "required",
+        "bbox",
+        "max_chars",
+        "max_lines",
+        "font_role",
+        "font_size_min",
+        "font_size_max",
+        "line_height",
+        "align",
+        "valign"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
