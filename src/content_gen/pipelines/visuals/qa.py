@@ -417,7 +417,7 @@ def _add_scrim(
     top = min(box["y"] for box in targets) - 24
     right = max(box["x"] + box["w"] for box in targets) + 24
     bottom = max(box["y"] + box["h"] for box in targets) + 24
-    if (bbox := template.scrim.bbox) is not None:
+    if template.scrim is not None and (bbox := template.scrim.bbox) is not None:
         left, top = min(left, bbox.x), min(top, bbox.y)
         right, bottom = max(right, bbox.x + bbox.w), max(bottom, bbox.y + bbox.h)
     left, top = max(0, left), max(0, top)
