@@ -122,6 +122,9 @@ AGENT_VIEWS: Mapping[str, Mapping[str, BlockView]] = MappingProxyType(
                 "constraints": _VISUAL,
                 "learned_rules": _VISUAL,
             },
+            "V4": {
+                "brand_profile": _NAME,
+            },
             "R1": {
                 "voice": _TONE,
                 "pillar": _SELECTED,
