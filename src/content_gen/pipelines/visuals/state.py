@@ -1,0 +1,189 @@
+"""Operation-local inputs, progress and model-call scopes for the visual flows (#78)."""
+
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Literal, Protocol
+
+from content_gen.api.errors import ErrorCode
+from content_gen.operations.provenance import RecordingModelPort, RecordingVisionModelPort
+from content_gen.operations.retry import RetryingModelPort
+from content_gen.operations.runner import StageContext
+from content_gen.ports.context import ContextPort
+from content_gen.ports.font_metrics import FontMetricsPort
+from content_gen.ports.image import ImagePort
+from content_gen.ports.model import (
+    ChatMessage,
+    ImageInput,
+    ModelCall,
+    ModelPort,
+    ModelResponse,
+    VisionModelPort,
+)
+from content_gen.ports.object_store import ObjectStorePort
+from content_gen.ports.ocr import OcrPort
+from content_gen.ports.registry import ModelRegistry
+from content_gen.prompts.registry import PromptRegistry
+from content_gen.prompts.structured import StructuredOutputError, StructuredResult
+
+BackgroundMode = Literal["generate", "asset", "solid"]
+
+
+@dataclass(frozen=True)
+class VisualGraphDeps:
+    model: ModelPort
+    vision: VisionModelPort
+    image: ImagePort
+    store: ObjectStorePort
+    ocr: OcrPort
+    metrics: FontMetricsPort
+    prompts: PromptRegistry
+    models: ModelRegistry
+    context: ContextPort
+    image_timeout_s: float = 120.0
+    poll_interval_s: float = 1.0
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+
+
+@dataclass(frozen=True)
+class VisualDraftRequest:
+    post_id: str
+    caption: str
+    fact_ids: tuple[str, ...]
+    brief: Mapping[str, object]
+    campaign_id: str | None
+    template_preference: str | None
+    background_mode: BackgroundMode
+    selected_asset_ids: tuple[str, ...]
+    language: str
+
+
+@dataclass(frozen=True)
+class RegenerateRequest:
+    document: Mapping[str, object]
+    constraint: str
+    language: str
+
+
+@dataclass(frozen=True)
+class VisualResult:
+    output: dict[str, object]
+    warnings: tuple[str, ...] = ()
+    needs_input: tuple[str, ...] = ()
+    injection_suspected: bool = False
+
+
+class VisualInputError(ValueError):
+    code = ErrorCode.INVALID_INPUT
+
+
+class VisualOutputError(ValueError):
+    code = ErrorCode.OUTPUT_INVALID
+
+
+class _Validated(Protocol):
+    @property
+    def attempts(self) -> int: ...
+
+
+class _VisionCall:
+    def __init__(self, inner: VisionModelPort, sleep: Callable[[float], Awaitable[None]]) -> None:
+        self._inner = inner
+        self._sleep = sleep
+        self.attempts = 0
+
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        images: Sequence[ImageInput],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse:
+        self.attempts += 1
+        model = RetryingModelPort(_BoundVision(self._inner, images), sleep=self._sleep)
+        return await model.chat(call, messages, json_schema)
+
+
+@dataclass(frozen=True)
+class _BoundVision:
+    inner: VisionModelPort
+    images: Sequence[ImageInput]
+
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse:
+        return await self.inner.chat(call, messages, self.images, json_schema)
+
+
+@dataclass
+class VisualRun:
+    operation_id: str
+    brand_id: str
+    snapshot: Mapping[str, object]
+    deps: VisualGraphDeps
+    ctx: StageContext
+    stages: tuple[str, ...]
+    _current_stage: str | None = None
+    _done: int = 0
+
+    async def stage(self, name: str) -> None:
+        self._done = max(self._done, self.stages.index(name) + 1)
+        self._current_stage = name
+        await self.checkpoint()
+
+    async def checkpoint(self) -> None:
+        if self._current_stage is not None:
+            await self.ctx.stage(self._current_stage, self._done, len(self.stages))
+
+    @asynccontextmanager
+    async def _logical_call(self, node: str) -> AsyncIterator[None]:
+        recorder = self.ctx.provenance
+        async with recorder.logical_call():
+            try:
+                yield
+            except Exception as exc:
+                error = exc if isinstance(exc, StructuredOutputError) else exc.__cause__
+                if isinstance(error, StructuredOutputError):
+                    recorder.record_validation(node, error)
+                raise
+
+    def _record_validation(self, node: str, attempts: int, valid: bool = True) -> None:
+        if attempts:
+            result = (
+                StructuredResult({}, attempts, (), ())
+                if valid
+                else StructuredOutputError([], attempts, ())
+            )
+            self.ctx.provenance.record_validation(node, result)
+
+    async def model_call[T: _Validated](
+        self, node: str, invoke: Callable[[ModelPort], Awaitable[T]]
+    ) -> T:
+        model = RetryingModelPort(
+            RecordingModelPort(self.deps.model, self.ctx.provenance, node=node),
+            sleep=self.deps.sleep,
+        )
+        async with self._logical_call(node):
+            result = await invoke(model)
+            self._record_validation(node, result.attempts)
+        return result
+
+    async def vision_call[T](
+        self,
+        node: str,
+        invoke: Callable[[VisionModelPort], Awaitable[T]],
+        *,
+        valid: Callable[[T], bool] | None = None,
+    ) -> T:
+        vision = _VisionCall(
+            RecordingVisionModelPort(self.deps.vision, self.ctx.provenance, node=node),
+            self.deps.sleep,
+        )
+        async with self._logical_call(node):
+            result = await invoke(vision)
+            self._record_validation(node, vision.attempts, valid is None or valid(result))
+        return result

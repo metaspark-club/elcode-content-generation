@@ -46,11 +46,16 @@
         },
         "background_fallback_used": {
           "type": "boolean"
+        },
+        "generated_assets": {
+          "type": "array",
+          "items": { "$ref": "generate_visual_draft.result.schema.json#/$defs/generated_asset" }
         }
       },
       "required": [
         "design_document",
-        "background_fallback_used"
+        "background_fallback_used",
+        "generated_assets"
       ],
       "additionalProperties": false
     }

@@ -15,7 +15,15 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from content_gen.operations.models import utc_now
-from content_gen.ports.model import ChatMessage, ModelCall, ModelError, ModelPort, ModelResponse
+from content_gen.ports.model import (
+    ChatMessage,
+    ImageInput,
+    ModelCall,
+    ModelError,
+    ModelPort,
+    ModelResponse,
+    VisionModelPort,
+)
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
 logger = logging.getLogger(__name__)
@@ -68,6 +76,14 @@ class InMemoryProvenanceSink:
                 self._keys.add(row.call_key)
 
 
+@dataclass(frozen=True, slots=True)
+class _ImageNode:
+    node: str
+    prompt_ref: str
+    model_name: str
+    seed: int
+
+
 class ProvenanceRecorder:
     """Track physical sends and validation within each logical-call scope."""
 
@@ -83,7 +99,7 @@ class ProvenanceRecorder:
         self._active_call: ContextVar[UUID | None] = ContextVar("logical_call", default=None)
         self._pending: dict[UUID, list[LlmCallRecord]] = {}
         self._unwritten: dict[UUID, list[LlmCallRecord]] = {}
-        self._validated: list[LlmCallRecord] = []
+        self._validated: list[LlmCallRecord | _ImageNode] = []
 
     def pin_snapshot(self, version: object, content_hash: object) -> None:
         """Pin resolved snapshot metadata before the first call (inline pins win)."""
@@ -157,6 +173,18 @@ class ProvenanceRecorder:
         pending[:] = [replace(row, schema_failures=failures) for row in pending]
         if succeeded:
             self._validated.append(pending[-1])
+
+    def record_image(self, node: str, prompt_ref: str, model: str, seed: int) -> None:
+        """Append an image node to the result, never to the LLM-call sink."""
+        if type(seed) is not int or seed < 0:
+            raise InvalidModelSeedError("Image seed must be a nonnegative integer")
+        if (
+            not re.fullmatch(r"\S+", node)
+            or not re.fullmatch(r"\S+@\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", prompt_ref)
+            or not model
+        ):
+            raise ValueError("Invalid image node provenance")
+        self._validated.append(_ImageNode(node, prompt_ref, model, seed))
 
     def result_provenance(self) -> dict[str, object]:
         calls = self._validated
@@ -259,6 +287,78 @@ class RecordingModelPort:
             response = await self._inner.chat(call, messages, json_schema)
         except (Exception, asyncio.CancelledError) as exc:
             # ModelError has no code yet; FakeLLM's timeout has a stable message.
+            timed_out = isinstance(exc, TimeoutError) or (
+                isinstance(exc, ModelError)
+                and (exc.args == ("timeout",) or isinstance(exc.__cause__, TimeoutError))
+            )
+            self._recorder.record_call(
+                replace(
+                    row,
+                    status="error",
+                    error_code="timeout" if timed_out else "model_unavailable",
+                    latency_ms=int((monotonic() - start) * 1000),
+                )
+            )
+            raise
+        self._recorder.record_call(
+            replace(
+                row,
+                latency_ms=response.latency_ms,
+                input_tokens=response.usage.prompt_tokens,
+                output_tokens=response.usage.completion_tokens,
+            )
+        )
+        return response
+
+
+class RecordingVisionModelPort:
+    """Record a physical vision send with the same metadata as a text send."""
+
+    def __init__(self, inner: VisionModelPort, recorder: ProvenanceRecorder, *, node: str) -> None:
+        self._inner = inner
+        self._recorder = recorder
+        self._node = node
+
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        images: Sequence[ImageInput],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse:
+        if call.seed is not None and call.seed < 0:
+            raise InvalidModelSeedError("Model seed must be nonnegative")
+        self._recorder.check_scope()
+        vision_input = json.dumps(
+            [
+                _input_hash(messages, json_schema),
+                [(image.asset_id, image.s3_key) for image in images],
+            ],
+            separators=(",", ":"),
+        )
+        row = LlmCallRecord(
+            agent=call.agent,
+            node=self._node,
+            prompt_ref=call.prompt_ref,
+            model_alias=call.model_alias,
+            model_name=call.model_name,
+            seed=call.seed,
+            input_hash=sha256(vision_input.encode()).hexdigest(),
+            params={
+                "temperature": call.temperature,
+                "top_p": call.top_p,
+                "max_tokens": call.max_tokens,
+                "reasoning": call.reasoning,
+            },
+            status="ok",
+            attempt=1,
+            transport_attempt=1,
+            latency_ms=0,
+        )
+        start = monotonic()
+        try:
+            response = await self._inner.chat(call, messages, images, json_schema)
+        except (Exception, asyncio.CancelledError) as exc:
             timed_out = isinstance(exc, TimeoutError) or (
                 isinstance(exc, ModelError)
                 and (exc.args == ("timeout",) or isinstance(exc.__cause__, TimeoutError))

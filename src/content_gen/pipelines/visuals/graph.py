@@ -1,0 +1,253 @@
+"""V0-V4 inside one visual draft operation (#78)."""
+
+from itertools import pairwise
+from typing import TypedDict, cast
+
+from langgraph.graph import END, START, StateGraph
+
+from content_gen.agents.v0_poster_copy import PosterCopyInput, V0Result, plan_poster_copy
+from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result
+from content_gen.agents.v2_asset_selector import AssetSelectionInput, V2Result, select_assets
+from content_gen.agents.v4_alt_text import AltTextInput, write_alt_text
+from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
+from content_gen.prompts.blocks.core import eligible, mapping, records, strings
+
+from .background import BackgroundResult, art_direction, choose_background
+from .composer import ComposeInput, compose
+from .qa import QaFixResult, auto_fix
+from .state import VisualDraftRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
+from .templates import TemplateNotFound, default_catalogue
+
+DRAFT_STAGES = (
+    "poster_copy_planner",
+    "art_director",
+    "asset_selector",
+    "image_generation",
+    "vision_critic",
+    "compose",
+    "qa",
+    "alt_text_writer",
+)
+
+
+class _State(TypedDict, total=False):
+    poster: V0Result
+    direction_input: ArtDirectionInput
+    direction: V1Result
+    assets: V2Result
+    background: BackgroundResult
+    document: dict[str, object]
+    qa: QaFixResult
+    result: VisualResult
+
+
+def _template(request: VisualDraftRequest) -> PosterTemplate:
+    catalogue = default_catalogue()
+    mode = request.background_mode
+    if request.template_preference is not None:
+        try:
+            template = catalogue.get(request.template_preference)
+        except TemplateNotFound as exc:
+            raise VisualInputError("Unknown template preference") from exc
+        if mode != "solid" and mode not in template.background_modes:
+            raise VisualInputError("Template does not support the requested background mode")
+        return template
+    if mode == "solid":
+        return next(iter(catalogue.templates.values()))
+    supported = [t for t in catalogue.templates.values() if mode in t.background_modes]
+    if not supported:
+        raise VisualInputError("No template supports the requested background mode")
+    return next((t for t in supported if t.preferred_background_mode == mode), supported[0])
+
+
+def _check_scope(request: VisualDraftRequest, run: VisualRun) -> None:
+    fields = mapping(run.snapshot.get("fields"))
+    for identifier, source in (
+        (request.brief["pillar_id"], "s7.pillars"),
+        (request.brief["segment_id"], "s3.segments"),
+        (request.brief["objective_id"], "s4.objectives"),
+        (request.brief["message_id"], "s4.key_messages"),
+        (request.brief["cta_id"], "s4.ctas"),
+        (request.campaign_id, "s7.campaigns"),
+    ):
+        if identifier is not None and not any(
+            row.get("id") == identifier for row in records(fields.get(source))
+        ):
+            raise VisualInputError(f"Selection is outside the snapshot scope for {source}")
+    ledger = records(run.snapshot.get("fact_ledger"))
+    public_facts = {row["fact_id"] for row in ledger if eligible(row)}
+    brief_facts = {
+        fact
+        for angle in records(request.brief.get("angles"))
+        for fact in strings(angle.get("allowed_fact_ids"))
+    }
+    if not (set(request.fact_ids) | brief_facts) <= public_facts:
+        raise VisualInputError("Caption or brief cites a fact outside the public snapshot ledger")
+    candidates = mapping(run.snapshot.get("retrieval_candidates"))
+    photos = {row["asset_id"] for row in records(candidates.get("photos"))}
+    if not set(request.selected_asset_ids) <= photos:
+        raise VisualInputError("Selected assets must be photo candidates in the snapshot")
+
+
+class _VisualDraft:
+    def __init__(
+        self, request: VisualDraftRequest, run: VisualRun, template: PosterTemplate
+    ) -> None:
+        self.request = request
+        self.run = run
+        self.template = template
+
+    async def poster_copy(self, state: _State) -> _State:
+        await self.run.stage("poster_copy_planner")
+        req, deps = self.request, self.run.deps
+        result = await self.run.model_call(
+            "poster_copy_planner",
+            lambda model: plan_poster_copy(
+                PosterCopyInput(req.caption, req.fact_ids, self.template, req.language),
+                self.run.snapshot,
+                model=model,
+                prompts=deps.prompts,
+                models=deps.models,
+            ),
+        )
+        return {"poster": result}
+
+    async def direct(self, state: _State) -> _State:
+        req = self.request
+        inp = ArtDirectionInput(
+            req.caption,
+            state["poster"].output,
+            cast(str, req.brief["pillar_id"]),
+            req.campaign_id,
+            req.background_mode,
+            self.template.template_id,
+            None,
+            req.language,
+        )
+        return {"direction_input": inp, "direction": await art_direction(self.run, inp)}
+
+    async def select(self, state: _State) -> _State:
+        await self.run.stage("asset_selector")
+        req, deps = self.request, self.run.deps
+        inp = AssetSelectionInput(
+            req.caption,
+            state["direction"].output,
+            cast(str, req.brief["pillar_id"]),
+            req.background_mode,
+            req.selected_asset_ids,
+            req.language,
+        )
+        result = await self.run.model_call(
+            "asset_selector",
+            lambda model: select_assets(
+                inp, self.run.snapshot, model=model, prompts=deps.prompts, models=deps.models
+            ),
+        )
+        return {"assets": result}
+
+    async def background(self, state: _State) -> _State:
+        result = await choose_background(
+            self.run, state["direction_input"], state["direction"], state["assets"].hero_asset_id
+        )
+        return {"background": result}
+
+    async def compose(self, state: _State) -> _State:
+        await self.run.stage("compose")
+        bg = state["background"]
+        if bg.choice is None:
+            raise VisualOutputError("Visual draft is missing its background choice")
+        result = compose(
+            ComposeInput(
+                self.request.post_id,
+                1,
+                self.template,
+                state["poster"].output,
+                bg.direction.output,
+                state["assets"].output,
+                bg.choice,
+                self.request.language,
+            ),
+            self.run.snapshot,
+        )
+        return {"document": result.document}
+
+    async def qa(self, state: _State) -> _State:
+        await self.run.stage("qa")
+        doc = state["document"]
+        return {
+            "qa": auto_fix(
+                doc,
+                self.template,
+                self.run.snapshot,
+                metrics=self.run.deps.metrics,
+                image_tones=state["background"].image_tones(doc),
+            )
+        }
+
+    async def alt_text(self, state: _State) -> _State:
+        await self.run.stage("alt_text_writer")
+        deps = self.run.deps
+        poster, bg, fixed = state["poster"], state["background"], state["qa"]
+        direction = bg.direction.output
+        inp = AltTextInput(
+            poster.output, direction, fixed.document, bg.vision_image, self.request.language
+        )
+        alt = await self.run.vision_call(
+            "alt_text_writer",
+            lambda vision: write_alt_text(
+                inp, self.run.snapshot, vision=vision, prompts=deps.prompts, models=deps.models
+            ),
+            valid=lambda result: not result.fallback_used,
+        )
+        await self.run.checkpoint()
+        return {
+            "result": VisualResult(
+                output={
+                    "poster_copy": poster.output,
+                    "rationale": direction["rationale"],
+                    "design_document": fixed.document,
+                    "vision_scores": bg.vision_scores,
+                    "alt_text": alt.alt_text,
+                    "background_fallback_used": bg.fallback_used,
+                    "generated_assets": bg.assets_for(fixed.document),
+                },
+                warnings=(
+                    *strings(direction["warnings"]),
+                    *state["assets"].warnings,
+                    *bg.warnings,
+                    *fixed.warnings,
+                    *alt.warnings,
+                ),
+                needs_input=tuple(strings(direction["needs_input"])),
+                injection_suspected=poster.injection_suspected or bg.direction.injection_suspected,
+            )
+        }
+
+
+async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> VisualResult:
+    template = _template(request)
+    _check_scope(request, run)
+    nodes = _VisualDraft(request, run, template)
+    graph: StateGraph[_State, None, _State, _State] = StateGraph(_State)
+    graph.add_node("poster_copy_planner", nodes.poster_copy)
+    graph.add_node("art_director", nodes.direct)
+    graph.add_node("asset_selector", nodes.select)
+    graph.add_node("background", nodes.background)
+    graph.add_node("compose", nodes.compose)
+    graph.add_node("qa", nodes.qa)
+    graph.add_node("alt_text_writer", nodes.alt_text)
+    path = (
+        START,
+        "poster_copy_planner",
+        "art_director",
+        "asset_selector",
+        "background",
+        "compose",
+        "qa",
+        "alt_text_writer",
+        END,
+    )
+    for start, end in pairwise(path):
+        graph.add_edge(start, end)
+    final = await graph.compile().ainvoke({})
+    return cast(VisualResult, final["result"])
