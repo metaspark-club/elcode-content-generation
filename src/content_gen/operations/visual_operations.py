@@ -27,32 +27,22 @@ from content_gen.pipelines.visuals.state import (
     VisualResult,
     VisualRun,
 )
-from content_gen.ports.context import ContextPort, SnapshotNotFoundError
+from content_gen.ports.context import ContextPort
 from content_gen.ports.model import ModelError
 from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.structured import StructuredOutputError
 
 from .models import OperationRecord
 from .runner import Pipeline, StageContext
+from .snapshot import SnapshotInputError, load_pinned_snapshot
 from .stubs import result_envelope, result_schema
 
 
 async def _snapshot(record: OperationRecord, context: ContextPort) -> Mapping[str, object]:
-    snapshot_id = cast(str | None, record.request.get("snapshot_id"))
-    snapshot = cast(Mapping[str, object] | None, record.request.get("context"))
-    if snapshot is None:
-        if snapshot_id is None:
-            raise VisualInputError("Provide a snapshot reference or inline context")
-        try:
-            loaded = await context.load(record.brand_id, snapshot_id)
-        except SnapshotNotFoundError as exc:
-            raise VisualInputError("Snapshot not found for the requested brand") from exc
-        snapshot = loaded.model_dump(mode="json", by_alias=True, exclude_unset=True)
-    if snapshot.get("brand_id") != record.brand_id:
-        raise VisualInputError("Snapshot brand does not match the request")
-    if snapshot_id is not None and snapshot.get("snapshot_id", snapshot_id) != snapshot_id:
-        raise VisualInputError("Snapshot ID does not match the request")
-    return snapshot
+    try:
+        return await load_pinned_snapshot(record, context)
+    except SnapshotInputError as exc:
+        raise VisualInputError(str(exc)) from exc
 
 
 async def _draft(data: Mapping[str, object], run: VisualRun) -> VisualResult:
