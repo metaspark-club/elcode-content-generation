@@ -2,6 +2,7 @@
 
 from content_gen.adapters.fakes.context import FixtureContextPort
 from content_gen.adapters.fakes.embedding import HashEmbedder
+from content_gen.adapters.fakes.font_metrics import ApproxFontMetrics
 from content_gen.adapters.fakes.llm import (
     FakeLLM,
     FakeScriptError,
@@ -12,6 +13,7 @@ from content_gen.adapters.fakes.llm import (
 from content_gen.adapters.fakes.ocr import FakeOcr
 
 __all__ = [
+    "ApproxFontMetrics",
     "FakeLLM",
     "FakeOcr",
     "FakeScriptError",

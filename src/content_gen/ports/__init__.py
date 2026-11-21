@@ -4,6 +4,7 @@ from .container import Ports
 from .context import ContextPort
 from .design_schema import DesignSchemaPort
 from .embedding import EmbeddingPort
+from .font_metrics import FontMetricsPort
 from .image import GenerateImageRequest, ImageJob, ImageOutput, ImagePort, UpscaleImageRequest
 from .model import (
     ChatMessage,
@@ -25,6 +26,7 @@ __all__ = [
     "DesignSchemaPort",
     "EmbeddingPort",
     "Endpoint",
+    "FontMetricsPort",
     "GenerateImageRequest",
     "ImageInput",
     "ImageJob",
