@@ -4,11 +4,9 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
-from importlib import import_module
-from importlib.util import find_spec
 from io import BytesIO
 from time import monotonic
-from typing import Protocol, cast
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,7 +25,11 @@ from content_gen.adapters.fakes.image import FakeImageWorker, ImageKnobs
 from content_gen.config import Settings
 from content_gen.contracts import validate_payload
 from content_gen.main import create_app
-from content_gen.operations.runner import Pipeline
+from content_gen.operations.visual_operations import (
+    make_generate_visual_draft_pipeline,
+    make_regenerate_background_pipeline,
+)
+from content_gen.pipelines.visuals.state import VisualGraphDeps
 from content_gen.ports.image import ImageJob
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
@@ -150,23 +152,6 @@ class VisualWorker(FakeImageWorker):
         self.cancelled = (await super().job(job_id)).status == "cancelled"
 
 
-class _DepsFactory(Protocol):
-    def __call__(
-        self,
-        *,
-        model: FakeLLM,
-        vision: FakeVisionLLM,
-        image: VisualWorker,
-        store: VisualWorker,
-        ocr: FakeOcr,
-        metrics: ApproxFontMetrics,
-        prompts: PromptRegistry,
-        models: ModelRegistry,
-        context: FixtureContextPort,
-        sleep: Callable[[float], Awaitable[None]],
-    ) -> object: ...
-
-
 @dataclass(frozen=True)
 class VisualHarness:
     model: FakeLLM
@@ -181,34 +166,25 @@ class VisualHarness:
         cancel: bool = False,
     ) -> dict[str, object]:
         operation = str(request["operation_type"])
-        pipelines: dict[str, Pipeline] = {}
-        module_name = "content_gen.operations.visual_operations"
-        # In phase 1 run against the existing stubs so rows fail on behaviour, not import.
-        if find_spec(module_name) is not None:
-            make_pipeline = cast(
-                Callable[[object], Pipeline],
-                getattr(import_module(module_name), f"make_{operation}_pipeline"),
-            )
-            deps_factory = cast(
-                _DepsFactory, import_module("content_gen.pipelines.visuals.state").VisualGraphDeps
-            )
-            pipelines[operation] = make_pipeline(
-                deps_factory(
-                    model=self.model,
-                    vision=self.vision,
-                    image=self.worker,
-                    store=self.worker,
-                    ocr=self.worker.ocr,
-                    metrics=ApproxFontMetrics(),
-                    prompts=registries[0],
-                    models=registries[1],
-                    context=FixtureContextPort(),
-                    sleep=no_wait,
-                )
-            )
+        make_pipeline = {
+            "generate_visual_draft": make_generate_visual_draft_pipeline,
+            "regenerate_background": make_regenerate_background_pipeline,
+        }[operation]
+        deps = VisualGraphDeps(
+            model=self.model,
+            vision=self.vision,
+            image=self.worker,
+            store=self.worker,
+            ocr=self.worker.ocr,
+            metrics=ApproxFontMetrics(),
+            prompts=registries[0],
+            models=registries[1],
+            context=FixtureContextPort(),
+            sleep=no_wait,
+        )
         app = create_app(
             Settings(auth_disabled=True, environment="local", store_backend="memory"),
-            pipelines=pipelines,
+            pipelines={operation: make_pipeline(deps)},
         )
         if cancel:
 
