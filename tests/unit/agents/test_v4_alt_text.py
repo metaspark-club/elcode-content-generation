@@ -135,9 +135,9 @@ def test_alt_text_errors(alt: str, cta: str, invalid: bool) -> None:
         (
             _HEADLINE,
             _DRAFT,
-            'Folded paper modules on a grey table. Text: "Many skills, one project.".',
+            'Folded paper modules on a grey table. Text: "Many skills, one project."',
         ),
-        (_HEADLINE, "x" * 120, 'Poster with the text "Many skills, one project.".'),
+        (_HEADLINE, "x" * 120, 'Poster with the text "Many skills, one project."'),
         ("x" * 130, _DRAFT, None),
     ],
     ids=["draft-fits", "headline-only", "single-long-word"],
