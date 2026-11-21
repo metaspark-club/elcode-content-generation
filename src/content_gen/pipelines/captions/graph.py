@@ -118,7 +118,9 @@ class _CaptionGraph:
         self, node: str, invoke: Callable[[ModelPort], Awaitable[T]]
     ) -> T:
         recorder = self.ctx.provenance
-        model = RetryingModelPort(RecordingModelPort(self.deps.model, recorder, node=node))
+        model = RetryingModelPort(
+            RecordingModelPort(self.deps.model, recorder, node=node, checkpoint=self.ctx.checkpoint)
+        )
         async with recorder.logical_call():
             try:
                 result = await invoke(model)
@@ -235,6 +237,7 @@ class _CaptionGraph:
                 models=self.deps.models,
                 previous=previous,
                 revision_instructions=revision or self.request.revision_instructions,
+                user_request=self.request.request_text,
             ),
         )
         return {"draft": result, "revision": None}

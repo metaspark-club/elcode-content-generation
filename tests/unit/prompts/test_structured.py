@@ -37,6 +37,12 @@ _SCHEMA: dict[str, object] = {
     "additionalProperties": False,
 }
 _GOOD = Reply.json({"text": "This is a caption for you to share today.", "fact_id": "fact-1"})
+_NESTED_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {"draft": {"type": "object", "properties": {"text": {"type": "string"}}}},
+}
+_DIRTY_DRAFT = Reply.json({"draft": {"text": "Office\u200b hours"}})
+_CLEAN_DRAFT = Reply.json({"draft": {"text": "Office hours"}})
 _CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 _CLARIFY_SCHEMA: dict[str, object] = json.loads(
     (_CONTRACTS / "schemas/operations/clarify.result.schema.json").read_text(encoding="utf-8")
@@ -199,6 +205,28 @@ class Scenario:
                 ),
             ),
             id="review-62-overlong-evidence-instruction-only-inside-wrapper",
+        ),
+        # #128: hidden characters in nested text consume repair without leaking into diagnostics.
+        pytest.param(
+            Scenario(
+                (_DIRTY_DRAFT, _CLEAN_DRAFT),
+                expected=2,
+                schema=_NESTED_SCHEMA,
+                repair_message=(
+                    "Your previous output failed: $: Failed semantic validation. "
+                    "Return corrected JSON only."
+                ),
+            ),
+            id="128-repair-hidden-character",
+        ),
+        # #128: do not pass hidden text downstream even when the repair also contains it.
+        pytest.param(
+            Scenario(
+                (_DIRTY_DRAFT, _DIRTY_DRAFT),
+                expected=StructuredOutputError,
+                schema=_NESTED_SCHEMA,
+            ),
+            id="128-hidden-character-fails-twice",
         ),
     ],
 )

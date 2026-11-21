@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
 from typing import Literal, cast
@@ -13,8 +14,10 @@ from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.contracts.boundary import contract_registry
 from content_gen.operations.models import OperationRecord
 from content_gen.operations.provenance import InMemoryProvenanceSink
-from content_gen.operations.runner import StageContext
+from content_gen.operations.runner import OperationRunner, RunnerConfig, StageContext
 from content_gen.operations.store import InMemoryOperationStore
+from content_gen.operations.stubs import run_stub
+from content_gen.ports.model import ChatMessage, ModelCall, ModelResponse
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import (
     DEFAULT_LIBRARY_DIR,
@@ -69,6 +72,8 @@ def validate_output(operation: str, output: object) -> None:
         ("long-question", ("long", "valid"), None),
         ("repair-fails", ("bad-default", "bad-default"), "output_invalid"),
         ("unsupported-language", (), "unsupported_language"),
+        # #128 / #73: respect cancellation at the repair boundary, not just between stages.
+        ("cancel-before-repair", ("schema-invalid", "valid"), "cancelled"),
     ],
     ids=[
         "happy",
@@ -77,6 +82,7 @@ def validate_output(operation: str, output: object) -> None:
         "long-question",
         "repair-fails",
         "unsupported-language",
+        "cancel-before-repair",
     ],
 )
 def test_clarify(scenario: str, replies: tuple[str, ...], error: str | None) -> None:
@@ -94,15 +100,50 @@ def test_clarify(scenario: str, replies: tuple[str, ...], error: str | None) -> 
         "valid": valid,
         "bad-default": {**valid, "default": "The border"},
         "long": {**valid, "question": " ".join(["which"] * 29 + ["part?"])},
+        "schema-invalid": {**valid, "question": 123},
     }
-    model = FakeLLM({"caption.clarifier": [Reply.json(answers[key]) for key in replies]})
+    script = {"caption.clarifier": [Reply.json(answers[key]) for key in replies]}
     prompts, models = registries()
 
     async def run() -> None:
-        _, record, ctx = await running_operation(request)
-        result = await run_clarify(
-            request, ClarifyDeps(model=model, prompts=prompts, models=models), ctx
-        )
+        store, record, ctx = await running_operation(request)
+
+        class CancelBeforeRepair(FakeLLM):
+            async def chat(
+                self,
+                call: ModelCall,
+                messages: Sequence[ChatMessage],
+                json_schema: Mapping[str, object] | None,
+            ) -> ModelResponse:
+                response = await super().chat(call, messages, json_schema)
+                if len(self.calls) == 1:
+                    _, accepted = await store.request_cancel(record.operation_id)
+                    assert accepted
+                return response
+
+        cancel = scenario == "cancel-before-repair"
+        model = (CancelBeforeRepair if cancel else FakeLLM)(script)
+        deps = ClarifyDeps(model=model, prompts=prompts, models=models)
+        if cancel:
+
+            async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+                await run_clarify(record.request, deps, ctx)
+                return run_stub(record)
+
+            runner = OperationRunner(store, {"clarify": pipeline}, RunnerConfig())
+            await runner.start()
+            try:
+                runner.schedule(record.operation_id)
+                await asyncio.wait_for(runner.drain(), timeout=5)
+            finally:
+                await runner.stop()
+            final = await store.get(record.operation_id)
+            assert final is not None
+            assert final.status == "cancelled"
+            assert len(model.calls) == 1
+            return
+
+        result = await run_clarify(request, deps, ctx)
         model.assert_exhausted()
         if error:
             assert result.error_code == error

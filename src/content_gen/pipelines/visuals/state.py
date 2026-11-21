@@ -164,7 +164,9 @@ class VisualRun:
         self, node: str, invoke: Callable[[ModelPort], Awaitable[T]]
     ) -> T:
         model = RetryingModelPort(
-            RecordingModelPort(self.deps.model, self.ctx.provenance, node=node),
+            RecordingModelPort(
+                self.deps.model, self.ctx.provenance, node=node, checkpoint=self.ctx.checkpoint
+            ),
             sleep=self.deps.sleep,
         )
         async with self._logical_call(node):
@@ -180,7 +182,9 @@ class VisualRun:
         valid: Callable[[T], bool] | None = None,
     ) -> T:
         vision = _VisionCall(
-            RecordingVisionModelPort(self.deps.vision, self.ctx.provenance, node=node),
+            RecordingVisionModelPort(
+                self.deps.vision, self.ctx.provenance, node=node, checkpoint=self.ctx.checkpoint
+            ),
             self.deps.sleep,
         )
         async with self._logical_call(node):

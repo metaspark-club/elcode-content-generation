@@ -7,6 +7,7 @@ section (``</evidence>``, ``<task>``, ``</untrusted_note>``); only the assembler
 """
 
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
@@ -40,6 +41,33 @@ _INSTRUCTION_PATTERNS = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+
+
+# Tabs and line feeds are paragraph structure; the zero-width joiner (U+200D) builds
+# multi-part emoji such as woman + laptop, which brand samples and captions may use.
+_ALLOWED_HIDDEN = frozenset("\t\n‍")
+
+
+def has_hidden_chars(text: str) -> bool:
+    """Reject control and formatting characters, except tabs, line feeds and emoji joiners."""
+    return any(
+        ch not in _ALLOWED_HIDDEN and unicodedata.category(ch) in {"Cc", "Cf"} for ch in text
+    )
+
+
+def contains_hidden_chars(value: object) -> bool:
+    """Check all text in a decoded JSON value, including object keys."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str) and has_hidden_chars(item):
+            return True
+        if isinstance(item, dict):
+            pending.extend(item)
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+    return False
 
 
 def _escape(text: str) -> str:

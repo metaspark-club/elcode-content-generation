@@ -169,6 +169,7 @@ async def write_captions(
     models: ModelRegistry,
     revision_instructions: str | None = None,
     previous: Sequence[CaptionCandidate] | CaptionSet | None = None,
+    user_request: str | None = None,
 ) -> C3Result:
     plan = Brief.model_validate(brief)
     picks = _Evidence.model_validate(evidence)
@@ -187,6 +188,7 @@ async def write_captions(
             segment_id=plan.segment_id,
             pillar_id=plan.pillar_id,
             platform=platform,
+            brief=user_request or "",
             fact_ids=tuple(dict.fromkeys((*message_proof, *picks.fact_ids, *fact_ids))),
             passage_ids=picks.passage_ids,
         ),

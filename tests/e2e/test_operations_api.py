@@ -1,5 +1,6 @@
 """Operations API contract and scenario coverage for #37 and architecture §7."""
 
+import asyncio
 import json
 from collections.abc import Mapping
 from pathlib import Path
@@ -77,6 +78,74 @@ def test_contract_round(operation_type: str) -> None:
 class StoppedExecutor:
     def schedule(self, operation_id: str) -> None:
         """Accept scheduling without ever executing the pipeline."""
+
+
+@pytest.mark.parametrize(
+    ("operation", "field", "text", "status"),
+    [
+        pytest.param(
+            "generate_captions", "user_request", "Write a\u200b post.", 422, id="zero-width-request"
+        ),
+        pytest.param(
+            "interpret_feedback", "comment", "Adjust the\r headline.", 422, id="control-in-comment"
+        ),
+        pytest.param(
+            "generate_captions",
+            "fact",
+            "Office hours: \u202e weekdays.",
+            422,
+            id="bidi-in-inline-fact",
+        ),
+        pytest.param(
+            "generate_captions",
+            "user_request",
+            "Write a post.\n\tKeep it short.",
+            202,
+            id="allow-tab-and-newline",
+        ),
+        pytest.param(
+            "generate_captions",
+            "user_request",
+            "Write a post for our \U0001f469‍\U0001f4bb team.",
+            202,
+            id="allow-emoji-joiner",
+        ),
+    ],
+)
+def test_submit_hidden_characters(operation: str, field: str, text: str, status: int) -> None:
+    """#128: reject hidden text before enqueueing so audit receipts match what the model sees."""
+    payload = request_fixture(
+        operation, "low_voice_confidence" if field == "fact" else "happy_path"
+    )
+    data = cast(dict[str, object], payload["input"])
+    if field == "fact":
+        context = cast(dict[str, object], payload["context"])
+        cast(list[dict[str, object]], context["fact_ledger"])[0]["statement"] = text
+    elif field == "user_request":
+        payload["input"] = {"language": data["language"], field: text}
+    else:
+        data[field] = text
+
+    store = InMemoryOperationStore()
+    with TestClient(
+        create_app(
+            settings=AUTH_SETTINGS,
+            store=store,
+            executor_factory=lambda store, tasks: StoppedExecutor(),
+        ),
+        headers=AUTH_HEADERS,
+    ) as client:
+        response = client.post("/v1/operations", json=payload)
+        unfinished = asyncio.run(store.list_unfinished())
+        assert response.status_code == status, response.text
+        if status == 422:
+            assert response.json()["error"]["code"] == "invalid_input"
+            assert response.json()["error"]["message"] == (
+                "Text fields must not contain control or invisible characters"
+            )
+            assert not unfinished
+        else:
+            assert [row.operation_id for row in unfinished] == [response.json()["operation_id"]]
 
 
 class UnvalidatedExecutor:

@@ -11,7 +11,7 @@ from jsonschema import Draft202012Validator, ValidationError
 
 from content_gen.contracts.boundary import contract_registry
 from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
-from content_gen.prompts.untrusted import wrap_untrusted
+from content_gen.prompts.untrusted import contains_hidden_chars, wrap_untrusted
 
 # Validators retain their schema objects, so these identity keys cannot be reused.
 _VALIDATORS: dict[int, Draft202012Validator] = {}
@@ -120,9 +120,12 @@ async def call_structured(
         responses.append(response)
         value, errors = _validate(response.content, validator)
         prompt_errors = errors
-        if value is not None and not errors and semantic is not None:
-            # Keep detailed semantic diagnostics locally; callbacks can interpolate rejected text.
-            errors = [error[:200] for error in semantic(value)]
+        if value is not None and not errors:
+            if contains_hidden_chars(value):
+                errors = ["$: Text fields must not contain control or invisible characters"]
+            elif semantic is not None:
+                # Keep detailed semantic diagnostics locally; callbacks can interpolate text.
+                errors = [error[:200] for error in semantic(value)]
             prompt_errors = ["$: Failed semantic validation"]
         if value is not None and not errors:
             return StructuredResult(value, attempt, repair_errors, tuple(responses))
