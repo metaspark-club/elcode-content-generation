@@ -140,6 +140,7 @@ SCHEMA: dict[str, object] = {"type": "object"}
                 "learned_rules": "slice/visual",
             },
         ),
+        ("V4", {"brand_profile": "slice/name_glossary"}),
         (
             "R1",
             {
