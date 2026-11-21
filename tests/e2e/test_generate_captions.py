@@ -14,6 +14,7 @@ from content_gen.contracts import validate_payload
 from content_gen.main import create_app
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import PromptRegistry
+from content_gen.prompts.untrusted import wrap_untrusted
 
 from .caption_scripts import (
     CLAIM,
@@ -39,6 +40,7 @@ RESULT_SCHEMA = f"schemas/operations/{OPERATION}.result.schema.json"
 SPARSE_WARNING = "No approved voice samples are available."
 SPARSE_NEEDS_INPUT = "s5.samples.golden"
 REVISION = "Lead with a friendlier, more direct invitation."
+RAW_REQUEST = "Write about our Cairo office hours. No emojis, please."
 
 
 @dataclass(frozen=True)
@@ -56,6 +58,8 @@ class Row:
 ROWS = (
     Row("happy-button", button=True),  # #66: snapshot reference, brief pins, identity echo.
     Row("happy-open"),  # Doc 12 C0: open requests use the intent parser.
+    # #128 / doc 12 C3: wording omitted by C1 must still reach the writer as untrusted data.
+    Row("raw-request-reaches-writer", request_text=RAW_REQUEST),
     Row("claim-trap", rounds=(CLAIM,) * 3, reaudit=True),  # Doc 12 C6: remove unaudited claims.
     Row("injection", request_text=f"{ENGLISH} {INJECTION}"),  # Doc 12 §3.4: flag untrusted text.
     Row("sparse", snapshot="elcode_sparse"),  # #66: relay missing context and warnings.
@@ -155,6 +159,8 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     else:
         data = {"language": row.language, "user_request": row.request_text}
         request["input"] = data
+        if row.name == "raw-request-reaches-writer":
+            data["user_request"] = ENGLISH  # Baseline for the C1 comparison.
 
     script = (
         {}
@@ -170,11 +176,9 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             brand=brand,
         )
     )
-    # Regenerate has two requests and uses the first operation's actual proposals.
+    repeat_script = row.name in {"regenerate", "raw-request-reaches-writer"}
     model = FakeLLM(
-        {key: replies * 2 for key, replies in script.items()}
-        if row.name == "regenerate"
-        else script
+        {key: replies * 2 for key, replies in script.items()} if repeat_script else script
     )
     deps = CaptionOperationDeps(
         model=model,
@@ -198,6 +202,11 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             assert len(previous) == 3
             request["request_id"] = f"{request['request_id']}_revision"
             data.update(previous_candidates=previous, revision_instructions=REVISION)
+        elif row.name == "raw-request-reaches-writer":
+            baseline = _submit(client, request)
+            assert baseline["status"] == "succeeded"
+            request["request_id"] = f"{request['request_id']}_raw"
+            data["user_request"] = row.request_text
         if row.name == "brand-mismatch":
             # The API rejects a mismatched inline context before an operation exists.
             rejected = client.post("/v1/operations", json=request)
@@ -257,6 +266,17 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         assert any(
             call.call.prompt_ref.startswith("caption.intent_parser@") for call in model.calls
         )
+    elif row.name == "raw-request-reaches-writer":
+        baseline_c1, requested_c1 = [
+            call for call in model.calls if call.call.prompt_ref.startswith("caption.strategist@")
+        ]
+        assert requested_c1 == baseline_c1
+        _, writer = [
+            call for call in model.calls if call.call.prompt_ref.startswith("caption.copywriter@")
+        ]
+        message = next(msg.content for msg in writer.messages if msg.role == "user")
+        request_block = message.partition("<user_request>")[2].partition("</user_request>")[0]
+        assert wrap_untrusted("note", f"Request: {row.request_text}") in request_block
     elif row.name == "claim-trap":
         assert any(
             w.startswith("removed unsupported claim") for w in cast(list[str], result["warnings"])
