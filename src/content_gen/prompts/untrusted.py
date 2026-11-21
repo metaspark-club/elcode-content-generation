@@ -43,9 +43,16 @@ _INSTRUCTION_PATTERNS = re.compile(
 )
 
 
+# Tabs and line feeds are paragraph structure; the zero-width joiner (U+200D) builds
+# multi-part emoji such as woman + laptop, which brand samples and captions may use.
+_ALLOWED_HIDDEN = frozenset("\t\n‍")
+
+
 def has_hidden_chars(text: str) -> bool:
-    """Reject control and formatting characters, except tabs and line feeds."""
-    return any(ch not in "\t\n" and unicodedata.category(ch) in {"Cc", "Cf"} for ch in text)
+    """Reject control and formatting characters, except tabs, line feeds and emoji joiners."""
+    return any(
+        ch not in _ALLOWED_HIDDEN and unicodedata.category(ch) in {"Cc", "Cf"} for ch in text
+    )
 
 
 def contains_hidden_chars(value: object) -> bool:

@@ -103,6 +103,13 @@ class StoppedExecutor:
             202,
             id="allow-tab-and-newline",
         ),
+        pytest.param(
+            "generate_captions",
+            "user_request",
+            "Write a post for our \U0001f469‍\U0001f4bb team.",
+            202,
+            id="allow-emoji-joiner",
+        ),
     ],
 )
 def test_submit_hidden_characters(operation: str, field: str, text: str, status: int) -> None:
