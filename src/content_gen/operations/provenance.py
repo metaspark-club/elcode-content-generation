@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
@@ -249,10 +249,18 @@ def _input_hash(messages: Sequence[ChatMessage], schema: Mapping[str, object] | 
 class RecordingModelPort:
     """Place inside RetryingModelPort to capture every physical send."""
 
-    def __init__(self, inner: ModelPort, recorder: ProvenanceRecorder, *, node: str) -> None:
+    def __init__(
+        self,
+        inner: ModelPort,
+        recorder: ProvenanceRecorder,
+        *,
+        node: str,
+        checkpoint: Callable[[], Awaitable[None]],
+    ) -> None:
         self._inner = inner
         self._recorder = recorder
         self._node = node
+        self._checkpoint = checkpoint
 
     async def chat(
         self,
@@ -263,6 +271,7 @@ class RecordingModelPort:
         if call.seed is not None and call.seed < 0:
             raise InvalidModelSeedError("Model seed must be nonnegative")
         self._recorder.check_scope()
+        await self._checkpoint()
         row = LlmCallRecord(
             agent=call.agent,
             node=self._node,
@@ -314,10 +323,18 @@ class RecordingModelPort:
 class RecordingVisionModelPort:
     """Record a physical vision send with the same metadata as a text send."""
 
-    def __init__(self, inner: VisionModelPort, recorder: ProvenanceRecorder, *, node: str) -> None:
+    def __init__(
+        self,
+        inner: VisionModelPort,
+        recorder: ProvenanceRecorder,
+        *,
+        node: str,
+        checkpoint: Callable[[], Awaitable[None]],
+    ) -> None:
         self._inner = inner
         self._recorder = recorder
         self._node = node
+        self._checkpoint = checkpoint
 
     async def chat(
         self,
@@ -329,6 +346,7 @@ class RecordingVisionModelPort:
         if call.seed is not None and call.seed < 0:
             raise InvalidModelSeedError("Model seed must be nonnegative")
         self._recorder.check_scope()
+        await self._checkpoint()
         vision_input = json.dumps(
             [
                 _input_hash(messages, json_schema),

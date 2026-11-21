@@ -36,7 +36,9 @@ class ModelDeps:
         self, ctx: StageContext, node: str, invoke: Callable[[ModelPort], Awaitable[T]]
     ) -> T:
         recorder = ctx.provenance
-        model = RetryingModelPort(RecordingModelPort(self.model, recorder, node=node))
+        model = RetryingModelPort(
+            RecordingModelPort(self.model, recorder, node=node, checkpoint=ctx.checkpoint)
+        )
         async with recorder.logical_call():
             try:
                 result = await invoke(model)

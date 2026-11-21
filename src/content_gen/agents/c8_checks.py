@@ -1,14 +1,9 @@
 """Field-local invariants checked before resolving a model citation."""
 
-import unicodedata
 from collections.abc import Collection
 
 from content_gen.prompts.blocks.core import records
-
-
-def has_hidden_chars(text: str) -> bool:
-    # Tabs and line feeds survive the prompt wrapper (paragraph breaks are intentional).
-    return any(ch not in "\t\n" and unicodedata.category(ch) in {"Cc", "Cf"} for ch in text)
+from content_gen.prompts.untrusted import has_hidden_chars as has_hidden_chars
 
 
 def _key(text: str) -> str:

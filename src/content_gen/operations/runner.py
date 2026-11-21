@@ -85,13 +85,17 @@ class StageContext:
 
     async def stage(self, name: str, done: int, total: int) -> None:
         """Persist a stage boundary and check cancellation on both sides of the write."""
-        await self._check_cancelled()
+        await self.checkpoint()
         if _STAGE_NAME.fullmatch(name) is None:
             raise _InvalidStageNameError("Stage name does not match the operation contract")
         progress = Progress(done=done, total=total)
         self._record.stage = name
         self._record.progress = progress
         await self._store.update(self._record)
+        await self.checkpoint()
+
+    async def checkpoint(self) -> None:
+        """Raise on cancellation without changing progress."""
         await self._check_cancelled()
 
     async def _check_cancelled(self) -> None:

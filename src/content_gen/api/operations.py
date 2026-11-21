@@ -26,6 +26,7 @@ from content_gen.operations.models import (
 )
 from content_gen.operations.store import IdempotencyConflict, OperationStore
 from content_gen.operations.stubs import finalize_result
+from content_gen.prompts.untrusted import contains_hidden_chars
 
 v1_router = APIRouter(prefix="/v1", dependencies=[Depends(require_service_auth)])
 
@@ -124,8 +125,14 @@ async def submit_operation(
     nul_path = _find_nul(payload)
     if nul_path is not None:
         raise APIError(ErrorCode.INVALID_INPUT, f"Request contains a NUL character at {nul_path}")
+    request = cast(dict[str, object], payload)
+    context = request.get("context")
+    if contains_hidden_chars(request.get("input")) or contains_hidden_chars(context):
+        raise APIError(
+            ErrorCode.INVALID_INPUT, "Text fields must not contain control or invisible characters"
+        )
     try:
-        parse(REQUEST_MODELS[operation_type], payload)
+        parse(REQUEST_MODELS[operation_type], request)
     except ValidationError as exc:
         raise APIError(
             ErrorCode.INVALID_INPUT,
@@ -135,8 +142,6 @@ async def submit_operation(
                 for error in exc.errors()[:10]
             ],
         ) from exc
-    request = cast(dict[str, object], payload)
-    context = request.get("context")
     if isinstance(context, dict) and context["brand_id"] != request["brand_id"]:
         raise APIError(ErrorCode.INVALID_INPUT, "Inline context brand_id does not match request")
     try:

@@ -55,6 +55,10 @@ async def _no_delay(_: float) -> None:
     pass
 
 
+async def _no_checkpoint() -> None:
+    pass
+
+
 @pytest.mark.parametrize(
     ("scenario", "strategist", "copywriter", "postgres"),
     [
@@ -190,7 +194,8 @@ def test_provenance(
             reasoning=prompt.reasoning,
         )
         port = RetryingModelPort(
-            RecordingModelPort(model, ctx.provenance, node=node), sleep=_no_delay
+            RecordingModelPort(model, ctx.provenance, node=node, checkpoint=_no_checkpoint),
+            sleep=_no_delay,
         )
         async with ctx.provenance.logical_call():
             try:
