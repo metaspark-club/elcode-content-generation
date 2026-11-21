@@ -136,7 +136,18 @@
         }
       ]
     },
-    "background_fallback_used": false
+    "background_fallback_used": false,
+    "generated_assets": [
+      {
+        "asset_id": "asset_elcode_bg_02",
+        "s3_key": "generated/brand_elcode/op_elcode_regenerate_background_happy_path/seed_42_upscaled.png",
+        "seed": 42,
+        "model": "fixture-image",
+        "model_version": "fixture-image-1",
+        "width": 1080,
+        "height": 1350
+      }
+    ]
   },
   "warnings": [],
   "needs_input": [],

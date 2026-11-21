@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from .. import design_document_schema
 from ..common import defs_schema
+from . import generate_visual_draft_result_schema
 
 
 class RegenerateBackgroundResult1(BaseModel):
@@ -155,6 +156,7 @@ class Output(BaseModel):
     )
     design_document: design_document_schema.DesignDocument
     background_fallback_used: bool
+    generated_assets: list[generate_visual_draft_result_schema.GeneratedAsset]
 
 
 class RegenerateBackgroundResult3(BaseModel):

@@ -77,6 +77,10 @@
         },
         "background_fallback_used": {
           "type": "boolean"
+        },
+        "generated_assets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/generated_asset" }
         }
       },
       "required": [
@@ -85,7 +89,8 @@
         "design_document",
         "vision_scores",
         "alt_text",
-        "background_fallback_used"
+        "background_fallback_used",
+        "generated_assets"
       ],
       "additionalProperties": false
     }
@@ -935,6 +940,21 @@
           }
         }
       }
+    },
+    "generated_asset": {
+      "type": "object",
+      "description": "PROVISIONAL (decision #142): a generated image this result refers to by asset_id. The app registers asset_id -> s3_key before showing the design. asset_id = 'asset_gen_' + the first 20 hex chars of sha256(s3_key).",
+      "properties": {
+        "asset_id": { "$ref": "../common/defs.schema.json#/$defs/asset_id" },
+        "s3_key": { "type": "string", "minLength": 1 },
+        "seed": { "type": "integer", "minimum": 0 },
+        "model": { "type": "string", "minLength": 1 },
+        "model_version": { "type": "string", "minLength": 1 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["asset_id", "s3_key", "seed", "model", "model_version", "width", "height"],
+      "additionalProperties": false
     },
     "v4_alt_text": {
       "type": "object",

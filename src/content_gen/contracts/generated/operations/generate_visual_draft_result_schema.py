@@ -422,6 +422,30 @@ class V3VisionScore(BaseModel):
     retry_advice: RetryAdvice | None
 
 
+class GeneratedAsset(BaseModel):
+    """
+    PROVISIONAL (decision #142): a generated image this result refers to by asset_id. The app registers asset_id -> s3_key before showing the design. asset_id = 'asset_gen_' + the first 20 hex chars of sha256(s3_key).
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+        regex_engine="python-re",
+    )
+    asset_id: Annotated[
+        str,
+        Field(
+            description="Opaque asset registry ID; URLs are not asset IDs.",
+            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
+        ),
+    ]
+    s3_key: Annotated[str, Field(min_length=1)]
+    seed: Annotated[int, Field(ge=0)]
+    model: Annotated[str, Field(min_length=1)]
+    model_version: Annotated[str, Field(min_length=1)]
+    width: Annotated[int, Field(ge=1)]
+    height: Annotated[int, Field(ge=1)]
+
+
 class V4AltText(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -454,6 +478,7 @@ class Output(BaseModel):
     vision_scores: list[VisionScore]
     alt_text: Annotated[str, Field(max_length=125, min_length=1)]
     background_fallback_used: bool
+    generated_assets: list[GeneratedAsset]
 
 
 class GenerateVisualDraftResult3(BaseModel):
@@ -478,6 +503,7 @@ class Output10(BaseModel):
     vision_scores: list[VisionScore]
     alt_text: Annotated[str, Field(max_length=125, min_length=1)]
     background_fallback_used: bool
+    generated_assets: list[GeneratedAsset]
 
 
 class GenerateVisualDraftResult4(GenerateVisualDraftResult1, GenerateVisualDraftResult3):
@@ -502,6 +528,7 @@ class Output11(BaseModel):
     vision_scores: list[VisionScore]
     alt_text: Annotated[str, Field(max_length=125, min_length=1)]
     background_fallback_used: bool
+    generated_assets: list[GeneratedAsset]
 
 
 class GenerateVisualDraftResult5(GenerateVisualDraftResult2, GenerateVisualDraftResult3):
