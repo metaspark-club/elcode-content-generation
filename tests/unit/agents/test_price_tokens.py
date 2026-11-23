@@ -17,6 +17,9 @@ from content_gen.agents.c4_checks import price_tokens
         ("CHF 49.90", [("CHF 49.90", "49.90", "CHF")]),
         ("EGP 450 million", [("EGP 450 million", None, "EGP")]),
         ("-$12", [("-$12", "-12", "USD")]),
+        ("450 Egyptian pounds", [("450 Egyptian pounds", "450", "EGP")]),
+        ("450 US dollars", [("450 US dollars", "450", "USD")]),
+        ("12 euros", [("12 euros", "12", "EUR")]),
         ("450 courses", []),
     ],
 )

@@ -204,7 +204,21 @@ _CURRENCY_CODES = (
     "USN UYI UYU UYW UZS VED VES VND VUV WST XAF XAG XAU XBA XBB XBC XBD XCD XCG XDR XOF "
     "XPD XPF XPT XSU XTS XUA XXX YER ZAR ZMW ZWG"
 )
+# Spellings commonly used in release-one English copy share the symbol conventions.
 _CURRENCY_ALIASES = {
+    **{
+        spelling: iso
+        for name, iso in (
+            ("DOLLAR", "USD"),
+            ("US DOLLAR", "USD"),
+            ("CANADIAN DOLLAR", "CAD"),
+            ("AUSTRALIAN DOLLAR", "AUD"),
+            ("EGYPTIAN POUND", "EGP"),
+            ("BRITISH POUND", "GBP"),
+            ("EURO", "EUR"),
+        )
+        for spelling in (name, name + "S")
+    },
     "LE": "EGP",
     "E£": "EGP",
     "$": "USD",
