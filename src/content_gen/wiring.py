@@ -3,8 +3,8 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
-from urllib.parse import urlsplit
+from pathlib import Path, PureWindowsPath
+from urllib.parse import quote, urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -71,10 +71,36 @@ def load_default_prompts() -> PromptRegistry:
     return PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH)
 
 
+def _encode_key_part(part: str) -> str:
+    encoded = quote(part, safe="")
+    if not encoded:
+        return "%"
+    if encoded.endswith("."):
+        encoded = encoded[:-1] + "%2E"
+    if PureWindowsPath(encoded).is_reserved():
+        encoded = f"%{ord(encoded[0]):02X}{encoded[1:]}"
+    return encoded
+
+
+@dataclass(frozen=True)
+class _EncodedObjectStore:
+    store: LocalObjectStore
+
+    @staticmethod
+    def _encode(key: str) -> str:
+        return "/".join(_encode_key_part(part) for part in key.split("/"))
+
+    async def get(self, key: str) -> bytes:
+        return await self.store.get(self._encode(key))
+
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        await self.store.put(self._encode(key), data, content_type)
+
+
 class _StoredFakeImageWorker(FakeImageWorker):
     """Expose generated fake objects to the same reader the real vision port uses."""
 
-    def __init__(self, store: LocalObjectStore) -> None:
+    def __init__(self, store: _EncodedObjectStore) -> None:
         super().__init__()
         self._store = store
         self._stored_jobs: set[str] = set()
@@ -120,7 +146,7 @@ def build_live_pipelines(
         raise ModelRegistryError(f"Set {image.api_key_env} to configure image authentication")
 
     prompts = load_default_prompts()
-    store = LocalObjectStore(workdir / "objects")
+    store = _EncodedObjectStore(LocalObjectStore(workdir / "objects"))
     ports = build_model_ports(registry, env=env, store=store, client=client)
     assert ports.embedder is not None
     model = ports.text if wrap_model is None else wrap_model(ports.text)

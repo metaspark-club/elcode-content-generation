@@ -9,8 +9,10 @@ from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from tomllib import TOMLDecodeError
 
 import httpx
+from pydantic import ValidationError
 
 from content_gen.evals.report import render_markdown, write_comparison, write_report
 from content_gen.evals.runner import LiveConfig, require_live_key, run_set
@@ -87,6 +89,30 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
     return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
 
 
+def _error_message(error: BaseException) -> str:
+    cause = (
+        error.__cause__
+        if isinstance(error.__cause__, (ValidationError, TOMLDecodeError))
+        else error
+    )
+    if isinstance(cause, ValidationError):
+        fields = []
+        for detail in cause.errors(include_input=False, include_context=False, include_url=False):
+            location = detail["loc"]
+            if detail["type"] == "extra_forbidden":
+                location = (*location[:-1], "<extra field>")
+            path = ".".join(map(str, location)) or "configuration"
+            fields.append(f"{path}: {detail['type']}")
+        return "Invalid configuration\n" + "\n".join(fields)
+    if isinstance(cause, TOMLDecodeError):
+        return "Invalid TOML configuration"
+    if isinstance(error, UnicodeDecodeError):
+        return "Configuration must be UTF-8 text"
+    if isinstance(error, ModelRegistryError):
+        return "models: invalid configuration or missing model credentials"
+    return str(error)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evals", description="Content operation evaluations")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -114,7 +140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _compare(args, started_at)
         return _run(args, started_at)
     except (ValueError, OSError, httpx.HTTPError, ModelRegistryError, PromptRegistryError) as exc:
-        print(f"evals: {exc}", file=sys.stderr)
+        print(f"evals: {_error_message(exc)}", file=sys.stderr)
         return 2
 
 

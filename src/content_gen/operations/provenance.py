@@ -280,7 +280,11 @@ def _record_usage(row: LlmCallRecord, response: ModelResponse) -> LlmCallRecord:
         latency_ms=response.latency_ms,
         input_tokens=usage.prompt_tokens,
         output_tokens=usage.completion_tokens,
-        params={**row.params, "cost": usage.cost} if usage.cost is not None else row.params,
+        params={
+            **row.params,
+            **({"cost": usage.cost} if usage.cost is not None else {}),
+            **({"cached": True} if response.cached else {}),
+        },
     )
 
 

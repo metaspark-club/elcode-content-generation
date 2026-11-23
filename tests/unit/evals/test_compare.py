@@ -2,13 +2,19 @@
 
 import asyncio
 import json
+from base64 import b64encode
 from dataclasses import replace
 from datetime import UTC, datetime
+from io import BytesIO
 from pathlib import Path
 
 import httpx
 import pytest
+from PIL import Image
 
+from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.adapters.real.openai_compat import OpenAIChatModel
+from content_gen.adapters.real.sovereign_image import SovereignImageClient
 from content_gen.evals.compare import (
     Budget,
     BudgetExhaustedError,
@@ -16,14 +22,18 @@ from content_gen.evals.compare import (
     CellResult,
     ComparisonTransport,
     Matrix,
+    RoleComparison,
+    _BudgetedText,
     compare_cells,
     expand_cells,
 )
 from content_gen.evals.report import render_comparison, write_comparison
 from content_gen.evals.runner import CaseRun
 from content_gen.evals.scorers import ScoreRow
-from content_gen.evals.sets import ROOT
-from content_gen.operations.provenance import LlmCallRecord
+from content_gen.evals.sets import JSON_OBJECT, ROOT
+from content_gen.operations.provenance import LlmCallRecord, _record_usage
+from content_gen.ports.image import GenerateImageRequest
+from content_gen.ports.model import ChatMessage, ModelCall
 from content_gen.ports.registry import ModelRegistry
 
 
@@ -75,8 +85,12 @@ def scored(*records: LlmCallRecord, passed: bool = True) -> CellResult:
         "none-qualifies",
         "budget-requests-stop",
         "budget-cost-stop",
-        "cache-hit-free",
+        "cache-provider-metrics",
+        "independent-image-samples",
+        "image-download-failure",
+        "image-decode-failure",
         "unknown-cost",
+        "no-role-calls",
     ],
 )
 def test_compare(scenario: str, tmp_path: Path) -> None:
@@ -107,40 +121,12 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
                 else:
                     assert configured == binding
         return
-    if scenario == "cache-hit-free":
+    if scenario == "cache-provider-metrics":
+        check_cache_provider_metrics(config, baseline, tmp_path)
+        return
 
-        async def send(request: httpx.Request) -> httpx.Response:
-            assert request.headers["Authorization"] == "Bearer offline-test-key"
-            return httpx.Response(
-                200, json={"usage": {"cost": 0.5}, "choices": [{"message": {"content": "answer"}}]}
-            )
-
-        body: dict[str, object] = {"model": "small", "messages": [{"role": "user", "content": "x"}]}
-        for cache_dir, expected in ((tmp_path, [0.5, 0.0]), (None, [0.5, 0.5])):
-            cache_budget = Budget(max_requests=2, max_cost=1)
-            transport = ComparisonTransport(
-                cache_budget,
-                cache_dir,
-                secrets=("offline-test-key",),
-                inner=httpx.MockTransport(send),
-            )
-
-            async def exercise(transport: ComparisonTransport) -> list[float]:
-                async with httpx.AsyncClient(
-                    transport=transport, headers={"Authorization": "Bearer offline-test-key"}
-                ) as client:
-                    observed: list[float] = []
-                    for item in (body, dict(reversed(body.items()))):
-                        response = await client.post(
-                            "https://provider.test/v1/chat/completions", json=item
-                        )
-                        observed.append(response.json()["usage"]["cost"])
-                    return observed
-
-            assert asyncio.run(exercise(transport)) == expected
-            assert cache_budget.cached_requests == int(cache_dir is not None)
-            assert cache_budget.requests == (1 if cache_dir is not None else 2)
-        assert all(b"offline-test-key" not in path.read_bytes() for path in tmp_path.iterdir())
+    if scenario in {"independent-image-samples", "image-download-failure", "image-decode-failure"}:
+        asyncio.run(check_image_calls(scenario, tmp_path))
         return
 
     def run_cell(cell: Cell) -> CellResult:
@@ -168,6 +154,8 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
             return scored(replace(call(agent), latency_ms=3 if cell.candidate == "strong" else 10))
         if scenario == "unknown-cost" and cell.candidate == "small":
             return scored(call(agent, cost=None))
+        if scenario == "no-role-calls":
+            return scored()
         return scored(call(agent, cost=1 if cell.candidate == "small" else 5))
 
     result = compare_cells(config, baseline, run_cell, budget)
@@ -176,7 +164,7 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
         metrics = copy.candidates[0].metrics
         assert metrics.calls == 3
         assert metrics.case_checks["status_match"].pass_rate == 1
-        assert metrics.schema_valid_rate == 1
+        assert metrics.schema_valid_rate == 0.5
         assert metrics.repair_rate == 0.5
         assert (metrics.latency_p50_ms, metrics.latency_p95_ms) == (20, 29)
         assert (metrics.input_tokens, metrics.output_tokens, metrics.cost) == (9, 15, 6)
@@ -186,6 +174,10 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
     elif scenario == "none-qualifies":
         assert copy.recommendation is None
         assert copy.top_scorer is not None
+    elif scenario == "no-role-calls":
+        assert copy.recommendation is None
+        assert copy.top_scorer is None
+        assert "No candidate was measured" in render_comparison(result)
     elif scenario.startswith("budget-"):
         assert result.stop is not None
         reason = "max_requests" if scenario == "budget-requests-stop" else "max_cost"
@@ -211,3 +203,131 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
         assert copy.candidates[0].metrics.cost is None
         assert copy.recommendation == "large"
         assert "unknown" in render_comparison(result)
+
+
+def check_cache_provider_metrics(config: Matrix, registry: ModelRegistry, tmp_path: Path) -> None:
+    copy_role = config.roles[0].model_copy(update={"candidates": ["small", "large", "unknown"]})
+    config = config.model_copy(update={"roles": [copy_role]})
+    key = "offline-test-key"
+
+    async def send(request: httpx.Request) -> httpx.Response:
+        assert request.headers["Authorization"] == f"Bearer {key}"
+        model = JSON_OBJECT.validate_json(request.content)["model"]
+        costs = {"small": 0.5, "large": 0.25}
+        usage = {"cost": costs[model]} if isinstance(model, str) and model in costs else {}
+        await asyncio.sleep(0.02)
+        return httpx.Response(
+            200, json={"usage": usage, "choices": [{"message": {"content": "answer"}}]}
+        )
+
+    def run(budget: Budget, cache_dir: Path | None) -> RoleComparison:
+        def run_cell(cell: Cell) -> CellResult:
+            async def exercise() -> CellResult:
+                transport = ComparisonTransport(
+                    budget, cache_dir, secrets=(key,), inner=httpx.MockTransport(send)
+                )
+                model = "small" if cell.role is None else cell.candidate
+                request = ModelCall(
+                    "C3", "example@1.0.0", "text-main", model, 0, 1, 16, None, False
+                )
+                async with httpx.AsyncClient(transport=transport) as client:
+                    port = _BudgetedText(
+                        OpenAIChatModel(registry, env={"SOVEREIGN_API_KEY": key}, client=client),
+                        budget,
+                    )
+                    response = await port.chat(request, [ChatMessage("user", "x")], None)
+                return scored(_record_usage(call(cost=None), response))
+
+            return asyncio.run(exercise())
+
+        result = compare_cells(config, registry, run_cell, budget)
+        assert result.roles[0].recommendation == "large"
+        assert "Cached calls" in render_comparison(result)
+        return result.roles[0]
+
+    cache = tmp_path / "cache"
+    cold_budget = Budget(max_requests=5, max_cost=2)
+    cold = run(cold_budget, cache)
+    small, _, unknown = [candidate.metrics for candidate in cold.candidates]
+    assert small.cached_calls == 1
+    assert small.cost == cold.baseline.metrics.cost == 0.5
+    assert small.latency_p95_ms == cold.baseline.metrics.latency_p95_ms
+    assert small.latency_p95_ms is not None
+    assert small.latency_p95_ms > 0
+    assert unknown.cost is None
+    assert (cold_budget.requests, cold_budget.cached_requests) == (3, 1)
+    assert (cold_budget.snapshot().known_cost, cold_budget.unknown_cost_requests) == (0.75, 1)
+
+    warm_budget = Budget(max_requests=0, max_cost=0)
+    warm = run(warm_budget, cache)
+    for original, replay in zip(cold.candidates, warm.candidates, strict=True):
+        assert replay.metrics == replace(original.metrics, cached_calls=1)
+    assert (warm_budget.requests, warm_budget.cached_requests) == (0, 4)
+    assert (warm_budget.snapshot().known_cost, warm_budget.unknown_cost_requests) == (0, 0)
+
+    uncached_budget = Budget(max_requests=5, max_cost=2)
+    uncached = run(uncached_budget, None)
+    assert uncached.candidates[0].metrics.cached_calls == 0
+    assert (uncached_budget.requests, uncached_budget.cached_requests) == (4, 0)
+    assert all(key.encode() not in path.read_bytes() for path in cache.iterdir())
+
+
+async def check_image_calls(scenario: str, tmp_path: Path) -> None:
+    uses_download = scenario != "independent-image-samples"
+    posted: list[bytes] = []
+
+    def send(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            if scenario == "image-download-failure":
+                return httpx.Response(403)
+            return httpx.Response(
+                200, content=b"invalid PNG", headers={"Content-Type": "image/png"}
+            )
+        posted.append(request.content)
+        if uses_download:
+            item: dict[str, object] = {"url": "https://cdn.test/image", "cost": 0.25}
+        else:
+            with Image.new("RGB", (8, 10), (len(posted), 0, 0)) as image, BytesIO() as output:
+                image.save(output, format="PNG")
+                item = {"b64_json": b64encode(output.getvalue()).decode("ascii"), "cost": 0.25}
+        return httpx.Response(200, json={"data": [item]})
+
+    budget = Budget(max_requests=4, max_cost=1)
+    transport = ComparisonTransport(budget, tmp_path / "cache", inner=httpx.MockTransport(send))
+    store = LocalObjectStore(tmp_path / "objects")
+    async with httpx.AsyncClient(transport=transport) as client:
+        worker = SovereignImageClient(
+            "https://provider.test/v1",
+            api_key="offline-test-key",
+            model="image",
+            size="8x10",
+            supports_seed=False,
+            supports_references=False,
+            writer=store,
+            reader=store,
+            client=client,
+        )
+        try:
+            job_id = await worker.generate(
+                GenerateImageRequest("request", "blue landscape", (1, 2), ("#0000FF",), "images/")
+            )
+            async with asyncio.timeout(5):
+                while (job := await worker.job(job_id)).status in {"queued", "running"}:  # noqa: ASYNC110
+                    await asyncio.sleep(0)
+            if uses_download:
+                assert job.status == "failed"
+                (record,) = transport.image_calls
+                assert (record.status, record.params["cost"]) == ("error", 0.25)
+                assert record.schema_failures == 1
+                assert budget.snapshot().known_cost == 0.25
+            else:
+                assert job.status == "succeeded"
+                assert len(posted) == 2
+                assert posted[0] == posted[1]
+                assert [record.status for record in transport.image_calls] == ["ok", "ok"]
+                first, second = job.outputs
+                assert await store.get(first.s3_key) != await store.get(second.s3_key)
+                assert budget.snapshot().known_cost == 0.5
+            assert budget.cached_requests == 0
+        finally:
+            await worker.aclose()

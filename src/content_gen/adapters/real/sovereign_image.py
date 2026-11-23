@@ -124,13 +124,15 @@ async def _read_bounded(response: httpx.Response, limit: int) -> bytes:
     return bytes(data)
 
 
-def _image_details(data: bytes) -> tuple[int, int, str, str]:
+def _normalized_png(data: bytes) -> tuple[int, int, bytes]:
     with _quiet_io(), Image.open(BytesIO(data)) as image:
         image.load()
-        if image.format is None or not (content_type := Image.MIME.get(image.format)):
-            raise _ImageJobError("Unsupported generated image format")
-        extension = "jpg" if image.format == "JPEG" else image.format.lower()
-        return image.width, image.height, extension, content_type
+        if image.format == "PNG":
+            return image.width, image.height, data
+        mode = "RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB"
+        with image.convert(mode) as converted, BytesIO() as output:
+            converted.save(output, format="PNG")
+            return image.width, image.height, output.getvalue()
 
 
 def _resized_png(data: bytes, dimensions: tuple[int, int]) -> bytes:
@@ -349,9 +351,9 @@ class SovereignImageClient:
             data = await self._download(item.url)
         else:
             raise _ImageJobError("Missing image in provider response")
-        width, height, extension, content_type = await asyncio.to_thread(_image_details, data)
-        key = f"{output_prefix.rstrip('/')}/{seed}.{extension}"
-        await self._write(key, data, content_type)
+        width, height, png = await asyncio.to_thread(_normalized_png, data)
+        key = f"{output_prefix.rstrip('/')}/{seed}.png"
+        await self._write(key, png, "image/png")
         return ImageOutput(seed, key, width, height, self._model, payload.model or "sovereigneg", 0)
 
     async def _upscale(self, req: UpscaleImageRequest) -> ImageOutput:

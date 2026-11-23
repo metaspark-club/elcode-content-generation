@@ -45,6 +45,8 @@ async def _terminal(worker: SovereignImageClient, job_id: str) -> ImageJob:
     [
         "b64-response",
         "url-response",
+        "jpeg-response",
+        "webp-response",
         "seed-sent-only-when-supported",
         "idempotent-request-id",
         "request-id-conflict",
@@ -63,8 +65,11 @@ def test_sovereign_image_scenario(
         image_buffer = BytesIO()
         with Image.new("RGB", (100, 100), "red") as image:
             image.paste("blue", (10, 0, 90, 100))
-            image.save(image_buffer, format="PNG")
-        png = image_buffer.getvalue()
+            image.save(
+                image_buffer,
+                format={"jpeg-response": "JPEG", "webp-response": "WEBP"}.get(scenario, "PNG"),
+            )
+        encoded = image_buffer.getvalue()
         requests: list[httpx.Request] = []
         second_started = asyncio.Event()
         release_second = asyncio.Event()
@@ -73,7 +78,7 @@ def test_sovereign_image_scenario(
         async def handler(request: httpx.Request) -> httpx.Response:
             requests.append(request)
             if request.method == "GET":
-                return httpx.Response(200, content=png, headers={"Content-Type": "image/png"})
+                return httpx.Response(200, content=encoded, headers={"Content-Type": "image/png"})
             if scenario == "provider-429":
                 return httpx.Response(429, json={"error": f"{_API_KEY} {_DOWNLOAD_URL}"})
             if scenario == "cancel-running-job" and len(requests) == 2:
@@ -82,7 +87,7 @@ def test_sovereign_image_scenario(
             item = (
                 {"url": _DOWNLOAD_URL}
                 if scenario == "url-response"
-                else {"b64_json": base64.b64encode(png).decode("ascii")}
+                else {"b64_json": base64.b64encode(encoded).decode("ascii")}
             )
             response: dict[str, object] = {"created": 1, "data": [item], "usage": {"cost": 0.02}}
             if scenario == "b64-response":
@@ -104,7 +109,7 @@ def test_sovereign_image_scenario(
             )
             try:
                 if scenario == "upscale-local":
-                    await store.put("source.png", png, "image/png")
+                    await store.put("source.png", encoded, "image/png")
                     job_id = await worker.upscale(UpscaleImageRequest("r2", "source.png", "large/"))
                     job = await _terminal(worker, job_id)
                     assert job.status == "succeeded", job.error
@@ -148,7 +153,7 @@ def test_sovereign_image_scenario(
                     )
                 elif scenario == "cancel-running-job":
                     assert job == ImageJob("cancelled", ())
-                    assert await store.get("images/11.png") == png
+                    assert await store.get("images/11.png") == encoded
                     with pytest.raises(KeyError):
                         await store.get("images/22.png")
                 else:
@@ -161,7 +166,16 @@ def test_sovereign_image_scenario(
                         ),
                     )
                     for output in job.outputs:
-                        assert await store.get(output.s3_key) == png
+                        stored = await store.get(output.s3_key)
+                        if scenario in {"jpeg-response", "webp-response"}:
+                            with (
+                                Image.open(BytesIO(stored)) as actual,
+                                Image.open(BytesIO(encoded)) as source,
+                            ):
+                                assert actual.format == "PNG"
+                                assert actual.tobytes() == source.convert(actual.mode).tobytes()
+                        else:
+                            assert stored == encoded
                     if scenario == "idempotent-request-id":
                         assert await worker.generate(_GENERATE) == job_id
             finally:

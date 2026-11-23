@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from math import isfinite
 from pathlib import Path
 from secrets import token_urlsafe
-from time import monotonic
+from time import monotonic, sleep
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -107,19 +107,26 @@ def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[Case
     if not isinstance(operation_id, str):
         raise ValueError("Submission did not return an operation_id")
     path = f"/v1/operations/{operation_id}"
+    cancel_deadline: float | None = None
     while True:
-        if monotonic() - started >= timeout_s:
+        if cancel_deadline is None and monotonic() - started >= timeout_s:
             client.post(f"{path}/cancel").raise_for_status()
-            return CaseResult(
-                "failed",
-                {"error": {"code": "timeout"}},
-                (monotonic() - started) * 1000,
-            ), operation_id
+            cancel_deadline = monotonic() + 10
         response = client.get(path)
         response.raise_for_status()
         body = JSON_OBJECT.validate_json(response.content, strict=True)
         state = body.get("state")
-        if isinstance(state, str) and state in TERMINAL_STATUSES:
+        if cancel_deadline is not None:
+            if (isinstance(state, str) and state in TERMINAL_STATUSES) or (
+                monotonic() >= cancel_deadline
+            ):
+                return CaseResult(
+                    "failed",
+                    {"error": {"code": "timeout"}},
+                    (monotonic() - started) * 1000,
+                ), operation_id
+            sleep(0.01)
+        elif isinstance(state, str) and state in TERMINAL_STATUSES:
             break
     response = client.get(f"{path}/result")
     expected_status = 200 if state == "succeeded" else 409

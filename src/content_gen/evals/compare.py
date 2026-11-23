@@ -1,14 +1,17 @@
 """Run and rank one-role-at-a-time comparisons against a shared baseline."""
 
+import asyncio
 import json
 import tomllib
-from base64 import b64encode
+from base64 import b64decode
+from binascii import Error as Base64Error
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field, replace
 from decimal import Decimal
 from hashlib import sha256
+from io import BytesIO
 from math import isfinite
 from os import replace as replace_file
 from pathlib import Path
@@ -18,12 +21,16 @@ from time import monotonic
 from typing import Annotated, Literal, Self
 
 import httpx
+from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, model_validator
 
+from content_gen.adapters.real.openai_compat import _ChatBody
 from content_gen.adapters.real.sovereign_image import (
+    _MAX_BASE64_BYTES,
     _MAX_GENERATION_BYTES,
     _MAX_IMAGE_BYTES,
     _GenerationResponse,
+    _read_bounded,
 )
 from content_gen.evals.report import Aggregate, aggregate_scores
 from content_gen.evals.runner import CaseRun, LiveConfig, run_set
@@ -244,6 +251,7 @@ class CellMetrics:
     case_checks: dict[str, Aggregate]
     cases: int
     calls: int
+    cached_calls: int
     schema_valid_rate: float | None
     repair_rate: float | None
     transport_failures: int
@@ -315,15 +323,14 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
     latencies = [row.latency_ms for row in calls]
     measured_costs = [_reported_cost(row.params.get("cost")) for row in calls]
     costs = [Decimal(str(value)) for value in measured_costs if value is not None]
-    # schema_failures is cumulative across the logical call. A successful repair
-    # has one earlier schema failure and no failure on its final attempt.
     metrics = CellMetrics(
         pass_rate=mean(case.passed for case in result.cases) if result.cases else None,
         case_checks=aggregate_scores(result.cases),
         cases=len(result.cases),
         calls=len(calls),
+        cached_calls=sum(row.params.get("cached") is True for row in calls),
         schema_valid_rate=(
-            mean(row.status == "ok" and row.schema_failures < row.attempt for row in finals)
+            mean(row.status == "ok" and row.schema_failures == 0 for row in finals)
             if finals
             else None
         ),
@@ -358,7 +365,7 @@ def _recommend(role: Role, baseline: ScoredCell, candidates: list[ScoredCell]) -
     threshold = role.min_pass_rate
     if threshold is None and baseline.complete:
         threshold = baseline.metrics.pass_rate
-    completed = [cell for cell in candidates if cell.complete]
+    completed = [cell for cell in candidates if cell.complete and cell.metrics.calls]
     qualified = [
         cell
         for cell in completed
@@ -415,19 +422,31 @@ def compare_cells(
     )
 
 
-_active_model_budget: ContextVar[Budget | None] = ContextVar(
-    "comparison_model_budget", default=None
+@dataclass
+class _RequestTiming:
+    latency_ms: int | None = None
+    cached: bool = False
+
+    def apply(self, response: ModelResponse) -> ModelResponse:
+        if self.latency_ms is None:
+            return response
+        return replace(response, latency_ms=self.latency_ms, cached=self.cached)
+
+
+_active_model_request: ContextVar[tuple[Budget, _RequestTiming] | None] = ContextVar(
+    "comparison_model_request", default=None
 )
 
 
 @contextmanager
-def _model_request(budget: Budget) -> Iterator[None]:
+def _model_request(budget: Budget) -> Iterator[_RequestTiming]:
     budget.check_stopped()
-    token = _active_model_budget.set(budget)
+    timing = _RequestTiming()
+    token = _active_model_request.set((budget, timing))
     try:
-        yield
+        yield timing
     finally:
-        _active_model_budget.reset(token)
+        _active_model_request.reset(token)
 
 
 @dataclass(frozen=True)
@@ -441,8 +460,8 @@ class _BudgetedText:
         messages: Sequence[ChatMessage],
         json_schema: Mapping[str, object] | None,
     ) -> ModelResponse:
-        with _model_request(self.budget):
-            return await self.inner.chat(call, messages, json_schema)
+        with _model_request(self.budget) as timing:
+            return timing.apply(await self.inner.chat(call, messages, json_schema))
 
 
 @dataclass(frozen=True)
@@ -457,8 +476,15 @@ class _BudgetedVision:
         images: Sequence[ImageInput],
         json_schema: Mapping[str, object] | None,
     ) -> ModelResponse:
-        with _model_request(self.budget):
-            return await self.inner.chat(call, messages, images, json_schema)
+        with _model_request(self.budget) as timing:
+            return timing.apply(await self.inner.chat(call, messages, images, json_schema))
+
+
+class _CachedResponse(BaseModel):
+    model_config = ConfigDict(strict=True)
+
+    body: dict[str, JsonValue]
+    latency_ms: int = Field(ge=0)
 
 
 @dataclass
@@ -466,14 +492,16 @@ class _ResponseCache:
     directory: Path
     secrets: tuple[str, ...]
 
-    def read(self, key: str) -> dict[str, JsonValue] | None:
+    def read(self, key: str) -> _CachedResponse | None:
         try:
-            return JSON_OBJECT.validate_json((self.directory / f"{key}.json").read_bytes())
+            return _CachedResponse.model_validate_json(
+                (self.directory / f"{key}.json").read_bytes()
+            )
         except (FileNotFoundError, ValidationError):
             return None
 
-    def write(self, key: str, body: dict[str, JsonValue]) -> None:
-        data = json.dumps(body, ensure_ascii=False, allow_nan=False)
+    def write(self, key: str, response: _CachedResponse) -> None:
+        data = json.dumps(response.model_dump(), ensure_ascii=False, allow_nan=False)
         if any(
             secret in data or json.dumps(secret, ensure_ascii=False)[1:-1] in data
             for secret in self.secrets
@@ -512,28 +540,47 @@ def _image_body(body: dict[str, JsonValue] | None) -> _GenerationResponse | None
         return None
 
 
-def _free_response(body: dict[str, JsonValue], *, image: bool) -> dict[str, JsonValue]:
-    if image:
-        items = body.get("data")
-        if isinstance(items, list) and items and isinstance(items[0], dict):
-            items[0]["cost"] = 0
-    else:
-        usage = body.get("usage")
-        body["usage"] = {**(usage if isinstance(usage, dict) else {}), "cost": 0}
-    return body
+def _usable_chat(body: dict[str, JsonValue]) -> bool:
+    try:
+        return _ChatBody.model_validate(body).choices[0].message.content is not None
+    except ValidationError:
+        return False
 
 
-async def _buffer_response(response: httpx.Response, limit: int | None) -> bytes:
-    if limit is None:
-        return await response.aread()
-    if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-        return b""  # The image adapter rejects encoded responses before it reads them.
-    data = bytearray()
-    async for chunk in response.aiter_bytes():
-        if len(data) + len(chunk) > limit:
-            raise httpx.ReadError("Provider image response exceeded the size limit")
-        data.extend(chunk)
-    return bytes(data)
+def _image_decodes(data: bytes) -> bool:
+    if not data or len(data) > _MAX_IMAGE_BYTES:
+        return False
+    try:
+        with Image.open(BytesIO(data)) as image:
+            image.load()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
+    return True
+
+
+def _decode_base64_image(encoded: str) -> bool:
+    if len(encoded) > _MAX_BASE64_BYTES:
+        return False
+    try:
+        return _image_decodes(b64decode(encoded, validate=True))
+    except Base64Error:
+        return False
+
+
+def _download_url(address: str) -> httpx.URL | None:
+    try:
+        url = httpx.URL(address)
+    except httpx.InvalidURL:
+        return None
+    return url if url.scheme in {"http", "https"} and url.host and not url.userinfo else None
+
+
+@dataclass
+class _ImageCall:
+    model: str
+    key: str
+    start: float
+    cost: float | None = None
 
 
 class ComparisonTransport(httpx.AsyncBaseTransport):
@@ -550,7 +597,7 @@ class ComparisonTransport(httpx.AsyncBaseTransport):
         self._budget = budget
         self._inner = inner if inner is not None else httpx.AsyncHTTPTransport()
         self._cache = _ResponseCache(cache_dir, secrets) if cache_dir is not None else None
-        self._pending_downloads: dict[str, tuple[str, dict[str, JsonValue]]] = {}
+        self._pending_images: dict[asyncio.Task[object], _ImageCall] = {}
         self.image_calls: list[LlmCallRecord] = []
 
     async def aclose(self) -> None:
@@ -558,14 +605,8 @@ class ComparisonTransport(httpx.AsyncBaseTransport):
 
     def _record_image(
         self,
-        model: str,
-        key: str,
-        start: float,
-        cost: float | None,
-        *,
-        transport_failed: bool,
-        schema_valid: bool,
-        cached: bool = False,
+        call: _ImageCall,
+        outcome: Literal["ok", "error", "invalid_schema"],
     ) -> None:
         self.image_calls.append(
             LlmCallRecord(
@@ -573,137 +614,139 @@ class ComparisonTransport(httpx.AsyncBaseTransport):
                 node="image.generate",
                 prompt_ref="",
                 model_alias="image",
-                model_name=model,
+                model_name=call.model,
                 seed=None,
-                input_hash=key,
-                params={"cost": cost} if cost is not None else {},
-                status="error" if transport_failed else "ok",
+                input_hash=call.key,
+                params={"cost": call.cost} if call.cost is not None else {},
+                status="error" if outcome == "error" else "ok",
                 attempt=1,
                 transport_attempt=1,
-                schema_failures=int(not schema_valid),
-                latency_ms=0 if cached else int((monotonic() - start) * 1000),
+                schema_failures=int(outcome != "ok"),
+                latency_ms=int((monotonic() - call.start) * 1000),
             )
         )
 
-    def _cache_provider_response(
-        self,
-        key: str,
-        body: dict[str, JsonValue],
-        image: _GenerationResponse | None,
-    ) -> None:
-        assert self._cache is not None
-        if image is not None:
-            item = image.data[0]
-            if item.b64_json:
-                # Keep only the fields needed to replay. Provider URLs can carry signed tokens.
-                self._store_image(key, body, item.b64_json)
-            elif item.url:
-                self._pending_downloads[str(httpx.URL(item.url))] = (key, body)
-        else:
-            self._cache.write(key, body)
+    async def _send(self, request: httpx.Request, limit: int | None = None) -> httpx.Response:
+        response = await self._inner.handle_async_request(request)
+        try:
+            raw = await response.aread() if limit is None else await _read_bounded(response, limit)
+            headers = response.headers.copy()
+            if limit is None:
+                # aread() has already decoded any HTTP compression.
+                headers.pop("Content-Encoding", None)
+            return httpx.Response(response.status_code, headers=headers, content=raw)
+        finally:
+            await response.aclose()
 
-    def _store_image(self, key: str, body: dict[str, JsonValue], b64: str) -> None:
-        assert self._cache is not None
-        image = _image_body(body)
-        assert image is not None
-        self._cache.write(
-            key,
-            {
-                "model": image.model,
-                "data": [{"b64_json": b64, "cost": image.image_cost()}],
-            },
-        )
+    def _abandoned_image(self, task: asyncio.Task[object]) -> None:
+        if call := self._pending_images.pop(task, None):
+            self._record_image(call, "error")
+
+    async def _generate(
+        self, request: httpx.Request, budget: Budget, call: _ImageCall
+    ) -> httpx.Response:
+        budget.reserve()
+        outcome: Literal["ok", "error", "invalid_schema"] = "error"
+        deferred = False
+        try:
+            try:
+                response = await self._send(request, _MAX_GENERATION_BYTES)
+                image = (
+                    _image_body(_json_body(response.content))
+                    if response.status_code == 200
+                    else None
+                )
+                if image is not None:
+                    call.cost = _reported_cost(image.image_cost())
+            finally:
+                budget.settle(call.cost)
+
+            if image is None:
+                if response.status_code == 200:
+                    outcome = "invalid_schema"
+            else:
+                (item,) = image.data
+                if item.b64_json:
+                    decodes = await asyncio.to_thread(_decode_base64_image, item.b64_json)
+                    outcome = "ok" if decodes else "invalid_schema"
+                elif item.url:
+                    if _download_url(item.url) is not None and (task := asyncio.current_task()):
+                        # A generation and its download run in the same adapter task.
+                        self._pending_images[task] = call
+                        task.add_done_callback(self._abandoned_image)
+                        deferred = True
+                else:
+                    outcome = "invalid_schema"
+            return response
+        finally:
+            if not deferred:
+                self._record_image(call, outcome)
+
+    async def _download(self, request: httpx.Request, budget: Budget) -> httpx.Response:
+        task = asyncio.current_task()
+        call = self._pending_images.pop(task, None) if task is not None else None
+        ok = False
+        try:
+            budget.reserve()
+            try:
+                response = await self._send(request, _MAX_IMAGE_BYTES)
+            finally:
+                budget.settle(0)
+            if call is not None and response.status_code == 200:
+                content_type = response.headers.get("Content-Type", "").lower()
+                ok = content_type.startswith("image/") and await asyncio.to_thread(
+                    _image_decodes, response.content
+                )
+            return response
+        finally:
+            if call is not None:
+                self._record_image(call, "ok" if ok else "error")
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        budget = _active_model_budget.get() or self._budget
+        active = _active_model_request.get()
+        budget, timing = active if active is not None else (self._budget, _RequestTiming())
+        if request.method == "GET":
+            return await self._download(request, budget)
         budget.check_stopped()
-        url = str(request.url)
-        download = request.method == "GET"
-        image = not download and request.url.path.endswith("/images/generations")
-        body = _json_body(request.content) if not download else None
+        body = _json_body(request.content)
         model = str(body.get("model", "")) if body is not None else ""
-        suffix = "/images/generations" if image else "/chat/completions"
-        if request.url.path.endswith("/embeddings"):
-            suffix = "/embeddings"
         key = sha256(
-            json.dumps(
-                [url.removesuffix(suffix), model, body],
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode()
+            json.dumps([str(request.url), body], sort_keys=True, separators=(",", ":")).encode()
         ).hexdigest()
         start = monotonic()
-        if self._cache is not None and body is not None:
-            cached = self._cache.read(key)
-            if cached is not None:
-                budget.cached_requests += 1
-                if image:
-                    self._record_image(
-                        model,
-                        key,
-                        start,
-                        0,
-                        transport_failed=False,
-                        schema_valid=True,
-                        cached=True,
-                    )
-                return httpx.Response(200, json=_free_response(cached, image=image))
+        if request.url.path.endswith("/images/generations"):
+            return await self._generate(request, budget, _ImageCall(model, key, start))
+
+        chat = request.url.path.endswith("/chat/completions")
+        cache = (
+            self._cache
+            if request.method == "POST"
+            and body is not None
+            and (chat or request.url.path.endswith("/embeddings"))
+            else None
+        )
+        if cache is not None and (cached := cache.read(key)) is not None:
+            budget.cached_requests += 1
+            timing.latency_ms = cached.latency_ms
+            timing.cached = True
+            return httpx.Response(200, json=cached.body)
 
         budget.reserve()
-        limit = _MAX_IMAGE_BYTES if download else _MAX_GENERATION_BYTES if image else None
         provider_body: dict[str, JsonValue] | None = None
-        parsed_image: _GenerationResponse | None = None
-        transport_failed = True
-        cost: float | None = 0 if download else None
         try:
-            response = await self._inner.handle_async_request(request)
-            try:
-                raw = await _buffer_response(response, limit)
-                headers = response.headers.copy()
-                transport_failed = (
-                    response.status_code != 200 if image or download else not response.is_success
-                )
-                if not transport_failed and not download:
-                    provider_body = _json_body(raw)
-                    parsed_image = _image_body(provider_body) if image else None
-                    cost = (
-                        _reported_cost(parsed_image.image_cost())
-                        if parsed_image is not None
-                        else None
-                        if image
-                        else _response_cost(provider_body)
-                    )
-            finally:
-                await response.aclose()
+            response = await self._send(request)
+            timing.latency_ms = int((monotonic() - start) * 1000)
+            if response.is_success:
+                provider_body = _json_body(response.content)
         finally:
-            budget.settle(cost)
-            if image:
-                self._record_image(
-                    model,
-                    key,
-                    start,
-                    cost,
-                    transport_failed=transport_failed,
-                    schema_valid=bool(
-                        parsed_image and (parsed_image.data[0].url or parsed_image.data[0].b64_json)
-                    ),
-                )
-
-        if self._cache is not None and not transport_failed:
-            if download:
-                pending = self._pending_downloads.pop(url, None)
-                if (
-                    pending is not None
-                    and raw
-                    and headers.get("Content-Type", "").lower().startswith("image/")
-                ):
-                    self._store_image(*pending, b64encode(raw).decode("ascii"))
-            elif provider_body is not None and (not image or parsed_image is not None):
-                self._cache_provider_response(key, provider_body, parsed_image)
-        if limit is None:
-            # aread() has already decoded any HTTP compression.
-            headers.pop("Content-Encoding", None)
-        return httpx.Response(response.status_code, headers=headers, content=raw)
+            budget.settle(_response_cost(provider_body))
+        if (
+            cache is not None
+            and provider_body is not None
+            and (not chat or _usable_chat(provider_body))
+        ):
+            cache.write(key, _CachedResponse(body=provider_body, latency_ms=timing.latency_ms))
+        return response
 
 
 def run_live_cell(

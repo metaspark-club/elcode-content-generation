@@ -254,9 +254,9 @@ def _comparison_row(cell: ScoredCell) -> str:
     )
     cost = "unknown" if m.cost is None else f"{m.cost:.6g}"
     return (
-        f"| {name} | {_rate(m.pass_rate)} | {_rate(m.schema_valid_rate)} | "
+        f"| {name} | {_rate(m.pass_rate if m.calls else None)} | {_rate(m.schema_valid_rate)} | "
         f"{_rate(m.repair_rate)} | {latency} | {tokens} | {cost} | "
-        f"{m.calls} | {m.transport_failures} |"
+        f"{m.calls} | {m.cached_calls} | {m.transport_failures} |"
     )
 
 
@@ -289,8 +289,8 @@ def render_comparison(report: Comparison) -> str:
                 f"## {_cell(role.name)}",
                 "",
                 "| Candidate | Pass rate | Schema-valid | Repairs | p50/p95 ms | "
-                "Input/output tokens | Cost (EGP) | Calls | Transport failures |",
-                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                "Input/output tokens | Cost (EGP) | Calls | Cached calls | Transport failures |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
                 _comparison_row(role.baseline),
             ]
         )
@@ -300,6 +300,8 @@ def render_comparison(report: Comparison) -> str:
             lines.append(f"Recommended model is **{_cell(role.recommendation)}**.")
         elif role.qualified:
             lines.append("Qualifying candidates have unknown cost. No cost-based recommendation.")
+        elif role.candidates and all(cell.metrics.calls == 0 for cell in role.candidates):
+            lines.append("No candidate was measured.")
         else:
             lines.append("No candidate qualifies.")
         if role.top_scorer is not None:
