@@ -1,8 +1,18 @@
-"""Check that an embedded snapshot belongs to the submitted operation."""
+"""Check an embedded snapshot's identity and scope its contents to the brand."""
 
+import logging
 from collections.abc import Mapping
 
-from content_gen.prompts.blocks.core import mapping, records
+from content_gen.prompts.blocks.core import mapping, records, sequence
+
+logger = logging.getLogger(__name__)
+
+_CANDIDATE_IDS = {
+    "facts": "fact_id",
+    "passages": "passage_id",
+    "photos": "asset_id",
+    "logos": "asset_id",
+}
 
 
 class SnapshotInputError(ValueError):
@@ -31,4 +41,58 @@ def load_pinned_snapshot(request: Mapping[str, object]) -> Mapping[str, object]:
             raise SnapshotInputError(
                 "Snapshot exemplars require two or three positive examples and at most one negative"
             )
-    return snapshot
+    return _scope_snapshot(snapshot, request)
+
+
+def _scope_snapshot(
+    snapshot: Mapping[str, object], request: Mapping[str, object]
+) -> Mapping[str, object]:
+    brand_id = snapshot["brand_id"]
+    log_context = {
+        "operation_id": request.get("operation_id"),
+        "request_id": request.get("request_id"),
+    }
+    foreign_assets: dict[str, set[object]] = {"photo": set(), "logo": set()}
+
+    def own_items(rows: object, kind: str, id_key: str) -> list[Mapping[str, object]]:
+        kept: list[Mapping[str, object]] = []
+        for row in records(rows):
+            if row.get("brand_id") == brand_id:
+                kept.append(row)
+                continue
+            item_id = row[id_key]
+            logger.warning(
+                "Dropped cross-brand snapshot %s %s",
+                kind,
+                item_id,
+                extra={**log_context, "item_kind": kind, "item_id": item_id},
+            )
+            if kind in foreign_assets:
+                foreign_assets[kind].add(item_id)
+        return kept
+
+    scoped = dict(snapshot)
+    scoped["fact_ledger"] = own_items(snapshot["fact_ledger"], "fact", "fact_id")
+    retrieved = mapping(snapshot["retrieval_candidates"])
+    candidates = {
+        group: own_items(retrieved[group], group.removesuffix("s"), id_key)
+        for group, id_key in _CANDIDATE_IDS.items()
+    }
+    scoped["retrieval_candidates"] = candidates
+
+    # The visual pipeline also uses these library fields as asset references.
+    fields = dict(mapping(snapshot.get("fields")))
+    foreign_photos = foreign_assets["photo"] - {row["asset_id"] for row in candidates["photos"]}
+    foreign_logos = foreign_assets["logo"] - {row["asset_id"] for row in candidates["logos"]}
+    if foreign_photos and "s6.photo_library" in fields:
+        fields["s6.photo_library"] = [
+            asset_id
+            for asset_id in sequence(fields["s6.photo_library"])
+            if asset_id not in foreign_photos
+        ]
+    if foreign_logos and "s6.logos" in fields:
+        fields["s6.logos"] = [
+            row for row in records(fields["s6.logos"]) if row["asset_id"] not in foreign_logos
+        ]
+    scoped["fields"] = fields
+    return scoped
