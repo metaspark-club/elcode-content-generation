@@ -23,11 +23,19 @@ services:
       CONTENT_GEN_ENVIRONMENT: local
       # Clearly fake local-only secret; never use outside local development.
       CONTENT_GEN_SERVICE_SECRET: ${CONTENT_GEN_SERVICE_SECRET:-fake-local-development-secret-do-not-use-in-production}
+      # CONTENT_GEN_PIPELINE_BACKEND: live
+      # CONTENT_GEN_MODELS_CONFIG: /app/config/models.sovereign.toml
+      # SOVEREIGN_API_KEY: ${SOVEREIGN_API_KEY}
+      # CONTENT_GEN_OBJECTS_DIR: /app/var/objects
+      # CONTENT_GEN_IMAGE_CONFIG: /app/config/image.sovereign.toml
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - objects:/app/var/objects
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   pgdata:
+  objects:

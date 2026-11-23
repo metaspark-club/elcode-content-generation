@@ -39,6 +39,26 @@ Teammates' work is **mocked** here behind ports (fixture context snapshots, fake
 
 Python 3.12 · uv · FastAPI · Pydantic v2 · LangGraph (inside operations) · SQLAlchemy 2 + Alembic · PostgreSQL (Docker) · pytest · ruff · mypy
 
+## Running with real models (SovereignEG)
+
+Use synthetic fixture brands only unless the team approves sending real data
+([decision #161](https://github.com/ELCODE-org/elcode-content-generation/issues/161)).
+
+Set `SOVEREIGN_API_KEY` in the process environment and configure the service
+secret as shown in `.env.example`. From the repository root, check the configured
+models with `uv run smoke models --config config/models.sovereign.toml`.
+
+Set `CONTENT_GEN_PIPELINE_BACKEND=live` and
+`CONTENT_GEN_MODELS_CONFIG=config/models.sovereign.toml`. Set
+`CONTENT_GEN_IMAGE_CONFIG=config/image.sovereign.toml` to use real image generation.
+With that variable unset, the service uses the fake image worker.
+`CONTENT_GEN_OBJECTS_DIR` defaults to `var/objects` and must end in `objects`.
+
+Start the service with `uv run uvicorn --factory content_gen.main:create_app`,
+or uncomment the live environment settings in `docker-compose.yml` and run
+`docker compose up --build`. Check `http://localhost:8000/readyz` for the backend
+and configured model names.
+
 ## Key references
 
 - [Prompt and Context Engineering Plan (doc 12)](https://github.com/ELCODE-org/Marketing-Tool-Documentation/blob/main/docs/System%20Design/12.Prompt%20and%20Context%20Engineering%20Plan.md)

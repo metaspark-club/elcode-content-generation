@@ -1,6 +1,7 @@
 """Service settings, read from the environment (prefix ``CONTENT_GEN_``)."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr
@@ -18,6 +19,10 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     store_backend: Literal["memory", "postgres"] = "memory"
     runner_workers: int = 2
+    pipeline_backend: Literal["stub", "live"] = "stub"
+    models_config: Path | None = None
+    objects_dir: Path = Path("var/objects")
+    image_config: Path | None = None
     database_url: str = Field(
         default="postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen",
     )

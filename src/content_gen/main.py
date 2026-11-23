@@ -5,8 +5,11 @@ at startup, not on import."""
 
 import asyncio
 import logging
+import os
+import tomllib
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response
 from sqlalchemy import Engine, create_engine
@@ -20,6 +23,7 @@ from content_gen.api.auth import (
     service_auth_error_response,
 )
 from content_gen.api.errors import register_exception_handlers
+from content_gen.api.health import Readiness, ReadyModel
 from content_gen.api.health import router as health_router
 from content_gen.api.operations import v1_router
 from content_gen.config import Settings, get_settings
@@ -33,11 +37,42 @@ from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.provenance import PostgresProvenanceSink
+from content_gen.ports.registry import ModelRegistry, ModelRegistryError
+from content_gen.wiring import (
+    ImageModelConfig,
+    LivePipelines,
+    build_live_pipelines,
+    load_default_prompts,
+)
 
 
 async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
     await ctx.stage("stub", 1, 1)
     return await asyncio.to_thread(run_stub, record)
+
+
+def _load_models(path: Path) -> ModelRegistry:
+    try:
+        models = ModelRegistry.from_toml(path)
+        if not any(endpoint.kind == "embedding" for endpoint in models.endpoints.values()):
+            raise ModelRegistryError("Live pipelines require an embedding endpoint")
+        prompts = load_default_prompts()
+        for ref in prompts.refs():
+            models.resolve_call(prompts.resolve(ref))
+    except (ModelRegistryError, ValueError):
+        raise RuntimeError(f"Invalid or unreadable CONTENT_GEN_MODELS_CONFIG file {path}") from None
+    return models
+
+
+def _load_image(path: Path) -> ImageModelConfig:
+    try:
+        with path.open("rb") as config_file:
+            config = tomllib.load(config_file)
+        if config.keys() != {"image"}:
+            raise ValueError("Expected a single image table")
+        return ImageModelConfig.model_validate(config["image"])
+    except (OSError, ValueError):
+        raise RuntimeError(f"Invalid or unreadable CONTENT_GEN_IMAGE_CONFIG file {path}") from None
 
 
 def create_app(
@@ -71,21 +106,39 @@ def create_app(
     if settings.auth_disabled:
         logging.getLogger(__name__).warning("auth disabled")
 
+    models: ModelRegistry | None = None
+    image: ImageModelConfig | None = None
+    if settings.pipeline_backend == "live" and pipelines is None and executor_factory is None:
+        if settings.models_config is None:
+            raise RuntimeError("Set CONTENT_GEN_MODELS_CONFIG to enable the live backend")
+        if settings.objects_dir.name != "objects":
+            raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must name a directory called objects")
+        models = _load_models(settings.models_config)
+        if settings.image_config is not None:
+            image = _load_image(settings.image_config)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        live: LivePipelines | None = None
         postgres: PostgresOperationStore | None = None
-        operation_store = store
-        if operation_store is None:
-            if settings.store_backend == "postgres":
-                await asyncio.to_thread(upgrade_database, settings.database_url)
-                postgres = PostgresOperationStore.from_url(settings.database_url)
-                operation_store = postgres
-            else:
-                operation_store = InMemoryOperationStore()
-        app.state.operation_store = operation_store
         runner: OperationRunner | None = None
         provenance_engine: Engine | None = None
         try:
+            if models is not None:
+                live = build_live_pipelines(
+                    models, env=os.environ, workdir=settings.objects_dir.parent, image=image
+                )
+
+            operation_store = store
+            if operation_store is None:
+                if settings.store_backend == "postgres":
+                    await asyncio.to_thread(upgrade_database, settings.database_url)
+                    postgres = PostgresOperationStore.from_url(settings.database_url)
+                    operation_store = postgres
+                else:
+                    operation_store = InMemoryOperationStore()
+            app.state.operation_store = operation_store
+
             if executor_factory is None:
                 sink: ProvenanceSink
                 if provenance_sink is not None:
@@ -103,7 +156,9 @@ def create_app(
                 runner_pipelines: dict[str, Pipeline] = dict.fromkeys(
                     CONTENT_OPERATIONS, _stub_pipeline
                 )
-                if pipelines is not None:
+                if live is not None:
+                    runner_pipelines.update(live.pipelines)
+                elif pipelines is not None:
                     runner_pipelines.update(pipelines)
                 operation_runner = OperationRunner(
                     operation_store,
@@ -124,8 +179,12 @@ def create_app(
             yield
         finally:
             try:
-                if runner is not None:
-                    await runner.stop()
+                try:
+                    if runner is not None:
+                        await runner.stop()
+                finally:
+                    if live is not None:
+                        await live.aclose()
             finally:
                 if provenance_engine is not None:
                     await asyncio.to_thread(provenance_engine.dispose)
@@ -133,6 +192,20 @@ def create_app(
                     await asyncio.to_thread(postgres.close)
 
     app = FastAPI(title="ELCODE Content Generation", version=__version__, lifespan=lifespan)
+    app.state.readiness = Readiness(
+        status="ok",
+        version=__version__,
+        pipeline_backend=settings.pipeline_backend,
+        models={
+            alias: ReadyModel(
+                kind=endpoint.kind, model_name=endpoint.model_name, provider=endpoint.provider
+            )
+            for alias, endpoint in models.endpoints.items()
+        }
+        if models is not None
+        else {},
+        image_model=image.model if image is not None else None,
+    )
     app.state.service_authenticator = SharedSecretAuthenticator(
         current_secret=settings.service_secret,
         previous_secret=settings.service_secret_previous,
