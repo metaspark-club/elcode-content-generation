@@ -471,6 +471,47 @@ async def cancel_during_stage_write(_store: OperationStore) -> None:
     assert not ran_stage
 
 
+@pytest.mark.parametrize("fault", ["startup-read", "lost-ack", "cancel-after-lost-ack"])
+def test_startup_store_recovery(fault: str) -> None:
+    """#155 / #39: recover a claimed operation exactly once, honoring a concurrent cancel."""
+
+    class InterruptedStore(InMemoryOperationStore):
+        interrupted = False
+
+        async def get(self, operation_id: str) -> OperationRecord | None:
+            record = await super().get(operation_id)
+            if (
+                fault == "startup-read"
+                and not self.interrupted
+                and record
+                and record.status == "running"
+            ):
+                self.interrupted = True
+                raise ConnectionError("read failed after committing the running state")
+            return record
+
+        async def update(self, record: OperationRecord) -> None:
+            await super().update(record)
+            if fault != "startup-read" and not self.interrupted and record.status == "running":
+                self.interrupted = True
+                if fault == "cancel-after-lost-ack":
+                    await self.request_cancel(record.operation_id)
+                raise ConnectionError("lost acknowledgement of committed update")
+
+    async def scenario() -> None:
+        store = InterruptedStore()
+        calls.clear()
+        record = await _submit(store)
+        await _run_one(store, _runner(store, two_stage_ok), record)
+        final = await _final(store, record.operation_id)
+        cancelled = fault == "cancel-after-lost-ack"
+        assert final.status == ("cancelled" if cancelled else "succeeded")
+        assert final.attempts == 1
+        assert calls == ([] if cancelled else ["start", "after-1", "after-2"])
+
+    asyncio.run(scenario())
+
+
 SCENARIOS: list[tuple[str, Scenario]] = [
     ("happy-path", happy_path),
     ("cancel-mid-run", cancel_mid_run),
