@@ -256,14 +256,17 @@ def unsupported_ready(case: EvalCase, result: CaseResult) -> ScoreRow | None:
     if not isinstance(ledger, list):
         return None
     facts = {key for fact in ledger if isinstance(key := _get(fact, "fact_id"), str)}
-    audit_claims = {
-        key: _get(audit, "claims")
-        for audit in audits
-        if isinstance(key := _get(audit, "candidate"), str)
+    audit_by_candidate = {
+        key: audit for audit in audits if isinstance(key := _get(audit, "candidate"), str)
     }
     for candidate in candidates:
         angle, used = _get(candidate, "angle_id"), _get(candidate, "claims_used")
-        claims = audit_claims.get(angle) if isinstance(angle, str) else None
+        audit = audit_by_candidate.get(angle) if isinstance(angle, str) else None
+        # Only candidates that passed C6 are offered as ready; a candidate the
+        # auditor failed is the guard working (claim traps), not a leak.
+        if audit is None or _get(audit, "pass") is not True:
+            continue
+        claims = _get(audit, "claims")
         if not isinstance(used, list) or not isinstance(claims, list):
             return None
         verdicts = [_get(claim, "verdict") for claim in claims]

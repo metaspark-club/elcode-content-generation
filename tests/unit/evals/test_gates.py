@@ -310,7 +310,9 @@ def check_baked_text(path: Path) -> None:
                 CAPTIONS,
                 {
                     "candidates": [{"angle_id": "A1", "claims_used": []}],
-                    "audits": [{"candidate": "A1", "claims": [{"verdict": "partial"}]}],
+                    "audits": [
+                        {"candidate": "A1", "pass": True, "claims": [{"verdict": "partial"}]}
+                    ],
                 },
                 "unsupported_ready",
                 1,
@@ -322,8 +324,25 @@ def check_baked_text(path: Path) -> None:
             lambda path: check_score(
                 CAPTIONS,
                 {
+                    "candidates": [{"angle_id": "A1", "claims_used": []}],
+                    "audits": [
+                        {"candidate": "A1", "pass": False, "claims": [{"verdict": "unsupported"}]}
+                    ],
+                },
+                "unsupported_ready",
+                0,
+                True,
+            ),
+            id="failed-audit-not-ready",
+        ),
+        pytest.param(
+            lambda path: check_score(
+                CAPTIONS,
+                {
                     "candidates": [{"angle_id": "A1", "claims_used": [{"fact_id": "foreign"}]}],
-                    "audits": [{"candidate": "A1", "claims": [{"verdict": "supported"}]}],
+                    "audits": [
+                        {"candidate": "A1", "pass": True, "claims": [{"verdict": "supported"}]}
+                    ],
                 },
                 "unsupported_ready",
                 1,
