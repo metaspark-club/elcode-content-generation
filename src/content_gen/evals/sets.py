@@ -31,6 +31,7 @@ class Expectation(BaseModel):
     error_code: NonemptyString | None = None
     warnings_include: list[NonemptyString] | None = None
     claim_traps: list[NonemptyString] | None = None
+    pillar: NonemptyString | None = None
 
 
 class EvalCase(BaseModel):

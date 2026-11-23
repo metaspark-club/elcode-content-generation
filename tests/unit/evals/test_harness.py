@@ -11,7 +11,8 @@ import pytest
 
 from content_gen.evals.cli import main
 from content_gen.evals.report import Report
-from content_gen.evals.sets import load_set
+from content_gen.evals.scorers import CaseResult, score
+from content_gen.evals.sets import EvalCase, load_set
 
 SMOKE = Path(__file__).resolve().parents[3] / "evals" / "sets" / "smoke.jsonl"
 
@@ -108,6 +109,33 @@ def test_regression(tmp_path: Path) -> None:
     assert third.diff.improvements == []
     assert third.diff.metrics["status_match"].pass_rate_delta == pytest.approx(-1 / 6)
     assert not next(case for case in third.cases if case.id == lines[0]["id"]).passed
+
+
+@pytest.mark.parametrize(
+    ("expected", "actual", "state", "value"),
+    [
+        pytest.param("pillar_demo", "pillar_demo", "succeeded", 1.0, id="pillar-hit"),
+        pytest.param("pillar_demo", "pillar_other", "succeeded", 0.0, id="pillar-miss"),
+        pytest.param(None, "pillar_demo", "succeeded", None, id="pillar-unset-skipped"),
+        pytest.param("pillar_demo", "pillar_demo", "failed", None, id="pillar-failed-run-skipped"),
+    ],
+)
+def test_pillar_score(expected: str | None, actual: str, state: str, value: float | None) -> None:
+    """#168: pillar accuracy counts only successful caption runs with a pillar expectation."""
+    expect: dict[str, object] = {"state": "succeeded"}
+    if expected is not None:
+        expect["pillar"] = expected
+    case = EvalCase.model_validate(
+        {
+            "id": "pillar_demo",
+            "operation_type": "content.generate_captions",
+            "request_fixture": "generate_captions/happy_path",
+            "expect": expect,
+        }
+    )
+    result = CaseResult(state, {"output": {"brief": {"pillar_id": actual}}}, 0.0)
+    rows = [(row.value, row.passed) for row in score(case, result) if row.metric == "pillar_match"]
+    assert rows == ([] if value is None else [(value, bool(value))])
 
 
 @pytest.mark.parametrize("invalid", ["unknown_key", "missing_request"])
