@@ -44,6 +44,7 @@ class Row:
     user_edit: bool = False
     fail: bool = False
     template: str = TEMPLATE
+    foreign_asset: str | None = None
 
 
 ROWS = (
@@ -51,6 +52,9 @@ ROWS = (
     Row("user-edits-kept", user_edit=True),  # #78 / doc 12 QA: never fix a user layer.
     Row("failure-keeps-background", fail=True),  # #78 / #31: preserve the entire document.
     Row("unknown-template", template=NOPE),  # #78 / #69: reject unknown design templates.
+    # #160: scope secondary references even when the primary photo is approved.
+    Row("foreign-photo-mask", foreign_asset="mask"),
+    Row("foreign-text-font", foreign_asset="font"),
 )
 
 
@@ -82,17 +86,36 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     if row.name != "happy":
         document = _compose_input()
         layers = cast(list[dict[str, object]], document["layers"])
+        brand_snapshot = load_snapshot("elcode_full")
         if row.user_edit:
             headline = next(layer for layer in layers if layer["role"] == "headline")
             headline["last_changed_by"] = "user"
             cast(dict[str, object], headline["props"]).update(colour="#F26A1B", font_size=70)
+        if row.foreign_asset == "mask":
+            photo = records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0]
+            logo = next(layer for layer in layers if layer["role"] == "logo")
+            layers.append(
+                {
+                    **logo,
+                    "id": "layer_photo",
+                    "role": "photo",
+                    "props": {
+                        **mapping(logo["props"]),
+                        "asset_id": photo["asset_id"],
+                        "mask_asset_id": "asset_bloom_photo_mask",
+                    },
+                }
+            )
+        if row.foreign_asset == "font":
+            headline = next(layer for layer in layers if layer["role"] == "headline")
+            cast(dict[str, object], headline["props"])["font_asset_id"] = "asset_bloom_font"
         cast(dict[str, object], document["canvas"])["template"] = row.template
         data.update(design_document=document, constraint_text=CONSTRAINT)
         pins = cast(list[dict[str, object]], request["depends_on"])
         next(pin for pin in pins if pin["record_type"] == "design_revision")["revision"] = document[
             "version"
         ]
-        pin_snapshot(request, load_snapshot("elcode_full"))
+        pin_snapshot(request, brand_snapshot)
     original = mapping(data["design_document"])
     original_layers = records(original["layers"])
 
@@ -101,7 +124,7 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     vision = FakeVisionLLM({V3: passing_scores()} if not row.fail and row.template != NOPE else {})
     worker = VisualWorker(fail=row.fail)
     result = VisualHarness(model, vision, worker).submit(request, registries)
-    if row.template == NOPE:
+    if row.template == NOPE or row.foreign_asset:
         assert_error(result, "invalid_request")
         return
 

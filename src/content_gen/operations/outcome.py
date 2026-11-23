@@ -27,6 +27,7 @@ def succeeded(
     warnings: Iterable[str] = (),
     needs_input: Iterable[str] = (),
     injection_suspected: bool = False,
+    receipts: dict[str, str] | None = None,
 ) -> TerminalOutcome:
     return TerminalOutcome(
         "succeeded",
@@ -36,6 +37,7 @@ def succeeded(
             "needs_input": list(dict.fromkeys((*strings(output.get("needs_input")), *needs_input))),
             "injection_suspected": output.get("injection_suspected") is True or injection_suspected,
         },
+        receipts={} if receipts is None else receipts,
     )
 
 

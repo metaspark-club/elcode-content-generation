@@ -37,17 +37,33 @@ def existing_library_assets_in_scope(
     # brand-library layers against the snapshot; never resolve the old background key.
     candidates = mapping(snapshot.get("retrieval_candidates"))
     fields = mapping(snapshot.get("fields"))
-    photos = {p["asset_id"] for p in records(candidates.get("photos"))}
+    photo_rows = records(candidates.get("photos"))
+    photos = {photo["asset_id"] for photo in photo_rows}
     photos.update(sequence(fields.get("s6.photo_library")))
-    logos = {
-        logo["asset_id"]
-        for logo in (*records(candidates.get("logos")), *records(fields.get("s6.logos")))
+    logo_rows = (*records(candidates.get("logos")), *records(fields.get("s6.logos")))
+    images = {"logo": {logo["asset_id"] for logo in logo_rows}, "photo": photos}
+    masks = {
+        (role, row["asset_id"], row["mask_asset_id"])
+        for role, rows in (("photo", photo_rows), ("logo", logo_rows))
+        for row in rows
+        if "mask_asset_id" in row
     }
+    fonts = {font.get("asset_id") for font in records(fields.get("s6.fonts"))}
     for layer in layers[1:]:
-        if layer["type"] != "image":
-            continue
-        allowed = {"logo": logos, "photo": photos}.get(str(layer["role"]))
-        if allowed is not None and mapping(layer["props"])["asset_id"] not in allowed:
+        props = mapping(layer["props"])
+        if layer["type"] == "image":
+            role = str(layer["role"])
+            allowed = images.get(role)
+            asset = props["asset_id"]
+            if allowed is not None and asset not in allowed:
+                return False
+            if "mask_asset_id" in props and (role, asset, props["mask_asset_id"]) not in masks:
+                return False
+        if (
+            layer["type"] == "text"
+            and "font_asset_id" in props
+            and props["font_asset_id"] not in fonts
+        ):
             return False
     return True
 

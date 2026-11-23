@@ -61,9 +61,50 @@ def snapshot_ids(value: object) -> set[str]:
     return set()
 
 
-@pytest.mark.parametrize("operation", ["generate_captions", "rewrite_caption_field", "clarify"])
-@pytest.mark.parametrize("brand", ["bloom_bakery_full", "elcode_full"])
-def test_brand_isolation(operation: str, brand: str) -> None:
+def overlapping_citations(script: dict[str, list[Reply]]) -> None:
+    first = "EL-OS gives clients software designed around their needs"
+    second = "is designed as modular custom software"
+    combined = f"{first} and {second}."
+    first_fact, second_fact = "F-002", "F-012"
+
+    plan = json.loads(script["caption.strategist"][0].content)
+    plan["angles"][0]["allowed_fact_ids"].append(second_fact)
+    script["caption.strategist"] = [Reply.json(plan)]
+    evidence = json.loads(script["caption.evidence_selector"][0].content)
+    evidence["selected"].append({**evidence["selected"][0], "id": second_fact})
+    script["caption.evidence_selector"] = [Reply.json(evidence)]
+    draft = json.loads(script["caption.copywriter"][0].content)
+    caption = draft["candidates"][0]
+    text = caption["caption"].replace(first + ".", combined)
+    caption.update(
+        caption=text,
+        char_count=len(text),
+        claims_used=[
+            {"fact_id": first_fact, "text_span": combined},
+            {"fact_id": second_fact, "text_span": second},
+        ],
+    )
+    script["caption.copywriter"] = [Reply.json(draft)]
+    audit = json.loads(script["caption.claim_auditor"][0].content)
+    claims = audit["audits"][0]["claims"]
+    claims[0]["span"] = first
+    claims.append({**claims[0], "fact_id": second_fact, "span": second})
+    script["caption.claim_auditor"] = [Reply.json(audit)]
+
+
+@pytest.mark.parametrize(
+    ("operation", "brand", "overlap"),
+    [
+        (operation, brand, False)
+        for operation in ("generate_captions", "rewrite_caption_field", "clarify")
+        for brand in ("bloom_bakery_full", "elcode_full")
+    ]
+    + [
+        # #160: overlapping C3 declarations can cite distinct, non-overlapping C6 assertions.
+        pytest.param("generate_captions", "elcode_full", True, id="overlapping-caption-citations")
+    ],
+)
+def test_brand_isolation(operation: str, brand: str, overlap: bool) -> None:
     """#86 / AGENTS.md rule 4: serialized successful results contain no other brand's IDs."""
     snapshot = load_snapshot(brand)
     foreign = load_snapshot("elcode_full" if brand == "bloom_bakery_full" else "bloom_bakery_full")
@@ -81,7 +122,18 @@ def test_brand_isolation(operation: str, brand: str) -> None:
             if bloom
             else "Write a post about software.",
         }
+        if overlap:
+            cited = {"fact_elcode_002", "fact_elcode_012"}
+            snapshot["fact_ledger"] = sorted(
+                records(snapshot["fact_ledger"]), key=lambda row: row["fact_id"] not in cited
+            )
+            retrieved = cast(dict[str, object], snapshot["retrieval_candidates"])
+            retrieved["facts"] = [
+                row for row in records(retrieved["facts"]) if row["fact_id"] in cited
+            ]
         script = caption_script(snapshot)
+        if overlap:
+            overlapping_citations(script)
     elif operation == "rewrite_caption_field":
         texts = BLOOM_TEXTS if bloom else TEXTS
         inp.update(

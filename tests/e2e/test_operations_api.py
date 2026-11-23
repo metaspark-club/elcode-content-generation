@@ -218,6 +218,17 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
         candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
         text = str(candidate["caption"]).replace("\n\n", "\n\nWe serve 850 clients.\n\n", 1)
         candidate.update(caption=text, char_count=len(text))
+    elif defect == "unaudited-caption-edit":
+        candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
+        text = str(candidate["caption"]) + "\n\nWe employ surgeons."
+        candidate.update(caption=text, char_count=len(text))
+    elif defect == "foreign-plan-fact":
+        brief = cast(dict[str, object], outcome.output["brief"])
+        angle = cast(list[dict[str, object]], brief["angles"])[0]
+        cast(list[str], angle["allowed_fact_ids"]).append("fact_bloom_001")
+    elif defect == "foreign-selected-evidence":
+        evidence = cast(dict[str, object], outcome.output["evidence_selection"])
+        cast(list[dict[str, object]], evidence["selected"])[0]["id"] = "passage_bloom_foreign"
     elif defect == "off-plan-angle":
         for field, key in (
             ("candidates", "angle_id"),
@@ -238,8 +249,17 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
             slots["cta"].update(meaning_risk="medium", review_required=False)
         elif defect == "poster-offer":
             original = str(slots["headline"]["text"])
-            slots["headline"]["text"] = "100% FREE"
-            poster["total_words"] = cast(int, poster["total_words"]) - len(original.split()) + 2
+            text = "100% FREE"
+            slots["headline"].update(
+                text=text, modified=True, meaning_risk="low", review_required=True
+            )
+            poster["total_words"] = (
+                cast(int, poster["total_words"]) - len(original.split()) + len(text.split())
+            )
+            design = cast(dict[str, object], outcome.output["design_document"])
+            layers = cast(list[dict[str, object]], design["layers"])
+            headline = next(layer for layer in layers if layer["role"] == "headline")
+            cast(dict[str, object], headline["props"])["text"] = text
         else:
             slots["headline"]["source_span"] = "Text absent from the approved caption"
     elif defect in ("foreign-logo", "changed-post"):
@@ -291,9 +311,12 @@ def assert_result_failure(client: TestClient, url: str, expected: str) -> None:
 # #150: a replaced pipeline can return a schema-valid result unrelated to the stored request.
 RESULT_DEFECTS = {
     "uncited-claim": "generate_captions",
+    "unaudited-caption-edit": "generate_captions",  # #160: bind all caption text to its audit.
+    "foreign-plan-fact": "generate_captions",  # #160: scope even unused plan facts.
+    "foreign-selected-evidence": "generate_captions",  # #160: evidence must come from candidates.
     "off-plan-angle": "generate_captions",
     "unpublished-hook": "generate_captions",
-    "poster-offer": "generate_visual_draft",
+    "poster-offer": "generate_visual_draft",  # #160: reject the offer in an otherwise valid poster.
     "foreign-logo": "generate_visual_draft",
     "changed-post": "generate_visual_draft",
     "mismatched-asset-key": "regenerate_background",

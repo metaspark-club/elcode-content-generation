@@ -1,14 +1,14 @@
-"""Async operation execution and restart recovery for a single service instance.
-
-The in-process queue does not coordinate claims between service instances.
-"""
+"""Async operation execution and restart recovery with store-backed claims."""
 
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import datetime
+from functools import partial
 from math import isfinite
 from types import MappingProxyType
+from typing import Protocol, runtime_checkable
 
 from content_gen.contracts import ContractViolation
 from content_gen.operations.models import (
@@ -35,6 +35,7 @@ from content_gen.prompts.structured import StructuredOutputError
 logger = logging.getLogger(__name__)
 
 _STORE_RETRY_MAX_DELAY_S = 2.0
+_STARTUP_MAX_FAILURES = 5
 
 DEFAULT_TIMEOUTS: Mapping[str, float] = MappingProxyType(
     {
@@ -77,7 +78,31 @@ class RecoveryReport:
 class _PendingStart:
     operation_id: str
     attempt: int | None = None
+    started_at: datetime | None = None
     retry_delay_s: float = 0.05
+    failures: int = 0
+
+    def owns(self, record: OperationRecord) -> bool:
+        return (
+            record.status == "running"
+            and self.started_at is not None
+            and record.started_at == self.started_at
+            and record.attempts == self.attempt
+        )
+
+
+@runtime_checkable
+class _ConditionalStore(Protocol):
+    async def update_if_current(self, expected: OperationRecord, record: OperationRecord) -> None:
+        """Write only while the expected state and claim still hold under the store lock."""
+        ...
+
+
+def _unclaimed(record: OperationRecord) -> bool:
+    # A caller can prepare running state before it hands the operation to the runner.
+    return record.status == "queued" or (
+        record.status == "running" and record.attempts == 0 and record.started_at is None
+    )
 
 
 # Control signal named by the runner's public interface (#39).
@@ -191,12 +216,13 @@ class OperationRunner:
             running = record.status == "running"
             exhausted = running and record.attempts >= self._config.max_attempts
             requeue = running and not exhausted
-            if requeue:
-                record.status = "queued"
             if requeue or STAGE_NAME.fullmatch(record.stage) is None:
                 # Repair the stored stage too: the store uses it when a cancel wins a write.
-                record.stage = "requeued"
-                await self._store.update(record)
+                repaired = replace(
+                    record, status="queued" if requeue else record.status, stage="requeued"
+                )
+                await self._update_if_current(record, repaired)
+                record = repaired
             if exhausted:
                 await self._fail_interrupted(record)
                 report.failed.append(record.operation_id)
@@ -206,38 +232,61 @@ class OperationRunner:
         return report
 
     async def _fail_interrupted(self, record: OperationRecord) -> None:
-        finalize(record, failed(ErrorCode.UNAVAILABLE, "interrupted repeatedly"))
-        await asyncio.shield(self._start_terminal_write(record))
+        write = partial(self._write_start_failure, record, "interrupted repeatedly")
+        await asyncio.shield(self._track_terminal_write(record.operation_id, write))
+
+    async def _fail_pending_start(self, pending: _PendingStart) -> None:
+        record = await self._store.get(pending.operation_id)
+        if record is None:
+            return
+        same_start = _unclaimed(record) and pending.attempt in (None, record.attempts + 1)
+        if same_start or pending.owns(record):
+            await self._write_start_failure(record, "Operation store unavailable during startup")
+
+    async def _write_start_failure(self, expected: OperationRecord, message: str) -> None:
+        record = replace(expected)
+        finalize(record, failed(ErrorCode.UNAVAILABLE, message))
+        await self._update_if_current(expected, record)
 
     def _start_terminal_write(
         self, record: OperationRecord, recorder: ProvenanceRecorder | None = None
     ) -> asyncio.Task[None]:
-        task = asyncio.create_task(self._write_terminal(record, recorder))
-        self._terminal_writes[record.operation_id] = task
-        task.add_done_callback(lambda _: self._terminal_writes.pop(record.operation_id))
+        return self._track_terminal_write(
+            record.operation_id, partial(self._store.update, record), recorder
+        )
+
+    def _track_terminal_write(
+        self,
+        operation_id: str,
+        write: Callable[[], Awaitable[None]],
+        recorder: ProvenanceRecorder | None = None,
+    ) -> asyncio.Task[None]:
+        task = asyncio.create_task(self._write_terminal(operation_id, write, recorder))
+        self._terminal_writes[operation_id] = task
+        task.add_done_callback(lambda _: self._terminal_writes.pop(operation_id))
         return task
 
     async def _write_terminal(
-        self, record: OperationRecord, recorder: ProvenanceRecorder | None
+        self,
+        operation_id: str,
+        write: Callable[[], Awaitable[None]],
+        recorder: ProvenanceRecorder | None,
     ) -> None:
-        await self._retry_terminal_write(record)
-        if recorder is not None:
-            await recorder.flush()
-
-    async def _retry_terminal_write(self, record: OperationRecord) -> None:
         delay = min(self._config.terminal_write_base_delay_s, _STORE_RETRY_MAX_DELAY_S)
         while True:
             try:
-                await self._store.update(record)
-                return
+                await write()
+                break
             except Exception:
                 logger.warning(
                     "Terminal write failed for operation %s; retrying",
-                    record.operation_id,
+                    operation_id,
                     exc_info=True,
                 )
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, _STORE_RETRY_MAX_DELAY_S)
+        if recorder is not None:
+            await recorder.flush()
 
     async def _worker(self) -> None:
         while True:
@@ -247,6 +296,16 @@ class OperationRunner:
                 try:
                     record = await self._claim(pending)
                 except (ConnectionError, TimeoutError):
+                    pending.failures += 1
+                    if pending.failures >= _STARTUP_MAX_FAILURES:
+                        logger.warning(
+                            "Startup store retries exhausted for %s", pending.operation_id
+                        )
+                        write = partial(self._fail_pending_start, pending)
+                        await asyncio.shield(
+                            self._track_terminal_write(pending.operation_id, write)
+                        )
+                        continue
                     logger.warning(
                         "Store unavailable starting operation %s; retrying", pending.operation_id
                     )
@@ -269,18 +328,36 @@ class OperationRunner:
         record = await self._store.get(pending.operation_id)
         if record is None or record.status in TERMINAL_STATUSES:
             return None
-        if record.status == "running" and record.attempts == pending.attempt:
-            # This worker's update committed before its acknowledgement or reread failed.
-            return record
+        if not _unclaimed(record):
+            # A lost acknowledgement or failed reread is recoverable by the owner alone.
+            return record if pending.owns(record) else None
         if record.attempts >= self._config.max_attempts:
             await self._fail_interrupted(record)
             return None
-        record.status = "running"
-        record.started_at = utc_now()
-        record.attempts += 1
-        pending.attempt = record.attempts
-        await self._store.update(record)
-        return await self._store.get(pending.operation_id)
+        attempt = record.attempts + 1
+        if pending.attempt is None:
+            pending.attempt = attempt
+            pending.started_at = utc_now()
+        if pending.attempt != attempt:
+            return None
+        started = replace(record, status="running", attempts=attempt, started_at=pending.started_at)
+        await self._update_if_current(record, started)
+        current = await self._store.get(pending.operation_id)
+        return current if current is not None and pending.owns(current) else None
+
+    async def _update_if_current(self, expected: OperationRecord, record: OperationRecord) -> None:
+        if isinstance(self._store, _ConditionalStore):
+            await self._store.update_if_current(expected, record)
+            return
+        # The in-process store's get and update have no I/O between their lock acquisitions.
+        current = await self._store.get(record.operation_id)
+        if (
+            current is not None
+            and current.status == expected.status
+            and current.attempts == expected.attempts
+            and current.started_at == expected.started_at
+        ):
+            await self._store.update(record)
 
     async def _run_claimed(self, record: OperationRecord) -> None:
         if record.cancel_requested:

@@ -83,20 +83,23 @@ Scenario = Callable[[OperationStore], Coroutine[None, None, None]]
 
 
 async def happy_path(store: OperationStore) -> None:
-    """#39/#28: stages are persisted while running; the result is contract-valid."""
+    """#39/#28: persist stages and a valid result. #160: preserve caption audit receipts."""
     seen: list[tuple[str, int, int]] = []
+    record = await _submit(store)
+    expected = run_stub(record)
 
     async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await ctx.stage("strategist", 1, 2)
         live = await _final(store, record.operation_id)
         seen.append((live.stage, live.progress.done, live.progress.total))
         assert live.status == "running"
-        return run_stub(record)
+        return expected
 
-    record = await _submit(store)
     await _run_one(store, _runner(store, pipeline), record)
     final = await _final(store, record.operation_id)
     assert final.status == "succeeded"
+    assert final.outcome is not None
+    assert final.outcome.receipts == expected.receipts
     assert seen == [("strategist", 1, 2)]
     assert final.attempts == 1
 
@@ -471,9 +474,20 @@ async def cancel_during_stage_write(_store: OperationStore) -> None:
     assert not ran_stage
 
 
-@pytest.mark.parametrize("fault", ["startup-read", "lost-ack", "cancel-after-lost-ack"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "startup-read",
+        "lost-ack",
+        "cancel-after-lost-ack",
+        "competing-startup-claim",
+        "startup-write-exhausted",
+    ],
+)
 def test_startup_store_recovery(fault: str) -> None:
-    """#155 / #39: recover a claimed operation exactly once, honoring a concurrent cancel."""
+    """#155 / #160: retry only your own claim within a budget and honor cancellation."""
+
+    first_write_failed = asyncio.Event()
 
     class InterruptedStore(InMemoryOperationStore):
         interrupted = False
@@ -491,6 +505,16 @@ def test_startup_store_recovery(fault: str) -> None:
             return record
 
         async def update(self, record: OperationRecord) -> None:
+            if fault == "startup-write-exhausted" and record.status == "running":
+                raise TimeoutError("startup writes keep timing out")
+            if (
+                fault == "competing-startup-claim"
+                and not self.interrupted
+                and record.status == "running"
+            ):
+                self.interrupted = True
+                first_write_failed.set()
+                raise ConnectionError("first runner's claim failed before commit")
             await super().update(record)
             if fault != "startup-read" and not self.interrupted and record.status == "running":
                 self.interrupted = True
@@ -502,8 +526,39 @@ def test_startup_store_recovery(fault: str) -> None:
         store = InterruptedStore()
         calls.clear()
         record = await _submit(store)
-        await _run_one(store, _runner(store, two_stage_ok), record)
+        first = _runner(store, two_stage_ok)
+        if fault == "competing-startup-claim":
+            entered, release = asyncio.Event(), asyncio.Event()
+
+            async def winner(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
+                entered.set()
+                await release.wait()
+                return await two_stage_ok(record, ctx)
+
+            second = _runner(store, winner)
+            try:
+                await first.recover()
+                await first.start()
+                await asyncio.wait_for(first_write_failed.wait(), timeout=5)
+                await second.recover()
+                await second.start()
+                await asyncio.wait_for(entered.wait(), timeout=5)
+                await asyncio.wait_for(first.drain(), timeout=5)
+                release.set()
+                await asyncio.wait_for(second.drain(), timeout=5)
+            finally:
+                await first.stop()
+                await second.stop()
+        else:
+            await _run_one(store, first, record)
         final = await _final(store, record.operation_id)
+        if fault == "startup-write-exhausted":
+            assert final.status == "failed"
+            assert final.error is not None
+            assert final.error["code"] == "unavailable"
+            assert final.attempts == 0
+            assert calls == []
+            return
         cancelled = fault == "cancel-after-lost-ack"
         assert final.status == ("cancelled" if cancelled else "succeeded")
         assert final.attempts == 1

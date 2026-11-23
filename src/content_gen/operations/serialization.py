@@ -8,7 +8,7 @@ from content_gen.agents.r1_checks import PatchError, fallback_routing, resolve_p
 from content_gen.agents.r1_feedback import FeedbackInput
 from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import operation_schema, validate_shared
-from content_gen.operations.caption_result import caption_result_errors
+from content_gen.operations.caption_result import caption_audit_receipts, caption_result_errors
 from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.snapshot import (
     SnapshotInputError,
@@ -93,6 +93,15 @@ def result_body(
         except SnapshotInputError as exc:
             raise ContractViolation("operation-result", [("$.input.snapshot", str(exc))]) from exc
     _check_output_semantics(record, data, output)
+    if (
+        record.operation_type == "content.generate_captions"
+        and "candidates" in output
+        and outcome.receipts != caption_audit_receipts(output)
+    ):
+        raise ContractViolation(
+            "operation-result",
+            [("$.output.candidates", "Captions must match their audit receipts")],
+        )
     _check_output_brand(output, record.brand_id)
     return body
 

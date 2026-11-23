@@ -88,6 +88,7 @@ def _to_record(row: RowMapping) -> OperationRecord:
             output=cast(dict[str, object] | None, stored.get("output")),
             error=cast(dict[str, object] | None, row["error"]),
             provenance=cast(dict[str, object], stored.get("provenance", {})),
+            receipts=cast(dict[str, str], stored.get("receipts", {})),
         )
     return OperationRecord(
         operation_id=str(row["operation_id"]),
@@ -141,7 +142,11 @@ def _write(conn: Connection, operation_id: UUID, record: OperationRecord) -> Non
     else:
         stmt = insert(operation_results).values(
             operation_id=operation_id,
-            result={"output": outcome.output, "provenance": outcome.provenance},
+            result={
+                "output": outcome.output,
+                "provenance": outcome.provenance,
+                "receipts": outcome.receipts,
+            },
             error=outcome.error,
         )
         conn.execute(
@@ -258,7 +263,11 @@ class PostgresOperationStore:
         with _translate_store_errors():
             await asyncio.to_thread(self._update, record)
 
-    def _update(self, record: OperationRecord) -> None:
+    async def update_if_current(self, expected: OperationRecord, record: OperationRecord) -> None:
+        with _translate_store_errors():
+            await asyncio.to_thread(self._update, record, expected)
+
+    def _update(self, record: OperationRecord, expected: OperationRecord | None = None) -> None:
         operation_id = _parse_operation_id(record.operation_id)
         if operation_id is None:
             raise KeyError(record.operation_id)
@@ -268,6 +277,12 @@ class PostgresOperationStore:
             )
             if existing is None:
                 raise KeyError(record.operation_id)
+            if expected is not None and (
+                existing.status != expected.status
+                or existing.attempts != expected.attempts
+                or existing.started_at != expected.started_at
+            ):
+                return
             updated = prepare_update(existing, record)
             if updated is not None:
                 _write(conn, operation_id, updated)

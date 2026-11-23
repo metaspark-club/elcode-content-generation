@@ -1,8 +1,12 @@
 """Revalidate the final C6 receipts against the emitted text and the stored request."""
 
+import json
+import re
 from collections.abc import Mapping, Sequence
+from hashlib import sha256
 from typing import cast
 
+from content_gen.agents.c2_checks import selection_errors, unique_candidates
 from content_gen.agents.c4_checks import BriefPrice, brief_prices, hook_cta_valid, price_tokens
 from content_gen.agents.c6_checks import (
     AuditText,
@@ -23,6 +27,20 @@ from content_gen.prompts.blocks.core import (
     records,
     strings,
 )
+from content_gen.prompts.blocks.retrieved import assets, evidence, fact_ledger
+
+
+def _caption_audit_receipt(candidate: Mapping[str, object], audit: Mapping[str, object]) -> str:
+    payload = (candidate["caption"], candidate["claims_used"], audit["claims"])
+    return sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def caption_audit_receipts(output: Mapping[str, object]) -> dict[str, str]:
+    audits = {row["candidate"]: row for row in records(output.get("audits"))}
+    return {
+        str(row["angle_id"]): _caption_audit_receipt(row, audits[row["angle_id"]])
+        for row in records(output.get("candidates"))
+    }
 
 
 def _passing_errors(
@@ -43,32 +61,56 @@ def _passing_errors(
 def _caption_uses_match(
     text: str, uses: list[Mapping[str, object]], claims: list[Mapping[str, object]]
 ) -> bool:
-    # C3 can cite the phrase around C6's atomic assertion. Compare the actual
-    # occurrences so a repeated phrase in a different sentence cannot certify it.
-    declared = [{"span": use["text_span"], "fact_id": use["fact_id"]} for use in uses]
     actual = [
         (claim["fact_id"], bounds)
         for claim, bounds in zip(claims, _locate(text, claims), strict=True)
         if claim["verdict"] == "supported" and claim.get("fact_id") is not None
     ]
     matched: set[int] = set()
-    for use, bounds in zip(declared, _locate(text, declared), strict=True):
-        if bounds is None or price_tokens(str(use["span"])):
+    used: set[tuple[object, tuple[int, int]]] = set()
+    for use in uses:
+        span, fact_id = str(use["text_span"]), use["fact_id"]
+        if not span.strip() or price_tokens(span):
             return False
-        matches = {
-            i
-            for i, (fact, other) in enumerate(actual)
-            if fact == use["fact_id"]
-            and other is not None
-            and (
-                (bounds[0] <= other[0] and other[1] <= bounds[1])
-                or (other[0] <= bounds[0] and bounds[1] <= other[1])
-            )
-        }
-        if not matches:
+        # C3 declarations can overlap; only the C6 atomic rows consume nonoverlapping spans.
+        for occurrence in re.finditer(re.escape(span), text):
+            start, end = occurrence.span()
+            key = (fact_id, (start, end))
+            if key in used:
+                continue
+            matches = {
+                i
+                for i, (fact, bounds) in enumerate(actual)
+                if fact == fact_id
+                and bounds is not None
+                and (
+                    start <= bounds[0] <= bounds[1] <= end or bounds[0] <= start <= end <= bounds[1]
+                )
+            }
+            if matches:
+                matched.update(matches)
+                used.add(key)
+                break
+        else:
             return False
-        matched.update(matches)
     return len(matched) == len(actual)
+
+
+def _evidence_errors(selection: Mapping[str, object], snapshot: Mapping[str, object]) -> list[str]:
+    try:
+        candidates = unique_candidates(snapshot)
+        inp = RenderInput(
+            {**snapshot, "retrieval_candidates": candidates},
+            Selection(fact_ids=tuple(str(row["fact_id"]) for row in candidates["facts"])),
+        )
+        index = {
+            row.real_id: row
+            for render in (fact_ledger, evidence, assets)
+            for row in render(inp).candidates
+        }
+    except (FactScopeError, ValueError):
+        return ["Evidence candidates are invalid in the submitted snapshot."]
+    return selection_errors(dict(selection), index)
 
 
 def _caption_errors(
@@ -83,6 +125,10 @@ def _caption_errors(
     brief = mapping(output["brief"])
     planned_angles = records(brief["angles"])
     plan = {angle["id"]: strings(angle["allowed_fact_ids"]) for angle in planned_angles}
+    if any(fact_id not in facts for ids in plan.values() for fact_id in ids):
+        return ["Brief angle facts must belong to the submitted public ledger."]
+    if errors := _evidence_errors(mapping(output["evidence_selection"]), scope.inp.snapshot):
+        return errors
     rank = strings(output["rank"])
     if (
         len(plan) != len(planned_angles)
