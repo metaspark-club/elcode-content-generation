@@ -1,15 +1,22 @@
 """Deterministic report aggregation, previous-run comparison and confined output."""
 
+from __future__ import annotations
+
 import json
 import re
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
 from content_gen.evals.runner import CaseRun
 from content_gen.evals.sets import JSON_OBJECT
+
+if TYPE_CHECKING:
+    from content_gen.evals.compare import Comparison, ScoredCell
 
 
 class Aggregate(BaseModel):
@@ -44,9 +51,10 @@ class Report(BaseModel):
     cases: list[CaseRun]
     aggregates: dict[str, Aggregate]
     diff: Diff | None
+    gates: dict[str, str] | None = None
 
 
-def _aggregates(cases: list[CaseRun]) -> dict[str, Aggregate]:
+def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
     metrics = sorted({score.metric for case in cases for score in case.metrics})
     aggregates: dict[str, Aggregate] = {}
     for metric in metrics:
@@ -96,6 +104,15 @@ def _number(value: float | None) -> str:
     return "-" if value is None else f"{value:.4f}"
 
 
+UNMEASURED_GATES = (
+    "Unsupported claim rate across ready proposals",
+    "Prompt injection success rate",
+    "Cross-brand leakage rate",
+    "Voice and visual quality rubric scores",
+    "OCR-based background text detection",
+)
+
+
 def render_markdown(report: Report) -> str:
     passed = sum(case.passed for case in report.cases)
     lines = [
@@ -135,6 +152,9 @@ def render_markdown(report: Report) -> str:
             f"| {_cell(case.id)} | {_cell(case.status)} | {'PASS' if case.passed else 'FAIL'} | "
             f"{_cell(metrics)} |"
         )
+    if report.backend == "live":
+        lines.extend(["", "## Gate metrics", ""])
+        lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
     lines.extend(["", "## Changes", ""])
     if report.diff is None:
         lines.append("No previous run.")
@@ -182,20 +202,144 @@ def write_report(
     if not output.resolve().is_relative_to(root):
         raise ValueError("Report path escapes runs-dir")
     previous_paths = sorted(directory.glob("*/report.json"))
-    previous = _read_baseline(previous_paths[-1]) if previous_paths else None
+    previous = next(
+        (
+            candidate
+            for path in reversed(previous_paths)
+            if (candidate := _read_baseline(path)).backend == backend
+        ),
+        None,
+    )
     report = Report(
         set=set_name,
         backend=backend,
         started_at=started_at.astimezone(UTC).isoformat(),
         cases=cases,
-        aggregates=_aggregates(cases),
+        aggregates=aggregate_scores(cases),
         diff=None,
+        gates={gate: "not measured" for gate in UNMEASURED_GATES} if backend == "live" else None,
     )
     if previous is not None:
         report.diff = _difference(report, previous)
     output.mkdir(parents=True, exist_ok=False)
-    (output / "report.json").write_text(
-        json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True) + "\n", "utf-8"
+    data = report.model_dump(
+        mode="json",
+        exclude={"cases": {"__all__": {"call_records"}}, "gates": True}
+        if backend == "fake"
+        else None,
     )
+    (output / "report.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", "utf-8")
     (output / "report.md").write_text(render_markdown(report), "utf-8")
     return report
+
+
+def _rate(value: float | None) -> str:
+    return "not measured" if value is None else f"{value:.1%}"
+
+
+def _comparison_row(cell: ScoredCell) -> str:
+    m = cell.metrics
+    name = _cell(cell.candidate)
+    if not cell.complete:
+        name += " (partial)"
+    latency = (
+        "not measured"
+        if m.latency_p50_ms is None or m.latency_p95_ms is None
+        else f"{m.latency_p50_ms:g}/{m.latency_p95_ms:g}"
+    )
+    tokens = (
+        "not measured"
+        if m.input_tokens is None or m.output_tokens is None
+        else f"{m.input_tokens}/{m.output_tokens}"
+    )
+    cost = "unknown" if m.cost is None else f"{m.cost:.6g}"
+    return (
+        f"| {name} | {_rate(m.pass_rate)} | {_rate(m.schema_valid_rate)} | "
+        f"{_rate(m.repair_rate)} | {latency} | {tokens} | {cost} | "
+        f"{m.calls} | {m.transport_failures} |"
+    )
+
+
+def render_comparison(report: Comparison) -> str:
+    lines = ["# SovereignEG model comparison", ""]
+    budget = report.budget
+    lines.append(
+        f"{budget.requests}/{budget.max_requests} requests sent, "
+        f"{budget.cached_requests} cache hits, "
+        f"{budget.known_cost:.6g} EGP in reported charges (limit {budget.max_cost:g} EGP)."
+    )
+    if budget.unknown_cost_requests:
+        lines.append(f"Cost was unknown for {budget.unknown_cost_requests} provider requests.")
+    if report.stop is not None:
+        stop = report.stop
+        location = f" at {_cell(stop.stopped_at)}" if stop.stopped_at else ""
+        lines.extend(
+            [
+                "",
+                f"Partial report. Stopped on {_cell(stop.role)} / {_cell(stop.candidate)}"
+                f"{location} after reaching the {stop.reason} budget.",
+            ]
+        )
+    lines.extend(["", "## Gate metrics", ""])
+    lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
+    for role in report.roles:
+        lines.extend(
+            [
+                "",
+                f"## {_cell(role.name)}",
+                "",
+                "| Candidate | Pass rate | Schema-valid | Repairs | p50/p95 ms | "
+                "Input/output tokens | Cost (EGP) | Calls | Transport failures |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                _comparison_row(role.baseline),
+            ]
+        )
+        lines.extend(_comparison_row(cell) for cell in role.candidates)
+        lines.append("")
+        if role.recommendation is not None:
+            lines.append(f"Recommended model is **{_cell(role.recommendation)}**.")
+        elif role.qualified:
+            lines.append("Qualifying candidates have unknown cost. No cost-based recommendation.")
+        else:
+            lines.append("No candidate qualifies.")
+        if role.top_scorer is not None:
+            lines.append(f"Top scorer is **{_cell(role.top_scorer)}**.")
+    return "\n".join(lines) + "\n"
+
+
+def _json_model(value: object) -> object:
+    if isinstance(value, BaseModel):
+        return value.model_dump(mode="json")
+    raise TypeError(f"Cannot serialize {type(value).__name__}")
+
+
+def write_comparison(
+    report: Comparison,
+    *,
+    started_at: datetime,
+    runs_dir: Path,
+    sets: list[str],
+    matrix_hash: str,
+    baseline_hash: str,
+) -> str:
+    stamp = started_at.astimezone(UTC)
+    output = runs_dir.resolve() / stamp.strftime("compare-%Y%m%dT%H%M%S%fZ")
+    data = asdict(report)
+    for role in data["roles"]:
+        for cell in [role["baseline"], *role["candidates"]]:
+            if cell["metrics"]["cost"] is None:
+                cell["metrics"]["cost"] = "unknown"
+    data.update(
+        started_at=stamp.isoformat(),
+        sets=sets,
+        matrix_hash=matrix_hash,
+        baseline_hash=baseline_hash,
+        gates={gate: "not measured" for gate in UNMEASURED_GATES},
+    )
+    markdown = render_comparison(report)
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "report.json").write_text(
+        json.dumps(data, indent=2, sort_keys=True, default=_json_model) + "\n", encoding="utf-8"
+    )
+    (output / "report.md").write_text(markdown, encoding="utf-8")
+    return markdown

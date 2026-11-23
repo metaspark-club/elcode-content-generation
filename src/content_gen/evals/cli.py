@@ -1,47 +1,121 @@
-"""Entry point for ``uv run evals run <set> --backend fake|vllm``."""
+"""Entry point for offline runs and explicit SovereignEG comparisons."""
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from functools import partial
+from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import httpx
 
-from content_gen.evals.report import render_markdown, write_report
-from content_gen.evals.runner import VLLM_UNCONFIGURED, run_set
+from content_gen.evals.report import render_markdown, write_comparison, write_report
+from content_gen.evals.runner import LiveConfig, require_live_key, run_set
 from content_gen.evals.sets import load_set
+from content_gen.ports.registry import ModelRegistry, ModelRegistryError
+from content_gen.prompts.registry import PromptRegistryError
+
+_DEFAULT_MODELS = Path("config/models.sovereign.toml")
+_DEFAULT_RUNS = Path("evals/runs")
+_CACHE_DIR = Path("evals/cache")
+
+
+def _compare(args: argparse.Namespace, started_at: datetime) -> int:
+    from content_gen.evals.compare import Budget, compare_cells, read_matrix, run_live_cell
+
+    require_live_key(os.environ)
+    budget = Budget(max_requests=args.max_requests, max_cost=args.max_cost)
+    matrix, matrix_hash = read_matrix(args.matrix)
+    selected = [name.strip() for name in args.sets.split(",")] if args.sets else matrix.sets
+    if not all(selected) or len(set(selected)) != len(selected):
+        raise ValueError("Selected sets must be nonempty and unique")
+    sets = [load_set(name) for name in selected]
+    baseline_path = Path(matrix.baseline)
+    baseline = ModelRegistry.from_toml(baseline_path)
+    baseline_hash = sha256(baseline_path.read_bytes()).hexdigest()
+    result = compare_cells(
+        matrix,
+        baseline,
+        partial(
+            run_live_cell,
+            sets=sets,
+            env=os.environ,
+            budget=budget,
+            cache_dir=None if args.no_cache else _CACHE_DIR,
+        ),
+        budget,
+    )
+    print(
+        write_comparison(
+            result,
+            started_at=started_at,
+            runs_dir=args.runs_dir,
+            sets=selected,
+            matrix_hash=matrix_hash,
+            baseline_hash=baseline_hash,
+        ),
+        end="",
+    )
+    return 0
+
+
+def _run(args: argparse.Namespace, started_at: datetime) -> int:
+    if args.backend == "live":
+        require_live_key(os.environ)
+    eval_set = load_set(args.set)
+    if args.backend == "live":
+        from content_gen.evals.compare import read_image_config
+
+        registry = ModelRegistry.from_toml(args.models)
+        image = read_image_config(args.image_matrix) if args.image_matrix else None
+        with TemporaryDirectory(prefix="content-gen-evals-") as workdir:
+            live = LiveConfig(registry, os.environ, Path(workdir), image)
+            cases = run_set(eval_set, backend="live", timeout_s=args.timeout, live=live)
+    else:
+        cases = run_set(eval_set, backend="fake", timeout_s=args.timeout)
+    report = write_report(
+        set_name=eval_set.name,
+        backend=args.backend,
+        started_at=started_at,
+        cases=cases,
+        runs_dir=args.runs_dir,
+    )
+    print(render_markdown(report), end="")
+    return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="evals", description="Offline operation evaluations")
+    parser = argparse.ArgumentParser(prog="evals", description="Content operation evaluations")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="Run a named set or a JSONL file")
     run.add_argument("set")
-    run.add_argument("--backend", choices=("fake", "vllm"), default="fake")
-    run.add_argument("--runs-dir", type=Path, default=Path("evals/runs"))
+    run.add_argument("--backend", choices=("fake", "live"), default="fake")
+    run.add_argument("--models", type=Path, default=_DEFAULT_MODELS)
+    run.add_argument("--image-matrix", type=Path)
+    run.add_argument("--runs-dir", type=Path, default=_DEFAULT_RUNS)
     run.add_argument("--timeout", type=float, default=30.0, help="Per-case timeout in seconds")
     run.add_argument("--fail-on-regression", action="store_true")
+    compare = commands.add_parser(
+        "compare", help="Compare models one role at a time on SovereignEG"
+    )
+    compare.add_argument("--matrix", type=Path, required=True)
+    compare.add_argument("--sets", help="Comma-separated set names or JSONL paths")
+    compare.add_argument("--max-cost", type=float, default=50, help="Maximum known cost in EGP")
+    compare.add_argument("--max-requests", type=int, default=500)
+    compare.add_argument("--no-cache", action="store_true")
+    compare.add_argument("--runs-dir", type=Path, default=_DEFAULT_RUNS)
     args = parser.parse_args(argv)
-    if args.backend == "vllm":
-        print(VLLM_UNCONFIGURED, file=sys.stderr)
-        return 2
     try:
-        eval_set = load_set(args.set)
         started_at = datetime.now(UTC)
-        cases = run_set(eval_set, backend=args.backend, timeout_s=args.timeout)
-        report = write_report(
-            set_name=eval_set.name,
-            backend=args.backend,
-            started_at=started_at,
-            cases=cases,
-            runs_dir=args.runs_dir,
-        )
-    except (ValueError, OSError, httpx.HTTPError) as exc:
+        if args.command == "compare":
+            return _compare(args, started_at)
+        return _run(args, started_at)
+    except (ValueError, OSError, httpx.HTTPError, ModelRegistryError, PromptRegistryError) as exc:
         print(f"evals: {exc}", file=sys.stderr)
         return 2
-    print(render_markdown(report), end="")
-    return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
 
 
 if __name__ == "__main__":

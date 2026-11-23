@@ -126,7 +126,9 @@ def test_set_validation(tmp_path: Path, invalid: str) -> None:
 
 
 def test_vllm(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """#83: unconfigured vllm refuses with exit 2 rather than making network calls."""
-    assert main(["run", "smoke", "--backend", "vllm", "--runs-dir", str(tmp_path)]) == 2
-    assert "vllm backend not configured yet (see #9 / ModelRegistry)" in capsys.readouterr().err
+    """#162: the retired backend exits 2 without making network calls."""
+    with pytest.raises(SystemExit) as exc:
+        main(["run", "smoke", "--backend", "vllm", "--runs-dir", str(tmp_path)])
+    assert exc.value.code == 2
+    assert "invalid choice: 'vllm'" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []

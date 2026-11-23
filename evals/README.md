@@ -7,8 +7,7 @@ uv run evals run path/to/smoke.jsonl --runs-dir /tmp/eval-runs --fail-on-regress
 
 `fake` runs the app's default pipelines in-process, sequentially, with fresh request
 IDs and an in-memory store (currently fixture stubs). No models or network are used.
-`vllm` exits 2 until #9 / ModelRegistry configures it. `--timeout` sets the per-case
-polling deadline in seconds (default 30).
+The `--timeout` flag sets the per-case polling deadline in seconds (default 30).
 
 Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
@@ -42,3 +41,26 @@ real pipelines, not the current fake stubs.
 | `sparse` | 20 | Low voice confidence and missing required facts |
 | `multi_brand` | 20 | ElCode and Bloom Bakery, 10 briefs each |
 | `visual` | 30 | Palettes, forbidden motifs and text-safe zones |
+
+## Comparing models (SovereignEG)
+
+Set `SOVEREIGN_API_KEY` in your environment. Use synthetic fixture brands only
+unless the team approves sending real data (#161).
+
+```bash
+uv run smoke models
+uv run evals run smoke --backend live --models config/models.sovereign.toml
+uv run evals compare --matrix evals/matrix.sovereign.toml --sets smoke,claim_traps --max-cost 50 --max-requests 500
+```
+
+Confirm served model IDs with the smoke command before comparing. Run from the
+repository root so the matrix can resolve its baseline config. Pass
+`--image-matrix evals/matrix.sovereign.toml` to a live run to configure image
+generation. The supplied matrix defaults to `smoke` and `claim_traps` and uses
+its optional `[image]` table.
+
+The comparison prints Markdown and saves it with JSON under
+`evals/runs/compare-<UTC timestamp>/`. Reported charges use EGP. The cost limit
+uses reported charges, and the request limit applies even when the provider
+omits cost. Cache hits are free. Use `--no-cache` for fresh samples and
+provider-reported costs on every send. OCR-based metrics are not measured.
