@@ -48,6 +48,7 @@ class ModelResponse:
     model_name: str
     latency_ms: int
     finish_reason: str
+    cached: bool = False
 
 
 class ModelError(Exception):

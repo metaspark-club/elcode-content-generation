@@ -46,6 +46,7 @@ def create_app(
     store: OperationStore | None = None,
     executor_factory: ExecutorFactory | None = None,
     pipelines: Mapping[str, Pipeline] | None = None,
+    provenance_sink: ProvenanceSink | None = None,
 ) -> FastAPI:
     configure_logging()
     settings = settings if settings is not None else get_settings()
@@ -87,7 +88,9 @@ def create_app(
         try:
             if executor_factory is None:
                 sink: ProvenanceSink
-                if settings.store_backend == "postgres":
+                if provenance_sink is not None:
+                    sink = provenance_sink
+                elif settings.store_backend == "postgres":
                     provenance_engine = create_engine(
                         settings.database_url,
                         pool_pre_ping=True,

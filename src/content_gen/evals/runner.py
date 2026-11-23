@@ -1,11 +1,19 @@
-"""Sequential evaluations through the app's real transport and default pipelines."""
+"""Sequential offline and explicit live evaluations through the same operation API."""
 
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from math import isfinite
+from pathlib import Path
 from secrets import token_urlsafe
-from time import monotonic
+from time import monotonic, sleep
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
+import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -14,9 +22,65 @@ from content_gen.evals.scorers import CaseResult, ScoreRow, score
 from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet, OperationType
 from content_gen.main import create_app
 from content_gen.operations.models import TERMINAL_STATUSES
+from content_gen.operations.provenance import InMemoryProvenanceSink, LlmCallRecord
 from content_gen.operations.store import InMemoryOperationStore
 
-VLLM_UNCONFIGURED = "vllm backend not configured yet (see #9 / ModelRegistry)"
+if TYPE_CHECKING:
+    from content_gen.ports.model import ModelPort, VisionModelPort
+    from content_gen.ports.registry import ModelRegistry
+    from content_gen.wiring import ImageModelConfig
+
+
+def require_live_key(env: Mapping[str, str]) -> None:
+    if not env.get("SOVEREIGN_API_KEY", "").strip():
+        raise ValueError("Set SOVEREIGN_API_KEY to run live SovereignEG evaluations")
+
+
+@dataclass(frozen=True)
+class LiveConfig:
+    registry: ModelRegistry
+    env: Mapping[str, str]
+    workdir: Path
+    image: ImageModelConfig | None = None
+    transport: httpx.AsyncBaseTransport | None = None
+    wrap_model: Callable[[ModelPort], ModelPort] | None = None
+    wrap_vision: Callable[[VisionModelPort], VisionModelPort] | None = None
+    before_case: Callable[[EvalCase], bool] | None = None
+    case_interrupted: Callable[[], bool] | None = None
+
+
+def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink) -> FastAPI:
+    from content_gen.wiring import build_live_pipelines
+
+    client = httpx.AsyncClient(transport=live.transport) if live.transport is not None else None
+    wiring = build_live_pipelines(
+        live.registry,
+        env=live.env,
+        workdir=live.workdir,
+        image=live.image,
+        client=client,
+        wrap_model=live.wrap_model,
+        wrap_vision=live.wrap_vision,
+    )
+    app = create_app(
+        settings, store=InMemoryOperationStore(), pipelines=wiring.pipelines, provenance_sink=sink
+    )
+    original_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        try:
+            async with original_lifespan(app):
+                yield
+        finally:
+            try:
+                await wiring.aclose()
+            finally:
+                if client is not None:
+                    await client.aclose()
+
+    app.router.lifespan_context = lifespan
+    return app
 
 
 @dataclass(frozen=True)
@@ -26,35 +90,43 @@ class CaseRun:
     status: str
     metrics: list[ScoreRow]
     passed: bool
+    call_records: tuple[LlmCallRecord, ...] = ()
 
 
-def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> CaseResult:
+def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[CaseResult, str | None]:
     request = case.payload()
     request["request_id"] = str(uuid4())
     started = monotonic()
     submitted = client.post("/v1/operations", json=request)
     if submitted.status_code == 422:
         error = JSON_OBJECT.validate_json(submitted.content, strict=True)
-        return CaseResult("failed", {"error": error}, (monotonic() - started) * 1000)
+        return CaseResult("failed", {"error": error}, (monotonic() - started) * 1000), None
     submitted.raise_for_status()
     body = JSON_OBJECT.validate_json(submitted.content, strict=True)
     operation_id = body.get("operation_id")
     if not isinstance(operation_id, str):
         raise ValueError("Submission did not return an operation_id")
     path = f"/v1/operations/{operation_id}"
+    cancel_deadline: float | None = None
     while True:
-        if monotonic() - started >= timeout_s:
+        if cancel_deadline is None and monotonic() - started >= timeout_s:
             client.post(f"{path}/cancel").raise_for_status()
-            return CaseResult(
-                "failed",
-                {"error": {"code": "timeout"}},
-                (monotonic() - started) * 1000,
-            )
+            cancel_deadline = monotonic() + 10
         response = client.get(path)
         response.raise_for_status()
         body = JSON_OBJECT.validate_json(response.content, strict=True)
         state = body.get("state")
-        if isinstance(state, str) and state in TERMINAL_STATUSES:
+        if cancel_deadline is not None:
+            if (isinstance(state, str) and state in TERMINAL_STATUSES) or (
+                monotonic() >= cancel_deadline
+            ):
+                return CaseResult(
+                    "failed",
+                    {"error": {"code": "timeout"}},
+                    (monotonic() - started) * 1000,
+                ), operation_id
+            sleep(0.01)
+        elif isinstance(state, str) and state in TERMINAL_STATUSES:
             break
     response = client.get(f"{path}/result")
     expected_status = 200 if state == "succeeded" else 409
@@ -64,15 +136,25 @@ def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> CaseResult
         state,
         JSON_OBJECT.validate_json(response.content, strict=True),
         (monotonic() - started) * 1000,
-    )
+    ), operation_id
 
 
-def run_set(eval_set: EvalSet, *, backend: str = "fake", timeout_s: float = 30.0) -> list[CaseRun]:
-    """Run only in-process; fake uses create_app's defaults, never an alternate executor."""
-    if backend == "vllm":
-        raise ValueError(VLLM_UNCONFIGURED)
-    if backend != "fake":
+def run_set(
+    eval_set: EvalSet,
+    *,
+    backend: str = "fake",
+    timeout_s: float = 30.0,
+    live: LiveConfig | None = None,
+) -> list[CaseRun]:
+    """Exercise the real operation API with fixture stubs by default."""
+    if backend not in {"fake", "live"}:
         raise ValueError(f"Unknown backend: {backend}")
+    if backend == "live":
+        if live is None:
+            raise ValueError("Live backend requires a model configuration")
+        require_live_key(live.env)
+    else:
+        live = None
     if not isfinite(timeout_s) or timeout_s <= 0:
         raise ValueError("Case timeout must be finite and positive")
     secret = token_urlsafe(32)
@@ -85,11 +167,20 @@ def run_set(eval_set: EvalSet, *, backend: str = "fake", timeout_s: float = 30.0
         auth_disabled=False,
         runner_workers=1,
     )
-    app = create_app(settings, store=InMemoryOperationStore())
+    sink = InMemoryProvenanceSink()
+    app = (
+        _live_app(settings, live, sink)
+        if live is not None
+        else create_app(settings, store=InMemoryOperationStore())
+    )
     runs: list[CaseRun] = []
     with TestClient(app, headers={"X-Service-Secret": secret}) as client:
         for case in eval_set.cases:
-            result = _execute(client, case, timeout_s)
+            if live is not None and live.before_case is not None and not live.before_case(case):
+                break
+            result, operation_id = _execute(client, case, timeout_s)
+            if live is not None and live.case_interrupted is not None and live.case_interrupted():
+                break
             rows = score(case, result)
             runs.append(
                 CaseRun(
@@ -98,6 +189,7 @@ def run_set(eval_set: EvalSet, *, backend: str = "fake", timeout_s: float = 30.0
                     status=result.state,
                     metrics=rows,
                     passed=all(row.passed is not False for row in rows),
+                    call_records=tuple(sink.records.get(operation_id, ())) if operation_id else (),
                 )
             )
     return runs
