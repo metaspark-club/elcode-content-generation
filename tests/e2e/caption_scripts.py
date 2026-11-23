@@ -44,6 +44,8 @@ class Round:
     overlong: bool = False
     claim: Literal["body", "hook"] | None = None
     voice: int | None = 82  # None: this draft does not reach the critics.
+    price: str | None = None
+    price_index: int | None = 0
 
 
 CLEAN = Round()
@@ -80,6 +82,8 @@ class Copy:
             body += " This is unmatched synergy."
         if self.angle == "A2" and draft.claim == "body":
             body += f" {UNSUPPORTED}"
+        if self.angle == "A2" and draft.price is not None:
+            body += f" Starter course for {draft.price}."
         if self.angle == "A3" and draft.overlong:
             body += " Picture the steps your colleagues take to do the work." * 8
         caption = f"{hook}\n\n{body}\n\n{self.cta}"
@@ -273,8 +277,10 @@ def _score(candidate: dict[str, object], overall: int) -> dict[str, object]:
     }
 
 
-def _audit(text: Copy, fact_alias: str, *, unsupported: bool = False) -> dict[str, object]:
-    claims = []
+def _audit(
+    text: Copy, fact_alias: str, *, unsupported: bool = False, draft: Round = CLEAN
+) -> dict[str, object]:
+    claims: list[dict[str, object]] = []
     if text.angle == "A1" or unsupported:
         claims.append(
             {
@@ -288,6 +294,19 @@ def _audit(text: Copy, fact_alias: str, *, unsupported: bool = False) -> dict[st
                 else None,
             }
         )
+    if text.angle == "A2" and draft.price is not None:
+        price: dict[str, object] = {
+            "span": f"Starter course for {draft.price}.",
+            "type": "price",
+            "verdict": "supported",
+            "fix": "keep",
+            "suggested_rewrite": None,
+        }
+        if draft.price_index is None:
+            price["fact_id"] = fact_alias
+        else:
+            price["price_index"] = draft.price_index
+        claims.append(price)
     return {"candidate": text.angle, "claims": claims, "pass": not unsupported}
 
 
@@ -361,20 +380,22 @@ def caption_script(
             script["caption.voice_critic"].append(
                 Reply.json({"scores": [_score(candidate, draft.voice) for candidate in candidates]})
             )
-            script["caption.claim_auditor"].append(
-                Reply.json(
-                    {
-                        "audits": [
-                            _audit(
-                                text,
-                                alias,
-                                unsupported=text.angle == "A2" and draft.claim is not None,
-                            )
-                            for text in brand.copy
-                        ]
-                    }
-                )
+            audit = Reply.json(
+                {
+                    "audits": [
+                        _audit(
+                            text,
+                            alias,
+                            unsupported=text.angle == "A2" and draft.claim is not None,
+                            draft=draft,
+                        )
+                        for text in brand.copy
+                    ]
+                }
             )
+            script["caption.claim_auditor"].append(audit)
+            if draft.price is not None and draft.price_index != 0:
+                script["caption.claim_auditor"].append(audit)
     if reaudit:
         # #65 decision: the re-audit covers the full set with the edited A2 swapped in.
         script["caption.claim_auditor"].append(

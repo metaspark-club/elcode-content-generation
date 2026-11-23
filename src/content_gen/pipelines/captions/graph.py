@@ -235,6 +235,7 @@ class _CaptionGraph:
                 previous=previous,
                 revision_instructions=revision or self.request.revision_instructions,
                 user_request=self.request.request_text,
+                prices=state["prices"],
             ),
         )
         return {"draft": result, "revision": None}
@@ -248,6 +249,7 @@ class _CaptionGraph:
                 str(post["first_line"]) for post in records(self.snapshot.get("recent_posts"))
             ],
             fact_ids=frozenset(state["draft"].fact_aliases.values()),
+            prices=state["prices"],
         )
 
     async def lint(self, state: CaptionState) -> CaptionUpdate:
@@ -257,7 +259,7 @@ class _CaptionGraph:
             return {"lint": report, "revision": report.revision_instructions}
         return {"lint": report}
 
-    async def _audit(self, captions: CaptionSet) -> C6Result:
+    async def _audit(self, state: CaptionState, captions: CaptionSet) -> C6Result:
         return await self._call(
             "claim_auditor",
             lambda model: audit_claims(
@@ -266,6 +268,7 @@ class _CaptionGraph:
                 model=model,
                 prompts=self.deps.prompts,
                 models=self.deps.models,
+                prices=state["prices"],
             ),
         )
 
@@ -290,7 +293,9 @@ class _CaptionGraph:
             state["draft"].captions,
             candidates=tuple(item.fixed for item in report.results),
         )
-        voice, claims = await _parallel(self._critique(state, captions), self._audit(captions))
+        voice, claims = await _parallel(
+            self._critique(state, captions), self._audit(state, captions)
+        )
         current = CriticRound(captions, report, voice, claims)
         history = (*state.get("history", ()), current)
         claim_fixes = revision_lines(claims)
@@ -351,7 +356,11 @@ class _CaptionGraph:
         lint_context = self._lint_context(state)
         for candidate in chosen.captions.candidates:
             angle = candidate.angle_id
-            if angle in eligible and not chosen.claims.passed[angle]:
+            if (
+                angle in eligible
+                and not chosen.claims.passed[angle]
+                and angle not in chosen.claims.rejected
+            ):
                 prior.append(dict(audits[angle]))
                 removed = remove_failed_claims(
                     candidate, audits[angle], cta_required=lint_context.cta_required
@@ -383,7 +392,7 @@ class _CaptionGraph:
             await self._stage(state, "critics")
             fresh_voice, reaudit = await _parallel(
                 _capture_invalid(self._critique(state, final_set)),
-                _capture_invalid(self._audit(final_set)),
+                _capture_invalid(self._audit(state, final_set)),
             )
             if isinstance(reaudit, StructuredOutputError):
                 # Retain original audits: edited angles were already failing,
@@ -525,6 +534,8 @@ async def run_caption_graph(
         return _invalid_request("Provide exactly one open request or button selection")
     if request.request_text is not None and not request.request_text.strip():
         return _invalid_request("Open caption request must not be blank")
+    if request.button is None and request.prices:
+        return _invalid_request("Only a structured brief can supply prices")
     if request.previous is not None:
         fact_ids = _ledger_fact_ids(request.snapshot)
         fields = mapping(request.snapshot.get("fields"))
@@ -556,7 +567,7 @@ async def run_caption_graph(
 
     progress = RunProgress()
     try:
-        final = await graph.compile().ainvoke({"progress": progress})
+        final = await graph.compile().ainvoke({"progress": progress, "prices": request.prices})
         result: CaptionGraphResult = final["result"]
         if result.output is not None:
             _output_validator().validate(result.output)

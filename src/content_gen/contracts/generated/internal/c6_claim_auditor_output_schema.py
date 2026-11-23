@@ -12,7 +12,7 @@ from ..operations import generate_captions_result_schema
 
 class C6ClaimAuditorModelOutput(BaseModel):
     """
-    INTERNAL — not an app contract. The raw C6 model answer: one audit per candidate in the shape of the generate_captions audit. fact_id values are display aliases (F-###) until code maps them.
+    Internal C6 model output with one audit per candidate. Facts use display aliases (F-###) and supported prices use the brief's zero-based price_index.
     """
 
     model_config = ConfigDict(

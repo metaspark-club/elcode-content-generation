@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from jsonschema import ValidationError as SchemaValidationError
 from pydantic import ValidationError
 
-from content_gen.agents.c4_checks import _NUMBER, first_sentence, without_urls
+from content_gen.agents.c4_checks import _NUMBER, first_sentence, price_tokens, without_urls
 from content_gen.agents.c4_lint import LintContext, LintReport, lint
 from content_gen.agents.c6_checks import _locate
 from content_gen.agents.c6_claims import C6Result, assert_displayable, audit_claims, revision_lines
@@ -70,6 +70,8 @@ def _posts(inp: FieldRewriteInput, draft: C8Result, cta_id: str | None) -> Capti
 def _field_number_uncited(
     post: CaptionCandidate, start: int, end: int, ids: frozenset[str]
 ) -> bool:
+    if any(token.start < end and start < token.end for token in price_tokens(post.caption)):
+        return True
     # C4's finding is caption-wide and carries no offsets. Use its own matcher,
     # retaining boundary-crossing measures and masking URLs without shifting spans.
     covered = [

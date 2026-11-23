@@ -55,6 +55,8 @@ class Row:
     reaudit: bool = False
     language: str = "en"
     error: str | None = None
+    brief_price: bool = False
+    rejected_price: str | None = None
 
 
 ROWS = (
@@ -78,6 +80,39 @@ ROWS = (
     Row("clarify", request_text=CLARIFY_REQUEST),  # #66: C0 clarification is a successful result.
     # Doc 12 C4/C7: fail after the lint budget rather than returning a single proposal.
     Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="invalid_output"),
+    # #148 / D-23: brief prices have their own receipt and stay out of claims_used.
+    Row("brief-price-supported", button=True, brief_price=True, rounds=(Round(price="EGP 450"),)),
+    # #148 / D-23: a different currency triggers lint repair even at the same amount.
+    Row(
+        "brief-price-wrong-currency",
+        button=True,
+        brief_price=True,
+        rounds=(Round(price="450 USD", voice=None), CLEAN),
+        rejected_price="450 USD",
+    ),
+    # #148 / D-23: an invalid index still fails the candidate after one audit repair.
+    Row(
+        "brief-price-bad-index",
+        button=True,
+        brief_price=True,
+        rounds=(Round(price="EGP 450", price_index=3),),
+        rejected_price="EGP 450",
+    ),
+    # #148 / D-23: a fact alias can never support a price.
+    Row(
+        "fact-backed-price",
+        button=True,
+        brief_price=True,
+        rounds=(Round(price="EGP 450", price_index=None),),
+        rejected_price="EGP 450",
+    ),
+    # #148 / D-23: an open request has no price authority.
+    Row(
+        "price-without-brief-prices",
+        request_text="Write an Instagram post about the Starter course for EGP 450.",
+        rounds=(Round(price="EGP 450", voice=None), CLEAN),
+        rejected_price="EGP 450",
+    ),
 )
 
 
@@ -146,6 +181,8 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             "cta_id": "cta_elcode_cta4",
         }
         brief.update(selection)
+        if row.brief_price:
+            brief["prices"] = [{"item": "Starter course", "amount": 450, "currency": "EGP"}]
         brand = replace(ELCODE, selection=selection, cta_alias="CTA4")
     else:
         data = {"language": row.language, "user_request": row.request_text}
@@ -231,6 +268,27 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     candidates = cast(list[dict[str, object]], output["candidates"])
     captions = [str(item["caption"]) for item in candidates]
+    if row.rejected_price is not None:
+        assert len(candidates) >= 2
+        assert all(row.rejected_price not in caption for caption in captions)
+    if row.name == "brief-price-supported":
+        priced = next(
+            candidate for candidate in candidates if "EGP 450" in str(candidate["caption"])
+        )
+        assert priced["claims_used"] == []
+        audits = cast(list[dict[str, object]], output["audits"])
+        audit = next(item for item in audits if item["candidate"] == priced["angle_id"])
+        assert audit["pass"] is True
+        assert audit["claims"] == [
+            {
+                "span": "Starter course for EGP 450.",
+                "type": "price",
+                "verdict": "supported",
+                "price_index": 0,
+                "fix": "keep",
+                "suggested_rewrite": None,
+            }
+        ]
     if row.name == "happy-button":
         assert len(candidates) == 3
         assert output["recommended"] == cast(list[str], output["rank"])[0]

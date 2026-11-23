@@ -8,6 +8,7 @@ from content_gen.agents.c0_intent import C0Result
 from content_gen.agents.c1_strategist import C1Result
 from content_gen.agents.c2_evidence import C2Result
 from content_gen.agents.c3_copywriter import C3Result
+from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.c4_lint import LintReport
 from content_gen.agents.c5_voice import C5Result
 from content_gen.agents.c6_claims import C6Result
@@ -28,6 +29,7 @@ class CaptionRequest:
     button: Mapping[str, str | None] | None = None
     previous: tuple[CaptionCandidate, ...] | None = None
     revision_instructions: str | None = None
+    prices: tuple[BriefPrice, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,3 +104,4 @@ class CaptionUpdate(TypedDict, total=False):
 
 class CaptionState(CaptionUpdate):
     progress: RunProgress
+    prices: tuple[BriefPrice, ...]

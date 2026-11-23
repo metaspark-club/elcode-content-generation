@@ -336,7 +336,7 @@ class SuggestedRewrite(RootModel[str]):
     root: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$")]
 
 
-class AuditedClaim(BaseModel):
+class AuditedFactClaim(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -348,30 +348,54 @@ class AuditedClaim(BaseModel):
     suggested_rewrite: SuggestedRewrite | None
 
 
+class AuditedBriefPrice(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    span: Annotated[str, Field(min_length=1)]
+    type: Literal["price"]
+    verdict: Literal["supported"]
+    price_index: Annotated[int, Field(ge=0)]
+    fix: Literal["keep", "remove"]
+    suggested_rewrite: SuggestedRewrite | None
+
+
+class AuditedRejectedPrice(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    span: Annotated[str, Field(min_length=1)]
+    type: Literal["price"]
+    verdict: Literal["unsupported", "partial"]
+    fact_id: None
+    fix: Literal["keep", "remove", "rephrase_as_belief", "add_fact"]
+    suggested_rewrite: SuggestedRewrite | None
+
+
 class Audit(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     candidate: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    claims: list[AuditedClaim]
+    claims: list[AuditedFactClaim | AuditedBriefPrice | AuditedRejectedPrice]
     pass_: Annotated[bool, Field(alias="pass")]
 
 
-class Claim(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    span: Annotated[str, Field(min_length=1)]
-    type: Literal["offer", "number", "ownership", "comparison", "guarantee", "time", "other"]
-    verdict: Literal["supported", "unsupported", "partial", "belief_ok", "supported", "belief_ok"]
-    fact_id: defs_schema.FactId | None
-    fix: Literal["keep", "remove", "rephrase_as_belief", "add_fact"]
-    suggested_rewrite: SuggestedRewrite | None
+class Claims(AuditedFactClaim):
+    verdict: Literal["supported", "belief_ok"]
+
+
+class Claims1(AuditedBriefPrice):
+    verdict: Literal["supported"]
+
+
+class Claims2(AuditedRejectedPrice):
+    verdict: Literal["supported", "belief_ok"]
 
 
 class PassingAudit(Audit):
     pass_: Annotated[Literal[True], Field(alias="pass")]
-    claims: list[Claim]
+    claims: list[Claims | Claims1 | Claims2]
 
 
 class IntentModel(Intent):

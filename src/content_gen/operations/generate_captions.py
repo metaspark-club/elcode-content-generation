@@ -1,8 +1,10 @@
 """Expose the caption graph as the generate_captions operation."""
 
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import cast
 
+from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.caption_types import CaptionCandidate
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.outcome import succeeded
@@ -35,14 +37,19 @@ async def _generate(
         return _invalid_request(str(exc))
 
     data = cast(Mapping[str, object], request["input"])
-    brief = cast(Mapping[str, str | None] | None, data.get("brief"))
+    brief = cast(Mapping[str, object] | None, data.get("brief"))
+    prices: tuple[BriefPrice, ...] = ()
     if brief is None:
         channels = records(mapping(snapshot.get("fields")).get("p.channels"))
         platform = str(channels[0]["platform"]) if channels else ""
         button = None
     else:
         platform = cast(str, brief["platform"])
-        button = {key: brief.get(key) for key in _BUTTON_PINS}
+        button = {key: cast(str | None, brief.get(key)) for key in _BUTTON_PINS}
+        prices = tuple(
+            BriefPrice(str(row["item"]), Decimal(str(row["amount"])), str(row["currency"]))
+            for row in records(brief.get("prices"))
+        )
 
     rows = cast(list[object] | None, data.get("previous_candidates"))
     try:
@@ -59,6 +66,7 @@ async def _generate(
             request_text=cast(str | None, data.get("user_request")),
             previous=previous,
             revision_instructions=cast(str | None, data.get("revision_instructions")),
+            prices=prices,
         ),
         deps,
         ctx,
