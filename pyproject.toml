@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 evals = "content_gen.evals.cli:main"
+smoke = "content_gen.smoke:main"
 
 [dependency-groups]
 dev = [

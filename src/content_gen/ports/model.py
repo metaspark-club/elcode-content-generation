@@ -21,6 +21,7 @@ class ImageInput:
 class Usage:
     prompt_tokens: int
     completion_tokens: int
+    cost: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +36,7 @@ class ModelCall:
     seed: int | None
     reasoning: bool
     output_schema: str | None = None
+    provider: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

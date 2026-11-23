@@ -1,5 +1,12 @@
 # Replace these placeholders with your OpenAI-compatible endpoints and served model names.
 # Set capabilities to match the serving stack; no requests are made when loading this file.
+# Endpoints may also use kind = "embedding". Agents bind only to text or vision endpoints.
+# Optional endpoint settings:
+# provider = "openai-compatible"  # Label recorded in provenance.
+# api_key_env = "MODEL_API_KEY"  # Environment variable name for Bearer authentication.
+# json_mode = "json_schema"  # json_schema, json_object, or none.
+# Omit json_mode to use json_schema when supports_guided_json is true, and none otherwise.
+# reasoning_request = { reasoning = { enabled = true } }  # Default reasoning request fields.
 
 [[endpoints]]
 alias = "text-main"
