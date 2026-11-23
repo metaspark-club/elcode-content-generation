@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-brief.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsBrief",
+  "description": "The strategist’s resolved brief and allowed creative angles.",
+  "type": "object",
+  "properties": {
+    "pillar_id": {
+      "$ref": "content-id.json"
+    },
+    "pillar_reason": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,19}\\s*$"
+    },
+    "segment_id": {
+      "$ref": "content-id.json"
+    },
+    "objective_id": {
+      "$ref": "content-id.json"
+    },
+    "message_id": {
+      "$ref": "content-id.json"
+    },
+    "cta_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "central_message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "angles": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-angle.json"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "avoid_repeating": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    }
+  },
+  "required": [
+    "pillar_id",
+    "pillar_reason",
+    "segment_id",
+    "objective_id",
+    "message_id",
+    "cta_id",
+    "central_message",
+    "angles",
+    "avoid_repeating",
+    "warnings",
+    "needs_input"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-passing-claim.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsPassingClaim",
+  "description": "A supported claim or a permitted statement of belief.",
+  "oneOf": [
+    {
+      "$ref": "content-generate-captions-audited-claim-supported.json"
+    },
+    {
+      "$ref": "content-generate-captions-audited-claim-price.json"
+    },
+    {
+      "$ref": "content-generate-captions-audited-claim-belief.json"
+    }
+  ]
+}

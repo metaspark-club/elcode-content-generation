@@ -1,71 +1,11 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_happy_path",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "brief_revision_id": "brief_elcode_r7",
-  "input_hash": "6d4fd46680f688b97a20029b5a6b63a54981511a39babdacfe956b4622b85661",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "operation_id": "op_elcode_generate_captions_happy_path",
-  "status": "succeeded",
-  "stage": "rank_and_pick",
-  "progress": {
-    "done": 6,
-    "total": 6
-  },
-  "warnings": [],
-  "needs_input": [],
-  "provenance": {
-    "pipeline_version": "0.1.0",
-    "nodes": [
-      {
-        "node": "C0",
-        "prompt": "caption.c0@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C1",
-        "prompt": "caption.c1@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C2",
-        "prompt": "caption.c2@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C3",
-        "prompt": "caption.c3@0.1.0",
-        "model": "fixture-text",
-        "seed": 17
-      },
-      {
-        "node": "C5",
-        "prompt": "caption.c5@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C6",
-        "prompt": "caption.c6@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      }
-    ],
-    "models": [
-      "fixture-text"
-    ],
-    "seeds": [
-      17
-    ],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
-  },
+  "schema_version": 2,
+  "operation_id": "507d2a64-eb86-5e4e-85ee-68b0ad95e4ca",
+  "request_id": "930d4782-a87f-5798-8c02-fd2027bccfae",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.generate_captions",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:6d4fd46680f688b97a20029b5a6b63a54981511a39babdacfe956b4622b85661",
   "output": {
     "intent": {
       "platform": "instagram",
@@ -380,6 +320,63 @@
       "A2",
       "A3"
     ],
-    "recommended": "A1"
+    "recommended": "A1",
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
+  },
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "calls": [
+      {
+        "node": "c0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c1",
+        "prompt": "caption.c1@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c2",
+        "prompt": "caption.c2@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c3",
+        "prompt": "caption.c3@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c5",
+        "prompt": "caption.c5@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c6",
+        "prompt": "caption.c6@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      }
+    ],
+    "prompt_version": "caption.c6@0.1.0",
+    "model": "fixture-text",
+    "seeds": [],
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

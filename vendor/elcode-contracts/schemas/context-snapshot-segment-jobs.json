@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-segment-jobs.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotSegmentJobs",
+  "description": "The jobs record used by the context snapshot.",
+  "type": "object",
+  "properties": {
+    "functional": {
+      "type": "string",
+      "minLength": 1
+    },
+    "emotional": {
+      "type": "string",
+      "minLength": 1
+    },
+    "social": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

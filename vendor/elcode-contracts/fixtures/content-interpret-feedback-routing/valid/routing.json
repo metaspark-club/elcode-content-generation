@@ -1,0 +1,18 @@
+{
+  "scope": "remember",
+  "target": "parameter",
+  "layer_role": "headline",
+  "changes": [
+    {
+      "attribute": "font_size",
+      "direction": "set",
+      "value": "64"
+    }
+  ],
+  "constraint_text": "Set headline font size to 64 px.",
+  "rule_candidate": "Prefer 64 px headlines on the network template.",
+  "polarity": "prefer",
+  "confidence": 0.94,
+  "clarifying_question": null,
+  "remember": true
+}

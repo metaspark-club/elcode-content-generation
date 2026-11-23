@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-input-approved-caption.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftInputApprovedCaption",
+  "description": "The exact approved caption and its cited claims.",
+  "type": "object",
+  "properties": {
+    "post_id": {
+      "$ref": "content-id.json"
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claims_used": {
+      "type": "array",
+      "items": {
+        "$ref": "content-claim-used.json"
+      }
+    }
+  },
+  "required": ["post_id", "caption", "claims_used"],
+  "additionalProperties": false
+}

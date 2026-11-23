@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-output-proposals.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsOutputProposals",
+  "description": "Caption proposals, ranking and supporting audit information.",
+  "type": "object",
+  "properties": {
+    "intent": {
+      "$ref": "content-generate-captions-proposal-intent.json"
+    },
+    "brief": {
+      "$ref": "content-generate-captions-brief.json"
+    },
+    "evidence_selection": {
+      "$ref": "content-generate-captions-evidence-selection.json"
+    },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-candidate.json"
+      },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "scores": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-passing-voice-score.json"
+      },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "audits": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-passing-audit.json"
+      },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "rank": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      },
+      "minItems": 2,
+      "maxItems": 3,
+      "uniqueItems": true
+    },
+    "recommended": {
+      "$ref": "content-id.json"
+    },
+    "prior_audits": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-audit.json"
+      },
+      "minItems": 1
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": [
+    "intent",
+    "brief",
+    "evidence_selection",
+    "candidates",
+    "scores",
+    "audits",
+    "rank",
+    "recommended",
+    "warnings",
+    "needs_input",
+    "injection_suspected"
+  ],
+  "additionalProperties": false
+}

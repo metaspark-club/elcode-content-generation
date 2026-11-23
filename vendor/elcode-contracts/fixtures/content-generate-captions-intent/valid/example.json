@@ -1,0 +1,19 @@
+{
+  "platform": "linkedin",
+  "format": "Example",
+  "language": "en",
+  "unsupported_language_detected": false,
+  "segment_id": "example",
+  "pillar_id": "example",
+  "campaign_id": "example",
+  "objective_id": "example",
+  "cta_id": "example",
+  "topic": "Example",
+  "explicit_facts_mentioned": [],
+  "constraints_in_request": [],
+  "tone_overrides": [],
+  "requested_claims": [],
+  "ambiguities": [],
+  "clarifying_question": "Example",
+  "assumptions": []
+}

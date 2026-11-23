@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-canvas.json",
+  "x-schema-version": 1,
+  "title": "DesignCanvas",
+  "description": "The fixed-size Instagram canvas and its selected template.",
+  "type": "object",
+  "properties": {
+    "w": {
+      "const": 1080
+    },
+    "h": {
+      "const": 1350
+    },
+    "format": {
+      "const": "instagram_static_4_5"
+    },
+    "template": {
+      "$ref": "content-id.json"
+    }
+  },
+  "required": ["w", "h", "format", "template"],
+  "additionalProperties": false
+}

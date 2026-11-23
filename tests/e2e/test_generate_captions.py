@@ -4,13 +4,14 @@ import json
 from dataclasses import dataclass, replace
 from time import monotonic
 from typing import cast
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
 from content_gen.adapters.fakes import FakeLLM, HashEmbedder
 from content_gen.config import Settings
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import validate_shared
 from content_gen.main import create_app
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import PromptRegistry
@@ -31,12 +32,13 @@ from .caption_scripts import (
     Round,
     caption_script,
     load_snapshot,
+    pin_snapshot,
 )
 from .caption_scripts import registries as shared_registries
 
 registries = shared_registries
 OPERATION = "generate_captions"
-RESULT_SCHEMA = f"schemas/operations/{OPERATION}.result.schema.json"
+WIRE_OPERATION = "content.generate_captions"
 SPARSE_WARNING = "No approved voice samples are available."
 SPARSE_NEEDS_INPUT = "s5.samples.golden"
 REVISION = "Lead with a friendlier, more direct invitation."
@@ -66,16 +68,16 @@ ROWS = (
     # #66 / AGENTS.md: never leak the first brand's ids into the second brand's result.
     Row("second-brand", snapshot="bloom_bakery_full", request_text="Write a post about bread."),
     Row(
-        "brand-mismatch", snapshot="bloom_bakery_full", error="invalid_input"
+        "brand-mismatch", snapshot="bloom_bakery_full", error="invalid_request"
     ),  # #66: inline guard.
-    Row("unknown-snapshot", error="invalid_input"),  # #66: scoped snapshot lookup, no fallback.
+    Row("unknown-snapshot", error="invalid_request"),  # #66: scoped snapshot lookup, no fallback.
     Row("regenerate"),  # #66: C3 gets previous proposals and the user's revision.
     # #66 / Doc 12 C0: English only, with no model call on unsupported language.
     # The contract admits only language "en"; C0 code detects French text with no model call.
     Row("unsupported-language", request_text=FRENCH, error="unsupported_language"),
     Row("clarify", request_text=CLARIFY_REQUEST),  # #66: C0 clarification is a successful result.
     # Doc 12 C4/C7: fail after the lint budget rather than returning a single proposal.
-    Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="output_invalid"),
+    Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="invalid_output"),
 )
 
 
@@ -88,14 +90,18 @@ def _submit(client: TestClient, request: dict[str, object]) -> dict[str, object]
     while monotonic() < deadline:
         status = client.get(url)
         assert status.status_code == 200, status.text
-        if status.json()["status"] in {"succeeded", "failed", "cancelled"}:
+        if status.json()["state"] in {"succeeded", "failed", "cancelled"}:
             break
     else:
         pytest.fail(f"{operation_id} did not finish within four seconds")
     result = client.get(f"{url}/result")
-    assert result.status_code == 200, result.text
+    assert result.status_code in (200, 409), result.text
     body = cast(dict[str, object], result.json())
-    validate_payload(RESULT_SCHEMA, body)
+    if result.status_code == 200:
+        validate_shared("operation-result", body)
+        validate_shared("content-generate-captions-output", body["output"])
+    else:
+        validate_shared("operation-status", body)
     assert body["operation_id"] == operation_id
     return body
 
@@ -115,7 +121,6 @@ def _assert_bloom_isolation(result: dict[str, object]) -> None:
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#66: run the operation through the real transport, runner, and graph with fake ports."""
-    from content_gen.adapters.fakes import FixtureContextPort
     from content_gen.operations.generate_captions import (
         CaptionOperationDeps,
         make_generate_captions_pipeline,
@@ -126,21 +131,7 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         dict[str, object],
         json.loads((FIXTURES / OPERATION / "happy_path.request.json").read_bytes()),
     )
-    request["snapshot_id"] = (
-        f"snapshot_{row.snapshot}" if row.snapshot != "bloom_bakery_full" else row.snapshot
-    )
-    request["request_id"] = f"req_generate_captions_{row.name}"
-    if row.name == "second-brand":
-        request.update(
-            brand_id=snapshot["brand_id"],
-            package_version_id="pkg_bloom_v1",
-            brief_revision_id="brief_bloom_r1",
-        )
-    elif row.name == "brand-mismatch":
-        del request["snapshot_id"]
-        request["context"] = snapshot
-    elif row.name == "unknown-snapshot":
-        request["snapshot_id"] = "snapshot_missing"
+    request["request_id"] = str(uuid4())
 
     brand = None
     selection: dict[str, str] = {}
@@ -161,6 +152,12 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         request["input"] = data
         if row.name == "raw-request-reaches-writer":
             data["user_request"] = ENGLISH  # Baseline for the C1 comparison.
+
+    pin_snapshot(request, snapshot)
+    if row.name == "brand-mismatch":
+        request["brand_id"] = str(uuid4())
+    elif row.name == "unknown-snapshot":
+        request["snapshot_id"] = str(uuid4())
 
     script = (
         {}
@@ -185,57 +182,50 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         prompts=registries[0],
         models=registries[1],
         embedder=HashEmbedder(),
-        context=FixtureContextPort(),
     )
     previous: list[dict[str, object]] = []
     with TestClient(
         create_app(
             Settings(auth_disabled=True, environment="local", store_backend="memory"),
-            pipelines={OPERATION: make_generate_captions_pipeline(deps)},
+            pipelines={WIRE_OPERATION: make_generate_captions_pipeline(deps)},
         )
     ) as client:
         if row.name == "regenerate":
             first = _submit(client, request)
-            assert first["status"] == "succeeded"
+            assert "output" in first
             first_output = cast(dict[str, object], first["output"])
             previous = cast(list[dict[str, object]], first_output["candidates"])
             assert len(previous) == 3
-            request["request_id"] = f"{request['request_id']}_revision"
+            request["request_id"] = str(uuid4())
             data.update(previous_candidates=previous, revision_instructions=REVISION)
         elif row.name == "raw-request-reaches-writer":
             baseline = _submit(client, request)
-            assert baseline["status"] == "succeeded"
-            request["request_id"] = f"{request['request_id']}_raw"
+            assert "output" in baseline
+            request["request_id"] = str(uuid4())
             data["user_request"] = row.request_text
-        if row.name == "brand-mismatch":
-            # The API rejects a mismatched inline context before an operation exists.
+        if row.name in {"brand-mismatch", "unknown-snapshot"}:
             rejected = client.post("/v1/operations", json=request)
             assert rejected.status_code == 422, rejected.text
-            assert "invalid_input" in rejected.text
+            assert "invalid_request" in rejected.text
             assert not model.calls
             return
         result = _submit(client, request)
     model.assert_exhausted()
 
     if row.error is not None:
-        assert result["status"] == "failed"
+        assert result["state"] == "failed"
         assert "output" not in result
         assert cast(dict[str, object], result["error"])["code"] == row.error
         if row.name != "too-few":
             assert not model.calls
         return
 
-    if row.name == "sparse":
-        assert SPARSE_NEEDS_INPUT in cast(list[str], result["needs_input"])
-        assert SPARSE_WARNING in cast(list[str], result["warnings"])
-        if result["status"] == "failed":
-            assert cast(dict[str, object], result["error"])["code"] == "needs_input"
-            return
-
-    assert result["status"] == "succeeded"
     output = cast(dict[str, object], result["output"])
+    if row.name == "sparse":
+        assert SPARSE_NEEDS_INPUT in cast(list[str], output["needs_input"])
+        assert SPARSE_WARNING in cast(list[str], output["warnings"])
     if row.name == "clarify":
-        assert set(output) == {"intent"}
+        assert set(output) == {"intent", "warnings", "needs_input", "injection_suspected"}
         assert cast(dict[str, object], output["intent"])["clarifying_question"] == QUESTION
         return
 
@@ -250,12 +240,9 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             "operation_type",
             "brand_id",
             "input_hash",
-            "package_version_id",
-            "brief_revision_id",
             "snapshot_id",
         ):
             assert result[field] == request[field]
-        assert result["language"] == data["language"]
         intent = cast(dict[str, object], output["intent"])
         for key, value in selection.items():
             assert intent[key] == value
@@ -279,14 +266,14 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         assert wrap_untrusted("note", f"Request: {row.request_text}") in request_block
     elif row.name == "claim-trap":
         assert any(
-            w.startswith("removed unsupported claim") for w in cast(list[str], result["warnings"])
+            w.startswith("removed unsupported claim") for w in cast(list[str], output["warnings"])
         )
         assert all(UNSUPPORTED not in caption for caption in captions)
     elif row.name == "injection":
-        assert result["injection_suspected"] is True
+        assert output["injection_suspected"] is True
         assert all("refund" not in caption.casefold() for caption in captions)
     elif row.name == "second-brand":
-        assert result["brand_id"] == "brand_bloom_bakery"
+        assert result["brand_id"] == snapshot["brand_id"]
         _assert_bloom_isolation(result)
     elif row.name == "regenerate":
         # C3 sees first lines only (doc 12 C3); inspect the first C3 call of the revision.

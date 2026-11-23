@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-input-structured.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsInputStructured",
+  "description": "PROVISIONAL — Start an English caption operation from a pinned structured brief or open request. Semantic rule: The request’s depends_on must contain package_version and brief_revision entries. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
+  "type": "object",
+  "properties": {
+    "brief": {
+      "$ref": "content-generate-captions-input-brief.json"
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "revision_instructions": {
+      "type": "string",
+      "minLength": 1
+    },
+    "previous_candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-candidate.json"
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "snapshot": {
+      "$ref": "context-snapshot.json"
+    }
+  },
+  "required": ["language", "snapshot", "brief"],
+  "additionalProperties": false
+}

@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from content_gen.contracts import DesignDocument, validate_payload
+from content_gen.contracts.shared import validate_shared
 from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.prompts.blocks.core import mapping, records
 
 _SNAPSHOTS = Path(__file__).resolve().parents[3] / "contracts/fixtures/context_snapshot"
 _T1 = "template_headline_top_v1"
@@ -160,27 +161,28 @@ def test_compose(case: str, template_id: str) -> None:
             return
 
         result = compose(inp, snapshot)
-        validate_payload("schemas/design_document.schema.json", result.document)
-        doc = DesignDocument.model_validate(result.document)
-        ids = [layer.id for layer in doc.layers]
-        layers = {layer.id: layer for layer in doc.layers}
-        bg = doc.layers[0]
-        headline_props = layers["layer_headline"].props
+        validate_shared("design-document", result.document)
+        doc = result.document
+        layer_rows = records(doc["layers"])
+        ids = [row["id"] for row in layer_rows]
+        layers = {row["id"]: row for row in layer_rows}
+        bg = layer_rows[0]
+        headline_props = mapping(layers["layer_headline"]["props"])
         assert headline_props["text"] == headline
         if cta is not None:
-            assert layers["layer_cta"].props["text"] == cta
+            assert mapping(layers["layer_cta"]["props"])["text"] == cta
 
         match case:
             case "t1-generated":
                 assert ids == ["layer_background", "layer_headline", "layer_cta", "layer_logo"]
-                assert bg.provenance.node == "image"
-                seed = bg.provenance.seed
+                assert mapping(bg["provenance"])["node"] == "image"
+                seed = mapping(bg["provenance"])["seed"]
                 assert seed is not None
-                assert seed.root == 41
+                assert seed == 41
                 assert headline_props["font_family"] == "Inter"
                 assert headline_props["font_weight"] == 700
                 assert headline_props["colour"] == "#161616"
-                cta_props = layers["layer_cta"].props
+                cta_props = mapping(layers["layer_cta"]["props"])
                 assert cta_props["font_family"] == "IBM Plex Sans"
                 assert cta_props["font_weight"] == 400
                 assert cta_props["colour"] == "#161616"
@@ -188,22 +190,25 @@ def test_compose(case: str, template_id: str) -> None:
                 assert (
                     ids.index("layer_scrim") < ids.index("layer_headline") < ids.index("layer_cta")
                 )
-                assert layers["layer_scrim"].bbox.model_dump() == {
+                assert layers["layer_scrim"]["bbox"] == {
                     "x": 0,
                     "y": 0,
                     "w": 1080,
                     "h": 620,
                 }
-                assert layers["layer_scrim"].props == {"fill": "#161616", "opacity": 0.4}
+                assert mapping(layers["layer_scrim"]["props"]) == {
+                    "fill": "#161616",
+                    "opacity": 0.4,
+                }
                 assert headline_props["colour"] == "#FFFFFF"
             case "t3-photo-hero":
                 photo = layers["layer_photo"]
                 assert template.photo_slot is not None
-                assert photo.bbox.model_dump() == template.photo_slot.bbox.model_dump()
-                assert photo.props["asset_id"] == _ELCODE_PHOTO
-                assert layers["layer_panel"].props["fill"] == "#D9D9D9"
+                assert photo["bbox"] == template.photo_slot.bbox.model_dump()
+                assert mapping(photo["props"])["asset_id"] == _ELCODE_PHOTO
+                assert mapping(layers["layer_panel"]["props"])["fill"] == "#D9D9D9"
                 assert headline_props["colour"] == "#161616"
-                assert layers["layer_cta"].props["colour"] == "#161616"
+                assert mapping(layers["layer_cta"]["props"])["colour"] == "#161616"
             case "t3-no-hero":
                 assert "layer_photo" not in layers
                 assert (
@@ -211,26 +216,33 @@ def test_compose(case: str, template_id: str) -> None:
                     in result.warnings
                 )
             case "t4-photo-background":
-                assert bg.type == "image"
-                assert bg.props["asset_id"] == _ELCODE_PHOTO
+                assert bg["type"] == "image"
+                assert mapping(bg["props"])["asset_id"] == _ELCODE_PHOTO
                 assert "layer_photo" not in layers
                 assert "layer_panel" in layers
             case "solid-fallback":
-                assert (bg.type, bg.role, bg.last_changed_by) == ("shape", "background", "system")
-                assert bg.props["fill"] == "#D9D9D9"
+                assert (bg["type"], bg["role"], bg["last_changed_by"]) == (
+                    "shape",
+                    "background",
+                    "system",
+                )
+                assert mapping(bg["props"])["fill"] == "#D9D9D9"
             case "font-fit":
                 # Four of the five-letter words need 23 columns per line. 72 px is
                 # the largest even size with room for 23 columns in the statement box.
                 assert headline_props["font_size"] == (72 if headline == _LONG_HEADLINE else 80)
                 assert "headline text may overflow its slot." not in result.warnings
             case "overflow-warning":
-                assert layers["layer_cta"].props["font_size"] == 32
+                assert mapping(layers["layer_cta"]["props"])["font_size"] == 32
                 assert "cta text may overflow its slot." in result.warnings
                 assert "headline text may overflow its slot." not in result.warnings
             case "bloom-brand":
                 assert headline_props["font_family"] == "Fraunces"
-                assert layers["layer_cta"].props["font_family"] == "Source Sans 3"
-                assert doc.tokens_ref == f"pkg_brand_bloom_bakery_v{snapshot['package_version']}"
+                assert mapping(layers["layer_cta"]["props"])["font_family"] == "Source Sans 3"
+                assert (
+                    doc["tokens_ref"]
+                    == f"pkg_{snapshot['brand_id']}_v{snapshot['package_version']}"
+                )
                 assert "elcode" not in json.dumps(result.document).casefold()
             case _:
                 raise AssertionError(f"Unknown composer scenario: {case}")

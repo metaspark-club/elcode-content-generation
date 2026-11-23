@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-rewrite-caption-field-lint.json",
+  "x-schema-version": 1,
+  "title": "ContentRewriteCaptionFieldLint",
+  "description": "C4’s lint findings for a rewrite option.",
+  "type": "object",
+  "properties": {
+    "option_index": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "pass": {
+      "const": true
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-rewrite-caption-field-lint-findings-item.json"
+      }
+    }
+  },
+  "required": ["option_index", "pass", "findings"],
+  "additionalProperties": false
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fact.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFact",
+  "description": "An eligible, confirmed fact from the snapshot’s fact ledger.",
+  "oneOf": [
+    {
+      "$ref": "context-snapshot-fact-public.json"
+    },
+    {
+      "$ref": "context-snapshot-fact-conditional.json"
+    }
+  ]
+}

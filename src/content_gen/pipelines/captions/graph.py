@@ -136,9 +136,6 @@ class _CaptionGraph:
     async def intent(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "intent")
         request = self.request
-        self.ctx.provenance.pin_snapshot(
-            self.snapshot.get("package_version"), self.snapshot.get("content_hash")
-        )
         if request.button is not None:
             button = request.button
             pillar = button.get("pillar_id")
@@ -467,7 +464,7 @@ class _CaptionGraph:
                     "failed",
                     warnings=warnings,
                     needs_input=needs,
-                    error_code="output_invalid",
+                    error_code="invalid_output",
                     error_message="Fewer than two valid captions: " + "; ".join(result.warnings),
                 )
             }
@@ -503,7 +500,7 @@ class _CaptionGraph:
 
 
 def _invalid_request(message: str) -> CaptionGraphResult:
-    return CaptionGraphResult("failed", error_code="invalid_input", error_message=message)
+    return CaptionGraphResult("failed", error_code="invalid_request", error_message=message)
 
 
 def _after_intent(state: CaptionState) -> Literal["strategist", "__end__"]:
@@ -565,7 +562,7 @@ async def run_caption_graph(
             _output_validator().validate(result.output)
     except (StructuredOutputError, ValidationError):
         result = CaptionGraphResult(
-            "failed", error_code="output_invalid", error_message="Caption graph output is invalid"
+            "failed", error_code="invalid_output", error_message="Caption graph output is invalid"
         )
     envelope = apply_injection_findings({"warnings": list(result.warnings)}, findings)
     return replace(

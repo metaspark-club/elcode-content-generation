@@ -13,20 +13,18 @@ WRONG_SECRET = "fake-wrong-secret-must-not-appear-in-responses"
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "body", "authorization", "expected_status"),
+    ("method", "path", "body", "service_secret_header", "expected_status"),
     [
         pytest.param("GET", "/v1/operations/unknown", None, None, 401, id="no-header"),
         pytest.param(
             "GET", "/v1/operations/unknown", None, f"Basic {CURRENT_SECRET}", 401, id="wrong-scheme"
         ),
-        pytest.param(
-            "GET", "/v1/operations/unknown", None, f"Bearer {WRONG_SECRET}", 401, id="wrong-secret"
-        ),
+        pytest.param("GET", "/v1/operations/unknown", None, WRONG_SECRET, 401, id="wrong-secret"),
         pytest.param(
             "GET",
             "/v1/operations/unknown",
             None,
-            f"bEaReR {CURRENT_SECRET}",
+            CURRENT_SECRET,
             404,
             id="current-secret",
         ),
@@ -34,7 +32,7 @@ WRONG_SECRET = "fake-wrong-secret-must-not-appear-in-responses"
             "GET",
             "/v1/operations/unknown",
             None,
-            f"Bearer {PREVIOUS_SECRET}",
+            PREVIOUS_SECRET,
             404,
             id="rotation-window",
         ),
@@ -60,16 +58,20 @@ WRONG_SECRET = "fake-wrong-secret-must-not-appear-in-responses"
     ],
 )
 def test_service_auth_request(
-    method: str, path: str, body: str | None, authorization: str | None, expected_status: int
+    method: str,
+    path: str,
+    body: str | None,
+    service_secret_header: str | None,
+    expected_status: int,
 ) -> None:
-    """Protects #34 and #41 review 1: authenticate before parsing or routing any /v1 call."""
+    """Protects #147 and #41 review 1: authenticate before parsing or routing any /v1 call."""
     settings = Settings(
         environment="pilot",
         service_secret=SecretStr(CURRENT_SECRET),
         service_secret_previous=SecretStr(PREVIOUS_SECRET),
         auth_disabled=False,
     )
-    headers = {} if authorization is None else {"Authorization": authorization}
+    headers = {} if service_secret_header is None else {"X-Service-Secret": service_secret_header}
     if body is not None:
         headers["Content-Type"] = "application/json"
     with TestClient(create_app(settings=settings)) as client:
@@ -78,9 +80,8 @@ def test_service_auth_request(
         )
     assert response.status_code == expected_status
     if expected_status == 401:
-        assert response.json()["error"]["code"] == "unauthorized"
-        assert response.headers["WWW-Authenticate"] == "Bearer"
-    if authorization == f"Bearer {WRONG_SECRET}":
+        assert response.json()["code"] == "unauthorized"
+    if service_secret_header == WRONG_SECRET:
         assert WRONG_SECRET not in response.text
 
 

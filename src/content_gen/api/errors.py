@@ -1,101 +1,46 @@
-"""Transport errors for the operations API.
+"""Transport errors for the shared operations API."""
 
-Status is a local response model until upstream MI-001's operation-status is vendored.
-``not_found`` and ``unauthorized`` (HTTP 401) are transport-only, not result-envelope
-contract error codes. Authentication failures use the same error envelope with
-``retryable=false`` and ``WWW-Authenticate: Bearer``; see ``api.auth``.
-"""
-
-from enum import StrEnum
+import logging
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
 
 from content_gen.contracts import ContractViolation
+from content_gen.contracts.shared import validate_shared
+from content_gen.operations.models import ErrorCode, operation_error
 
+logger = logging.getLogger(__name__)
 
-class ErrorCode(StrEnum):
-    """Code                 HTTP  Retryable  Meaning
-    invalid_input          422   no         Request does not meet the contract
-    unsupported_language   422   no         Only English is supported
-    needs_input            422   no         Required context is missing
-    cancelled              409   no         Work was cancelled
-    model_unavailable      503   yes        Model unavailable or internal pipeline error
-    output_invalid         500   no         Output failed contract validation
-    timeout                504   yes        Execution exceeded its deadline
-    idempotency_conflict   409   no         Request ID reused with a different hash
-    not_found              404   no         Unknown operation (transport-only)
-
-    Terminal operation errors travel in a result envelope with HTTP 200, not
-    these transport statuses. Unexpected pipeline exceptions are logged with a
-    traceback and mapped to model_unavailable with message "internal pipeline error".
-    """
-
-    INVALID_INPUT = "invalid_input"
-    UNSUPPORTED_LANGUAGE = "unsupported_language"
-    NEEDS_INPUT = "needs_input"
-    CANCELLED = "cancelled"
-    MODEL_UNAVAILABLE = "model_unavailable"
-    OUTPUT_INVALID = "output_invalid"
-    TIMEOUT = "timeout"
-    IDEMPOTENCY_CONFLICT = "idempotency_conflict"
-    NOT_FOUND = "not_found"
-
-
-HTTP_STATUS: dict[ErrorCode, int] = {
-    ErrorCode.INVALID_INPUT: 422,
+HTTP_STATUS = {
+    ErrorCode.INVALID_REQUEST: 422,
     ErrorCode.UNSUPPORTED_LANGUAGE: 422,
     ErrorCode.NEEDS_INPUT: 422,
-    ErrorCode.CANCELLED: 409,
-    ErrorCode.MODEL_UNAVAILABLE: 503,
-    ErrorCode.OUTPUT_INVALID: 500,
+    ErrorCode.UNAVAILABLE: 503,
+    ErrorCode.INTERNAL: 500,
+    ErrorCode.INVALID_OUTPUT: 500,
     ErrorCode.TIMEOUT: 504,
-    ErrorCode.IDEMPOTENCY_CONFLICT: 409,
+    ErrorCode.REQUEST_CONFLICT: 409,
     ErrorCode.NOT_FOUND: 404,
+    ErrorCode.UNAUTHORIZED: 401,
 }
-
-
-RETRYABLE: dict[ErrorCode, bool] = {
-    code: code in (ErrorCode.MODEL_UNAVAILABLE, ErrorCode.TIMEOUT) for code in ErrorCode
-}
-
-
-class ErrorDetail(BaseModel):
-    path: str
-    message: str
-
-
-class ErrorBody(BaseModel):
-    code: ErrorCode
-    message: str
-    retryable: bool = False
-    details: list[ErrorDetail] | None = None
-
-
-class ErrorResponse(BaseModel):
-    error: ErrorBody
 
 
 class APIError(Exception):
     def __init__(
-        self, code: ErrorCode, message: str, details: list[ErrorDetail] | None = None
+        self, code: ErrorCode, message: str, details: dict[str, object] | None = None
     ) -> None:
         super().__init__(message)
-        self.error = ErrorBody(
-            code=code,
-            message=message,
-            retryable=RETRYABLE[code],
-            details=details,
-        )
+        self.code = code
+        self.error = operation_error(code, message, details)
 
 
 def error_response(exc: APIError) -> JSONResponse:
-    return JSONResponse(
-        status_code=HTTP_STATUS[exc.error.code],
-        content=ErrorResponse(error=exc.error).model_dump(mode="json", exclude_none=True),
-    )
+    validate_shared("error", exc.error)
+    return JSONResponse(status_code=HTTP_STATUS[exc.code], content=exc.error)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -103,27 +48,39 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_api_error(request: Request, exc: APIError) -> JSONResponse:
         return error_response(exc)
 
+    @app.exception_handler(HTTPException)
+    async def handle_http_error(request: Request, exc: HTTPException) -> Response:
+        if request.url.path != "/v1" and not request.url.path.startswith("/v1/"):
+            return await http_exception_handler(request, exc)
+        code = ErrorCode.NOT_FOUND if exc.status_code == 404 else ErrorCode.INVALID_REQUEST
+        error = operation_error(code, str(exc.detail))
+        validate_shared("error", error)
+        return JSONResponse(status_code=exc.status_code, content=error, headers=exc.headers)
+
     @app.exception_handler(ContractViolation)
     async def handle_contract_error(request: Request, exc: ContractViolation) -> JSONResponse:
-        return error_response(
-            APIError(
-                ErrorCode.INVALID_INPUT,
-                "Request does not meet the contract",
-                [ErrorDetail(path=path, message=message) for path, message in exc.errors[:10]],
-            )
-        )
+        logger.warning("Response failed %s validation", exc.schema)
+        return error_response(APIError(ErrorCode.INVALID_OUTPUT, "Result failed output validation"))
 
     @app.exception_handler(RequestValidationError)
     async def handle_request_error(request: Request, exc: RequestValidationError) -> JSONResponse:
         return error_response(
             APIError(
-                ErrorCode.INVALID_INPUT,
+                ErrorCode.INVALID_REQUEST,
                 "Invalid request body",
-                [
-                    ErrorDetail(
-                        path=".".join(str(part) for part in error["loc"]), message=error["msg"]
-                    )
-                    for error in exc.errors()[:10]
-                ],
+                {
+                    "violations": [
+                        {
+                            "path": ".".join(str(part) for part in error["loc"]),
+                            "message": error["msg"],
+                        }
+                        for error in exc.errors()[:10]
+                    ]
+                },
             )
         )
+
+    @app.exception_handler(Exception)
+    async def handle_internal_error(request: Request, exc: Exception) -> JSONResponse:
+        logger.error("Internal request error (%s)", type(exc).__name__)
+        return error_response(APIError(ErrorCode.INTERNAL, "Internal request error"))

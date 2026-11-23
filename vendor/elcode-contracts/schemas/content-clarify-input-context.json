@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-clarify-input-context.json",
+  "x-schema-version": 1,
+  "title": "ContentClarifyInputContext",
+  "description": "The request, comment or design summary the clarification refers to. Semantic rule: Provide at least one of request, comment or design_summary.",
+  "type": "object",
+  "properties": {
+    "request": {
+      "type": "string",
+      "minLength": 1
+    },
+    "comment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "design_summary": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

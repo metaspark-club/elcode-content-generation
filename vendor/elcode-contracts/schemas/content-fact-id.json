@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-fact-id.json",
+  "x-schema-version": 1,
+  "title": "ContentFactId",
+  "description": "An opaque identifier for a fact in the brand’s fact ledger.",
+  "type": "string",
+  "minLength": 1,
+  "pattern": "^\\S+$"
+}

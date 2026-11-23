@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-shape-props.json",
+  "x-schema-version": 1,
+  "title": "DesignShapeProps",
+  "description": "Rendering properties for a solid shape layer.",
+  "type": "object",
+  "properties": {
+    "fill": {
+      "$ref": "content-hex-colour.json"
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["fill", "opacity"],
+  "additionalProperties": false
+}

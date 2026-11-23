@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-hooks-styles-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5HooksStylesItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "style": {
+      "$ref": "context-snapshot-hook-style.json"
+    },
+    "allowed": {
+      "type": "boolean"
+    }
+  },
+  "required": ["style", "allowed"],
+  "additionalProperties": false
+}

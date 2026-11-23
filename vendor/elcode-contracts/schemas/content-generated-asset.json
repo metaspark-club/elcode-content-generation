@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generated-asset.json",
+  "x-schema-version": 1,
+  "title": "ContentGeneratedAsset",
+  "description": "PROVISIONAL (decision #142): a generated image this result refers to by asset_id. The app registers asset_id -> s3_key before showing the design. asset_id = 'asset_gen_' + the first 20 hex chars of sha256(s3_key).",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "s3_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": ["asset_id", "s3_key", "seed", "model", "model_version", "width", "height"],
+  "additionalProperties": false
+}

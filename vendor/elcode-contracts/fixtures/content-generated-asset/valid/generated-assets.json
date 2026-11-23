@@ -1,0 +1,9 @@
+{
+  "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+  "s3_key": "generated/brand_elcode/op_elcode_generate_visual_draft_happy_path/seed_41_upscaled.png",
+  "seed": 41,
+  "model": "fixture-image",
+  "model_version": "fixture-image-1",
+  "width": 1080,
+  "height": 1350
+}

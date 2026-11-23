@@ -9,7 +9,7 @@ from content_gen.prompts.blocks.core import mapping, records, sequence, strings
 
 from .background import art_direction, generate_background
 from .composer import GeneratedBackground
-from .qa import auto_fix
+from .qa import check_design
 from .state import RegenerateRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
 from .templates import TemplateNotFound, default_catalogue
 
@@ -131,15 +131,14 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
     if bg.fallback_used:
         warnings.append("A new background could not be generated; the current background was kept.")
     else:
-        fixed = auto_fix(
+        report = check_design(
             document,
             template,
             run.snapshot,
             metrics=run.deps.metrics,
             image_tones=bg.image_tones(document),
         )
-        document = fixed.document
-        warnings.extend(fixed.warnings)
+        warnings.extend(issue.message for issue in report.issues)
     await run.checkpoint()
     return VisualResult(
         output={

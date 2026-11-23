@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-audit.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAudit",
+  "description": "C6’s audit of the claims in a candidate.",
+  "type": "object",
+  "properties": {
+    "candidate": {
+      "$ref": "content-id.json"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-audited-claim.json"
+      }
+    },
+    "pass": {
+      "type": "boolean"
+    }
+  },
+  "required": ["candidate", "claims", "pass"],
+  "additionalProperties": false
+}

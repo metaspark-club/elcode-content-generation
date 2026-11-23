@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-input-design-summary-item.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackInputDesignSummaryItem",
+  "description": "A layer from the pinned design provided to the feedback interpreter.",
+  "type": "object",
+  "properties": {
+    "layer_id": {
+      "$ref": "content-id.json"
+    },
+    "role": {
+      "enum": [
+        "headline",
+        "subhead",
+        "cta",
+        "logo",
+        "cutout",
+        "background",
+        "scrim",
+        "tag",
+        "photo",
+        "graphic",
+        "disclaimer"
+      ]
+    },
+    "type": {
+      "enum": ["image", "text", "shape"]
+    },
+    "bbox": {
+      "$ref": "design-bbox.json"
+    },
+    "props": {
+      "oneOf": [
+        {
+          "$ref": "design-image-props.json"
+        },
+        {
+          "$ref": "design-text-props.json"
+        },
+        {
+          "$ref": "design-shape-props.json"
+        }
+      ]
+    }
+  },
+  "required": ["layer_id", "role", "type", "props"],
+  "additionalProperties": false
+}

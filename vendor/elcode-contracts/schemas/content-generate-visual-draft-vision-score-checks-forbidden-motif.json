@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-vision-score-checks-forbidden-motif.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftVisionScoreChecksForbiddenMotif",
+  "description": "The motif record used by the generate visual draft operation.",
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "boolean"
+    },
+    "which": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["found", "which"],
+  "additionalProperties": false
+}

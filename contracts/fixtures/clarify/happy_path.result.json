@@ -1,20 +1,11 @@
 {
-  "language": "en",
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_clarify_happy_path",
-  "operation_type": "clarify",
-  "brand_id": "brand_elcode",
-  "caption_revision_id": "cap_elcode_r7",
-  "design_revision_id": "design_elcode_r1",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "cae84e23ca6b357d37ecf007dab6da805b553290ef53baa79993c09df2201834",
-  "operation_id": "op_elcode_clarify_happy_path",
-  "status": "succeeded",
-  "stage": "clarifier",
-  "progress": {
-    "done": 1,
-    "total": 1
-  },
+  "schema_version": 2,
+  "operation_id": "d54ed2f6-5946-5ec1-b6e9-1ceeaee4834a",
+  "request_id": "08801e7c-4c80-5f36-8be1-cf5bae27e94f",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.clarify",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:cae84e23ca6b357d37ecf007dab6da805b553290ef53baa79993c09df2201834",
   "output": {
     "question": "What would you like to lighten?",
     "options": [
@@ -22,25 +13,24 @@
       "The headline text"
     ],
     "default": "The background",
-    "affects": "layout"
+    "affects": "layout",
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "C9",
+        "node": "c9",
         "prompt": "clarify.c9@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text"
-    ],
-    "seeds": [],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "prompt_version": "clarify.c9@0.1.0",
+    "model": "fixture-text",
+    "seeds": []
   }
 }

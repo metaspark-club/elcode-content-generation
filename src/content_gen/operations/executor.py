@@ -7,10 +7,18 @@ from typing import Protocol
 from fastapi import BackgroundTasks
 from fastapi.concurrency import run_in_threadpool
 
-from content_gen.api.errors import ErrorCode
-from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, utc_now
+from content_gen.operations.models import (
+    TERMINAL_STATUSES,
+    ErrorCode,
+    OperationRecord,
+    Progress,
+    TerminalOutcome,
+    failed,
+    utc_now,
+)
+from content_gen.operations.outcome import finalize
 from content_gen.operations.store import OperationStore
-from content_gen.operations.stubs import StubError, failure_result, finalize_result, run_stub
+from content_gen.operations.stubs import run_stub, with_stub_provenance
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +27,7 @@ class Executor(Protocol):
     def schedule(self, operation_id: str) -> None: ...
 
 
-Pipeline = Callable[[OperationRecord], dict[str, object]]
+Pipeline = Callable[[OperationRecord], TerminalOutcome]
 ExecutorFactory = Callable[[OperationStore, BackgroundTasks], Executor]
 
 
@@ -47,19 +55,14 @@ class StubExecutor:
         if record is None or record.status in TERMINAL_STATUSES:
             return
         if record.cancel_requested:
-            result = failure_result(
-                record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-            )
+            outcome = TerminalOutcome("cancelled")
         else:
             try:
-                result = await run_in_threadpool(self._pipeline, record)
-            except StubError as exc:
-                result = failure_result(record, exc.code, str(exc))
+                outcome = await run_in_threadpool(self._pipeline, record)
             except Exception:
-                logger.exception("Internal pipeline error for operation %s", operation_id)
-                result = failure_result(
-                    record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error"
-                )
-        finalize_result(record, result)
+                logger.error("Internal pipeline error for operation %s", operation_id)
+                outcome = failed(ErrorCode.INTERNAL, "internal pipeline error")
+        record.progress = Progress(1, 1)
+        finalize(record, with_stub_provenance(record, outcome))
         # The store atomically gives an accepted running cancellation precedence.
         await self._store.update(record)

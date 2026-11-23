@@ -1,0 +1,7 @@
+{
+  "node": "image",
+  "model": "fixture-image",
+  "seed": 41,
+  "prompt": "generate_visual_draft.v1@0.1.0",
+  "bundle_version": 2
+}

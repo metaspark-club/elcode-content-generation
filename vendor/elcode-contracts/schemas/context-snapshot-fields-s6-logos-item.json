@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s6-logos-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS6LogosItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "variant": {
+      "enum": ["primary", "reversed", "icon", "mono"]
+    },
+    "allowed_uses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "min_size": {
+      "type": "number",
+      "minimum": 1
+    },
+    "clear_space": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "required": ["asset_id", "variant"],
+  "additionalProperties": false
+}

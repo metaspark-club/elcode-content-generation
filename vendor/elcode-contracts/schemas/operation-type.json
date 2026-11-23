@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-type.json",
+  "x-schema-version": 2,
+  "title": "OperationType",
+  "description": "The AI operations the API may request. Each type has an input and an output schema named after it, for example system.echo uses system-echo-input.json and system-echo-output.json.",
+  "type": "string",
+  "enum": [
+    "system.echo",
+    "content.generate_captions",
+    "content.rewrite_caption_field",
+    "content.clarify",
+    "content.generate_visual_draft",
+    "content.regenerate_background",
+    "content.interpret_feedback"
+  ]
+}

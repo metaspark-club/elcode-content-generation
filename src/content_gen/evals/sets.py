@@ -7,18 +7,18 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, model_validator
 
-from content_gen.contracts import validate_payload
 from content_gen.operations.models import OperationStatus
+from content_gen.operations.requests import parse_content_request
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "contracts" / "fixtures"
 OperationType = Literal[
-    "generate_captions",
-    "rewrite_caption_field",
-    "clarify",
-    "generate_visual_draft",
-    "regenerate_background",
-    "interpret_feedback",
+    "content.generate_captions",
+    "content.rewrite_caption_field",
+    "content.clarify",
+    "content.generate_visual_draft",
+    "content.regenerate_background",
+    "content.interpret_feedback",
 ]
 NonemptyString = Annotated[str, Field(min_length=1)]
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
@@ -27,7 +27,7 @@ JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 class Expectation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    status: OperationStatus
+    state: OperationStatus
     error_code: NonemptyString | None = None
     warnings_include: list[NonemptyString] | None = None
     claim_traps: list[NonemptyString] | None = None
@@ -49,12 +49,12 @@ class EvalCase(BaseModel):
             raise ValueError("Exactly one of request and request_fixture is required")
         if self.request_fixture is not None:
             operation, _ = self.request_fixture.split("/")
-            if operation != self.operation_type:
+            if f"content.{operation}" != self.operation_type:
                 raise ValueError("request_fixture must match operation_type")
         payload = self.payload()
         if payload.get("operation_type") != self.operation_type:
             raise ValueError("Request operation_type must match the case")
-        validate_payload(f"schemas/operations/{self.operation_type}.request.schema.json", payload)
+        parse_content_request(payload)
         return self
 
     def payload(self) -> dict[str, JsonValue]:

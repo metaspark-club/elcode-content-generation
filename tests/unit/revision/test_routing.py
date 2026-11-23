@@ -4,10 +4,9 @@ from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 import pytest
-from jsonschema import Draft202012Validator
 
 from content_gen.agents.r1_feedback import FeedbackInput
-from content_gen.contracts.boundary import contract_registry
+from content_gen.contracts.shared import operation_schema, validate_shared
 from content_gen.prompts.blocks.core import mapping, records
 from tests.e2e.test_clarify import load_fixture
 from tests.unit.agents.test_r1_checks import SCRIM, fixture_routing
@@ -56,7 +55,7 @@ ROWS = (
     pytest.param(
         Row(
             {"confidence": 0.4, "clarifying_question": QUESTION},
-            "clarify",
+            "content.clarify",
             {"ambiguity": QUESTION, "context": CANVAS_CONTEXT},
             with_patch=True,
         ),
@@ -66,7 +65,7 @@ ROWS = (
     pytest.param(
         Row(
             {"target": "text_field", "changes": []},
-            "rewrite_caption_field",
+            "content.rewrite_caption_field",
             {
                 **FIELD,
                 "target_kind": "layer",
@@ -74,14 +73,14 @@ ROWS = (
                 "layer_id": "layer_headline",
                 "current_text": "Need different skills for one project?",
             },
-            ("max_chars",),
+            ("max_chars", "snapshot"),
         ),
         id="#81-#17-rewrite-headline",
     ),
     pytest.param(
         Row(
             {"target": "text_field", "layer_role": "cta", "changes": []},
-            "rewrite_caption_field",
+            "content.rewrite_caption_field",
             {
                 **FIELD,
                 "target_kind": "layer",
@@ -89,7 +88,7 @@ ROWS = (
                 "layer_id": "layer_cta",
                 "current_text": "Tell us",
             },
-            ("max_chars",),
+            ("max_chars", "snapshot"),
         ),
         id="#81-#17-rewrite-canvas-cta",
     ),
@@ -100,9 +99,9 @@ ROWS = (
     pytest.param(
         Row(
             {"target": "text_field", "layer_role": None, "changes": []},
-            "rewrite_caption_field",
+            "content.rewrite_caption_field",
             {**FIELD, "target_kind": "caption", "field_role": "hook"},
-            ("current_text", "max_chars"),
+            ("current_text", "max_chars", "snapshot"),
             gate="caption",
         ),
         id="#81-#17-rewrite-caption-hook",
@@ -110,9 +109,9 @@ ROWS = (
     pytest.param(
         Row(
             {"target": "text_field", "layer_role": "cta", "changes": []},
-            "rewrite_caption_field",
+            "content.rewrite_caption_field",
             {**FIELD, "target_kind": "caption", "field_role": "cta"},
-            ("current_text", "max_chars"),
+            ("current_text", "max_chars", "snapshot"),
             gate="caption",
         ),
         id="#81-#17-rewrite-caption-cta",
@@ -120,18 +119,18 @@ ROWS = (
     pytest.param(
         Row(
             {"target": "caption", "layer_role": None, "changes": [], "confidence": 0.5},
-            "generate_captions",
+            "content.generate_captions",
             {"revision_instructions": CONSTRAINT},
-            ("brief", "previous_candidates"),
+            ("brief", "previous_candidates", "snapshot"),
         ),
         id="#81-#17-#29-regenerate-caption-at-threshold",
     ),
     pytest.param(
         Row(
             {"target": "background", "layer_role": "background", "changes": []},
-            "regenerate_background",
+            "content.regenerate_background",
             {"constraint_text": CONSTRAINT},
-            ("design_document",),
+            ("design_document", "snapshot"),
         ),
         id="#81-doc12-E-regenerate-background",
     ),
@@ -147,7 +146,7 @@ ROWS = (
                 "changes": [],
                 "clarifying_question": QUESTION,
             },
-            "clarify",
+            "content.clarify",
             {"ambiguity": QUESTION, "context": CANVAS_CONTEXT},
         ),
         id="#81-#29-clarify-canvas",
@@ -160,7 +159,7 @@ ROWS = (
                 "changes": [],
                 "clarifying_question": QUESTION,
             },
-            "clarify",
+            "content.clarify",
             {"ambiguity": QUESTION, "context": {"comment": FEEDBACK.comment}},
             gate="caption",
         ),
@@ -169,7 +168,7 @@ ROWS = (
     pytest.param(
         Row(
             {"confidence": 0.4, "clarifying_question": None},
-            "clarify",
+            "content.clarify",
             {
                 "ambiguity": "Which part of the post should change, and how?",
                 "context": CANVAS_CONTEXT,
@@ -190,16 +189,14 @@ def validate_completed_input(
         "max_chars": 60,
         "current_text": "Need different skills?",
         "brief": captions["brief"],
+        "snapshot": captions["snapshot"],
         # The request schema requires at least one candidate when the key is present.
         "previous_candidates": records(generated["candidates"])[:1],
         "design_document": background["design_document"],
     }
     assert set(payload).isdisjoint(fills)
     completed = {**payload, **{field: placeholders[field] for field in fills}}
-    ref = f"https://elcode.dev/contracts/content/0.1.0/operations/{action}.request.schema.json"
-    Draft202012Validator(
-        {"$ref": ref + "#/properties/input"}, registry=contract_registry()
-    ).validate(completed)
+    validate_shared(operation_schema(action, "input"), completed)
 
 
 @pytest.mark.parametrize("row", ROWS)

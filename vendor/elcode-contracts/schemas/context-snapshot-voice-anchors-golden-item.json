@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-voice-anchors-golden-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotVoiceAnchorsGoldenItem",
+  "description": "The golden entry used by the context snapshot.",
+  "type": "object",
+  "properties": {
+    "sample_id": {
+      "$ref": "content-id.json"
+    },
+    "platform": {
+      "$ref": "content-platform.json"
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["sample_id", "platform", "language", "text", "reason"],
+  "additionalProperties": false
+}

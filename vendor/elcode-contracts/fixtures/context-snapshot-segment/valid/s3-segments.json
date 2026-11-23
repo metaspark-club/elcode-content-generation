@@ -1,0 +1,27 @@
+{
+  "id": "seg_elcode_a",
+  "name": "Small businesses and independent entrepreneurs",
+  "priority": 1,
+  "type": "business_customers",
+  "needs": [
+    "Websites",
+    "Custom software",
+    "Automation",
+    "Marketing strategy",
+    "Specialist expertise without a large team"
+  ],
+  "pains": [
+    "Limited budget",
+    "Finding reliable developers and creatives",
+    "Fragmented tools",
+    "Dependence on generic software",
+    "Coordinating several providers"
+  ],
+  "desired_action": "Bring a problem or idea to ElCode.",
+  "motivations": [
+    "Grow the business",
+    "Save time and cost",
+    "Improve digital presence",
+    "Gain control over technology"
+  ]
+}

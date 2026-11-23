@@ -1,0 +1,8 @@
+{
+  "ambiguity": "The comment could refer to text contrast or overall colour.",
+  "context": {
+    "comment": "Can you make it lighter?",
+    "design_summary": "Dark text sits above a dense network diagram."
+  },
+  "language": "en"
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-health-ready.json",
+  "x-schema-version": 1,
+  "title": "ApiHealthReady",
+  "description": "Public HTTP API readiness report for the web app, also included in dependency-unavailable errors.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "dependencies"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["ok", "not_ready"]
+    },
+    "dependencies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["postgres", "redis", "s3"],
+      "properties": {
+        "postgres": {
+          "type": "string",
+          "enum": ["up", "down"]
+        },
+        "redis": {
+          "type": "string",
+          "enum": ["up", "down"]
+        },
+        "s3": {
+          "type": "string",
+          "enum": ["up", "down"]
+        }
+      }
+    }
+  }
+}

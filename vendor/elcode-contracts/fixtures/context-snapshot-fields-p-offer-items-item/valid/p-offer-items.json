@@ -1,0 +1,8 @@
+{
+  "id": "offer_elcode_el_os",
+  "name": "EL-OS",
+  "description": "Software designed around a client’s needs.",
+  "status": "live",
+  "prices_public": false,
+  "fact_ids": ["fact_elcode_002"]
+}

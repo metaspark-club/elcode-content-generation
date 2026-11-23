@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-regenerate-background-output.json",
+  "x-schema-version": 1,
+  "title": "ContentRegenerateBackgroundOutput",
+  "description": "PROVISIONAL — Only the background layer may differ from the input design; cross-document comparison is an app-side check. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
+  "type": "object",
+  "properties": {
+    "design_document": {
+      "$ref": "design-document.json"
+    },
+    "background_fallback_used": {
+      "type": "boolean"
+    },
+    "generated_assets": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generated-asset.json"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": [
+    "design_document",
+    "background_fallback_used",
+    "generated_assets",
+    "warnings",
+    "needs_input",
+    "injection_suspected"
+  ],
+  "additionalProperties": false
+}

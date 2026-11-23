@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-voice-score-dimensions-tone-dials-off-by.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsVoiceScoreDimensionsToneDialsOffBy",
+  "description": "The by record used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "humor": {
+      "type": "string",
+      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+    },
+    "formality": {
+      "type": "string",
+      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+    },
+    "respect": {
+      "type": "string",
+      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+    },
+    "enthusiasm": {
+      "type": "string",
+      "pattern": "^[+-]?(?:100|[0-9]{1,2})$"
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

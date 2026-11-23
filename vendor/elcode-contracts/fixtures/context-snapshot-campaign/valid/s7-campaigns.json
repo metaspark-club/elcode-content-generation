@@ -1,0 +1,12 @@
+{
+  "id": "campaign_elcode_start_with_work",
+  "name": "Start with the work",
+  "objective": "obj_elcode_o1",
+  "key_message": "msg_elcode_m2",
+  "pillars": ["pillar_elcode_p1"],
+  "audience": ["seg_elcode_a"],
+  "cta": "cta_elcode_cta1",
+  "channels": ["linkedin", "instagram"],
+  "visual_theme": "One workflow on an open grey field.",
+  "status": "proposed"
+}

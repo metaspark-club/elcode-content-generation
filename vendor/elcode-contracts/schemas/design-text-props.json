@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-text-props.json",
+  "x-schema-version": 1,
+  "title": "DesignTextProps",
+  "description": "Rendering properties for a text layer.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "font_family": {
+      "type": "string",
+      "minLength": 1
+    },
+    "font_asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "font_weight": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000
+    },
+    "font_size": {
+      "type": "number",
+      "minimum": 1
+    },
+    "colour": {
+      "$ref": "content-hex-colour.json"
+    },
+    "align": {
+      "enum": ["left", "center", "right"]
+    },
+    "line_height": {
+      "type": "number",
+      "minimum": 0.1
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["text", "font_family", "font_weight", "font_size", "colour", "align", "opacity"],
+  "additionalProperties": false
+}

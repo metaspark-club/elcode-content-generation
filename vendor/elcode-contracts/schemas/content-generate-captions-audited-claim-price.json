@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-audited-claim-price.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAuditedClaimPrice",
+  "description": "C6’s verdict and suggested action for a supported price claim in the caption.\nSemantic rule: price_index is a zero-based index into the input brief's prices.\nSemantic rule: The span's amount and currency must match that entry.\nSemantic rule: A price is never supported by a fact_id.",
+  "type": "object",
+  "properties": {
+    "span": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "const": "price"
+    },
+    "verdict": {
+      "const": "supported"
+    },
+    "price_index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fix": {
+      "enum": ["keep", "remove"]
+    },
+    "suggested_rewrite": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["span", "type", "verdict", "price_index", "fix", "suggested_rewrite"],
+  "additionalProperties": false
+}

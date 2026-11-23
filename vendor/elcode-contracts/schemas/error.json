@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "error.json",
+  "x-schema-version": 1,
+  "title": "ErrorInfo",
+  "description": "The one error format. Known codes are listed in the README; consumers handle an unknown code by reading retryable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "message", "retryable"],
+  "properties": {
+    "code": {
+      "description": "Machine-readable code in snake_case, for example invalid_request or unavailable.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "message": {
+      "description": "Plain message for logs and support. Never a stack trace, SQL or a secret.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "retryable": {
+      "description": "True when the same request may succeed if sent again later.",
+      "type": "boolean"
+    },
+    "details": {
+      "description": "Optional structured context, for example the fields that failed validation.",
+      "type": "object"
+    }
+  }
+}

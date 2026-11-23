@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-output-vision-scores-item.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftOutputVisionScoresItem",
+  "description": "A visual quality score linked to the asset that was assessed.",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "score": {
+      "$ref": "content-generate-visual-draft-vision-score.json"
+    }
+  },
+  "required": ["asset_id", "score"],
+  "additionalProperties": false
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s6-characters-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS6CharactersItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "asset_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      }
+    },
+    "allowed_uses": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": ["name", "asset_ids"],
+  "additionalProperties": false
+}

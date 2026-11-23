@@ -1,0 +1,18 @@
+{
+  "headline": {
+    "text": "Need different skills for one project?",
+    "source_span": "Need different skills for one project?",
+    "modified": false,
+    "meaning_risk": "none",
+    "review_required": false
+  },
+  "subhead": null,
+  "cta": {
+    "text": "Tell us",
+    "source_span": "Tell us what you're trying to build.",
+    "modified": true,
+    "meaning_risk": "low",
+    "review_required": true
+  },
+  "tag": null
+}

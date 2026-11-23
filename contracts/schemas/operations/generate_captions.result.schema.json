@@ -2,43 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/operations/generate_captions.result.schema.json",
   "title": "generate_captions result",
-  "description": "PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.",
-  "allOf": [
-    {
-      "$ref": "../common/envelope.result.schema.json"
-    },
-    {
-      "if": {
-        "properties": {
-          "output": {
-            "required": [
-              "candidates"
-            ],
-            "properties": {
-              "candidates": {
-                "minItems": 2,
-                "maxItems": 2
-              }
-            }
-          }
-        },
-        "required": [
-          "output"
-        ]
-      },
-      "then": {
-        "properties": {
-          "warnings": {
-            "minItems": 1
-          }
-        }
-      }
-    }
-  ],
+  "description": "Internal pipeline shapes retained for agent model validation.",
+  "type": "object",
   "properties": {
-    "operation_type": {
-      "const": "generate_captions"
-    },
     "output": {
       "oneOf": [
         {
@@ -155,8 +121,7 @@
     }
   },
   "required": [
-    "package_version_id",
-    "brief_revision_id"
+    "output"
   ],
   "$defs": {
     "intent": {

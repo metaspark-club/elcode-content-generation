@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-routing.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackRouting",
+  "description": "R1’s classification and routing for user feedback. Semantic rule: If confidence is below 0.5, target must be ambiguous and clarifying_question must be a non-empty string. Semantic rule: Remember must be true exactly when scope is remember, and false otherwise.",
+  "type": "object",
+  "properties": {
+    "scope": {
+      "enum": ["this_post", "remember"]
+    },
+    "target": {
+      "enum": ["parameter", "text_field", "caption", "background", "ambiguous"]
+    },
+    "layer_role": {
+      "anyOf": [
+        {
+          "enum": ["headline", "subhead", "cta", "logo", "cutout", "background", "scrim"]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "$ref": "content-interpret-feedback-routing-changes-item.json"
+      }
+    },
+    "constraint_text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rule_candidate": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "polarity": {
+      "enum": ["prefer", "avoid", "fix"]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "clarifying_question": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "remember": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "scope",
+    "target",
+    "layer_role",
+    "changes",
+    "constraint_text",
+    "rule_candidate",
+    "polarity",
+    "confidence",
+    "clarifying_question",
+    "remember"
+  ],
+  "additionalProperties": false
+}

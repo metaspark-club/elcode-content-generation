@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Operation not found",
+    "request_id": "missing-123",
+    "details": {
+      "status": "not_ready",
+      "dependencies": {
+        "postgres": "up",
+        "redis": "down",
+        "s3": "up"
+      }
+    }
+  }
+}

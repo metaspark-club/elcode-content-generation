@@ -46,6 +46,7 @@ class PromptVersion:
     system_text: str
     user_template: str
     content_hash: str
+    output_schema_ref: str | None = None
 
     @property
     def ref(self) -> str:
@@ -171,7 +172,7 @@ def _follow_pointer(document: object, pointer: str) -> None:
             raise ValueError(f"cannot extract {token!r}")
 
 
-def _check_schema(path: Path, schemas_dir: Path, schema_ref: str) -> None:
+def _check_schema(path: Path, schemas_dir: Path, schema_ref: str) -> str:
     if "\\" in schema_ref:
         raise PromptRegistryError(
             f"{path}: output_schema must use '/' separators, not backslashes: {schema_ref!r}"
@@ -189,19 +190,21 @@ def _check_schema(path: Path, schemas_dir: Path, schema_ref: str) -> None:
             raise ValueError("file does not exist")
     except (OSError, RuntimeError, ValueError) as exc:
         raise PromptRegistryError(f"{path}: invalid schema file {name!r}: {exc}") from exc
+    try:
+        document = json.loads(schema_path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise PromptRegistryError(
+            f"{path}: could not read JSON schema file {name!r}: {exc}"
+        ) from exc
     if separator:
-        try:
-            document = json.loads(schema_path.read_bytes())
-        except (OSError, ValueError) as exc:
-            raise PromptRegistryError(
-                f"{path}: could not read JSON schema file {name!r}: {exc}"
-            ) from exc
         try:
             _follow_pointer(document, unquote(fragment, errors="strict"))
         except (ValueError, KeyError, IndexError) as exc:
             raise PromptRegistryError(
                 f"{path}: JSON pointer in {schema_ref!r} does not resolve"
             ) from exc
+    schema_id = document.get("$id") if isinstance(document, dict) else None
+    return f"{schema_id}{separator}{fragment}" if isinstance(schema_id, str) else schema_ref
 
 
 def _load_prompt(path: Path, schemas_dir: Path) -> PromptVersion:
@@ -231,7 +234,7 @@ def _load_prompt(path: Path, schemas_dir: Path) -> PromptVersion:
         raise PromptRegistryError(
             f"{path}: prompt_id {prompt.prompt_id!r} must match the directory name"
         )
-    _check_schema(path, schemas_dir, prompt.output_schema)
+    output_schema_ref = _check_schema(path, schemas_dir, prompt.output_schema)
     if prompt.user.template.rstrip().rpartition("\n")[2] != "Return JSON only.":
         raise PromptRegistryError(
             f'{path}: user.template must end with the line "Return JSON only."'
@@ -246,6 +249,7 @@ def _load_prompt(path: Path, schemas_dir: Path) -> PromptVersion:
         model_alias=prompt.model_alias,
         reasoning=prompt.reasoning,
         output_schema=prompt.output_schema,
+        output_schema_ref=output_schema_ref,
         renderers=MappingProxyType(prompt.renderers),
         changelog=prompt.changelog,
         sampling=Sampling(

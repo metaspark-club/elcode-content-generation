@@ -1,0 +1,29 @@
+{
+  "intent": {
+    "platform": null,
+    "format": null,
+    "language": "en",
+    "unsupported_language_detected": false,
+    "segment_id": "A",
+    "pillar_id": null,
+    "campaign_id": null,
+    "objective_id": "O1",
+    "cta_id": "CTA4",
+    "topic": "Building with a team",
+    "explicit_facts_mentioned": [],
+    "constraints_in_request": [],
+    "tone_overrides": [],
+    "requested_claims": [],
+    "ambiguities": [
+      {
+        "field": "platform",
+        "importance": "high"
+      }
+    ],
+    "clarifying_question": "Is this for Instagram or LinkedIn?",
+    "assumptions": []
+  },
+  "warnings": [],
+  "needs_input": [],
+  "injection_suspected": false
+}

@@ -14,9 +14,12 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import cast
 
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import validate_shared
 
-_SCHEMA = "schemas/context_snapshot.schema.json"
+FIXTURE_BRANDS = {
+    "517eeabd-3929-5086-8666-566a17e00e67": "elcode",
+    "cfac51a2-b391-5d97-a412-59f021cb217b": "bloom",
+}
 _FIELDS = {
     "facts": ("fact_id", "statement"),
     "passages": ("passage_id", "text"),
@@ -57,7 +60,7 @@ def _check_brand(value: object, namespace: str) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             identifiers: list[object] = []
-            if key.endswith("_id"):
+            if key.endswith("_id") and key != "brand_id":
                 identifiers = [item]
             elif key.endswith("_ids") and isinstance(item, list):
                 identifiers = item
@@ -126,13 +129,11 @@ def generate_candidates(
     if per_type < 0:
         raise ValueError("per_type must be nonnegative")
     embedded = deepcopy(dict(snapshot))
-    validate_payload(_SCHEMA, embedded)
+    validate_shared("context-snapshot", embedded)
     brand_id = cast(str, embedded["brand_id"])
-    if not brand_id.startswith("brand_"):
-        raise ValueError("Fixture brand_id must start with brand_")
-    namespace = brand_id.removeprefix("brand_").split("_")[0]
-    if not namespace:
-        raise ValueError("Fixture brand namespace must not be empty")
+    namespace = FIXTURE_BRANDS.get(brand_id)
+    if namespace is None:
+        raise ValueError("Unknown fixture brand")
     originals = cast(Candidates, embedded["retrieval_candidates"])
     _check_brand(originals, namespace)
     query = hash_embed(brief)
@@ -151,5 +152,5 @@ def generate_candidates(
     if any(fact not in ledger for fact in result["facts"]):
         raise ValueError("Fact candidates must be exact copies of confirmed fact_ledger entries")
     embedded["retrieval_candidates"] = result
-    validate_payload(_SCHEMA, embedded)
+    validate_shared("context-snapshot", embedded)
     return result

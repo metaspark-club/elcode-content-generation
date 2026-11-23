@@ -3,149 +3,11 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from ..common import defs_schema
-
-
-class GenerateCaptionsResult1(BaseModel):
-    """
-    PROVISIONAL — Echoes request identity and revision pins without copying the input or inline snapshot.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    language: Literal["en"]
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[
-        str,
-        Field(
-            description="Echo of the request's snapshot_id when supplied.",
-            min_length=1,
-            pattern="^\\S+$",
-        ),
-    ]
-    snapshot_content_hash: Annotated[
-        str | None,
-        Field(
-            description="Echo of the request's inline context.content_hash when no snapshot_id was supplied.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ] = None
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    operation_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
-    stage: Annotated[
-        str,
-        Field(
-            description="Current or last pipeline step, such as strategist, copywriter, generating_backgrounds or composing.",
-            pattern="^[a-z][a-z0-9_]*$",
-        ),
-    ]
-    progress: defs_schema.Progress
-    output: dict[str, Any] | None = None
-    injection_suspected: Annotated[
-        bool | None,
-        Field(
-            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
-        ),
-    ] = None
-    warnings: list[defs_schema.Warning]
-    needs_input: list[defs_schema.NeedsInputItem]
-    provenance: defs_schema.Provenance
-    error: defs_schema.Error | None = None
-
-
-class GenerateCaptionsResult2(BaseModel):
-    """
-    PROVISIONAL — Echoes request identity and revision pins without copying the input or inline snapshot.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    language: Literal["en"]
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[
-        str | None,
-        Field(
-            description="Echo of the request's snapshot_id when supplied.",
-            min_length=1,
-            pattern="^\\S+$",
-        ),
-    ] = None
-    snapshot_content_hash: Annotated[
-        str,
-        Field(
-            description="Echo of the request's inline context.content_hash when no snapshot_id was supplied.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    operation_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
-    stage: Annotated[
-        str,
-        Field(
-            description="Current or last pipeline step, such as strategist, copywriter, generating_backgrounds or composing.",
-            pattern="^[a-z][a-z0-9_]*$",
-        ),
-    ]
-    progress: defs_schema.Progress
-    output: dict[str, Any] | None = None
-    injection_suspected: Annotated[
-        bool | None,
-        Field(
-            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
-        ),
-    ] = None
-    warnings: list[defs_schema.Warning]
-    needs_input: list[defs_schema.NeedsInputItem]
-    provenance: defs_schema.Provenance
-    error: defs_schema.Error | None = None
 
 
 class OffBy(BaseModel):
@@ -278,64 +140,6 @@ class ClarifyingQuestion(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
 
-class ToneDials1(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    score: Annotated[int, Field(ge=1, le=5)]
-    evidence: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$")]
-    off_by: OffBy
-
-
-class Dimensions1(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    tone_dials: ToneDials1
-    personality_traits: PersonalityTraits
-    vocabulary_and_style: VocabularyAndStyle
-    hook_strength: HookStrength
-    specificity: Specificity
-    audience_relevance: AudienceRelevance
-    single_message: SingleMessage
-    cta_fit: CtaFit
-    originality_vs_recent: OriginalityVsRecent
-    readability_for_platform: ReadabilityForPlatform
-
-
-class ClarifyingQuestion2(RootModel[str]):
-    root: Annotated[str, Field(min_length=1)]
-
-
-class ToneDials2(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    score: Annotated[int, Field(ge=1, le=5)]
-    evidence: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$")]
-    off_by: OffBy
-
-
-class Dimensions2(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    tone_dials: ToneDials2
-    personality_traits: PersonalityTraits
-    vocabulary_and_style: VocabularyAndStyle
-    hook_strength: HookStrength
-    specificity: Specificity
-    audience_relevance: AudienceRelevance
-    single_message: SingleMessage
-    cta_fit: CtaFit
-    originality_vs_recent: OriginalityVsRecent
-    readability_for_platform: ReadabilityForPlatform
-
-
-class ClarifyingQuestion4(RootModel[str]):
-    root: Annotated[str, Field(min_length=1)]
-
-
 class Format(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
@@ -368,7 +172,7 @@ class Ambiguity(BaseModel):
     importance: Literal["high", "low"]
 
 
-class ClarifyingQuestion6(RootModel[str]):
+class ClarifyingQuestion2(RootModel[str]):
     root: Annotated[str, Field(min_length=1)]
 
 
@@ -395,7 +199,7 @@ class Intent(BaseModel):
     tone_overrides: list[ToneOverride]
     requested_claims: list[RequestedClaim]
     ambiguities: list[Ambiguity]
-    clarifying_question: ClarifyingQuestion6 | None
+    clarifying_question: ClarifyingQuestion2 | None
     assumptions: list[Assumption]
 
 
@@ -492,7 +296,7 @@ class Candidate(BaseModel):
     char_count: Annotated[int, Field(ge=1)]
 
 
-class ToneDials3(BaseModel):
+class ToneDials1(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
@@ -501,11 +305,11 @@ class ToneDials3(BaseModel):
     off_by: OffBy
 
 
-class Dimensions3(BaseModel):
+class Dimensions1(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
-    tone_dials: ToneDials3
+    tone_dials: ToneDials1
     personality_traits: PersonalityTraits
     vocabulary_and_style: VocabularyAndStyle
     hook_strength: HookStrength
@@ -522,7 +326,7 @@ class VoiceScore(BaseModel):
         extra="forbid",
     )
     candidate: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    dimensions: Dimensions3
+    dimensions: Dimensions1
     overall: Annotated[int, Field(ge=0, le=100)]
     hard_fail: list[HardFailItem]
     fix: Annotated[list[FixItem], Field(max_length=3, min_length=0)]
@@ -571,7 +375,7 @@ class PassingAudit(Audit):
 
 
 class IntentModel(Intent):
-    clarifying_question: ClarifyingQuestion6 | None
+    clarifying_question: ClarifyingQuestion2 | None
     unsupported_language_detected: Literal[False]
 
 
@@ -595,119 +399,16 @@ class Intent1(Intent):
     unsupported_language_detected: Literal[False]
 
 
-class Output4(BaseModel):
+class Output1(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
     )
     intent: Intent1
 
 
-class GenerateCaptionsResult3(BaseModel):
+class GenerateCaptionsResult(BaseModel):
     """
-    PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.
-    """
-
-    operation_type: Literal["generate_captions"] | None = None
-    output: Output | Output4 | None = None
-    package_version_id: Any
-    brief_revision_id: Any
-
-
-class Intent2(Intent):
-    clarifying_question: ClarifyingQuestion6 | None
-    unsupported_language_detected: Literal[False]
-
-
-class Output5(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    intent: Intent2
-    brief: Brief
-    evidence_selection: EvidenceSelection
-    candidates: Annotated[list[Candidate], Field(max_length=3, min_length=2)]
-    scores: Annotated[list[Score], Field(max_length=3, min_length=2)]
-    audits: Annotated[list[PassingAudit], Field(max_length=3, min_length=2)]
-    rank: Annotated[list[defs_schema.Id], Field(max_length=3, min_length=2)]
-    recommended: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    prior_audits: Annotated[list[Audit] | None, Field(min_length=1)] = None
-
-
-class Intent3(Intent):
-    clarifying_question: ClarifyingQuestion2 | None
-    unsupported_language_detected: Literal[False]
-
-
-class Output6(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    intent: Intent3
-
-
-class GenerateCaptionsResult4(GenerateCaptionsResult1, GenerateCaptionsResult3):
-    """
-    PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.
+    Internal pipeline shapes retained for agent model validation.
     """
 
-    operation_type: Literal["generate_captions"]
-    output: Output5 | Output6 | None = None
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    brief_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class Intent4(Intent):
-    clarifying_question: ClarifyingQuestion6 | None
-    unsupported_language_detected: Literal[False]
-
-
-class Output7(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    intent: Intent4
-    brief: Brief
-    evidence_selection: EvidenceSelection
-    candidates: Annotated[list[Candidate], Field(max_length=3, min_length=2)]
-    scores: Annotated[list[Score], Field(max_length=3, min_length=2)]
-    audits: Annotated[list[PassingAudit], Field(max_length=3, min_length=2)]
-    rank: Annotated[list[defs_schema.Id], Field(max_length=3, min_length=2)]
-    recommended: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    prior_audits: Annotated[list[Audit] | None, Field(min_length=1)] = None
-
-
-class Intent5(Intent):
-    clarifying_question: ClarifyingQuestion4 | None
-    unsupported_language_detected: Literal[False]
-
-
-class Output8(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    intent: Intent5
-
-
-class GenerateCaptionsResult5(GenerateCaptionsResult2, GenerateCaptionsResult3):
-    """
-    PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.
-    """
-
-    operation_type: Literal["generate_captions"]
-    output: Output7 | Output8 | None = None
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    brief_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class GenerateCaptionsResult(RootModel[GenerateCaptionsResult4 | GenerateCaptionsResult5]):
-    """
-    PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.
-    """
-
-    root: Annotated[
-        GenerateCaptionsResult4 | GenerateCaptionsResult5,
-        Field(
-            description="PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit.",
-            title="generate_captions result",
-        ),
-    ]
+    output: Output | Output1

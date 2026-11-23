@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-status.json",
+  "x-schema-version": 2,
+  "title": "OperationStatus",
+  "description": "Response of GET /v1/operations/{id} and POST /v1/operations/{id}/cancel. Carries an error only when the state is failed.",
+  "oneOf": [
+    {
+      "$ref": "operation-status-not-failed.json"
+    },
+    {
+      "$ref": "operation-status-failed.json"
+    }
+  ]
+}

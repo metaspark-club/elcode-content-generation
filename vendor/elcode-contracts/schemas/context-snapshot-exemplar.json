@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-exemplar.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotExemplar",
+  "description": "An approved caption example to emulate or avoid.",
+  "type": "object",
+  "properties": {
+    "post_id": {
+      "$ref": "content-id.json"
+    },
+    "caption_revision_id": {
+      "$ref": "content-id.json"
+    },
+    "platform": {
+      "$ref": "content-platform.json"
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "pillar_id": {
+      "$ref": "content-id.json"
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "polarity": {
+      "enum": ["+", "-"]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "post_id",
+    "caption_revision_id",
+    "platform",
+    "language",
+    "caption",
+    "polarity",
+    "reason"
+  ],
+  "additionalProperties": false
+}

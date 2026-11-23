@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s6-colours-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS6ColoursItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hex": {
+      "$ref": "content-hex-colour.json",
+      "description": "Optional: a package may name a colour without a hex value (decision #11 sparse package). A missing hex is reported in missing_context; renderers write the named colour plus its hex when present (decision #32)."
+    },
+    "role": {
+      "enum": ["primary", "secondary", "accent", "neutral", "background", "text"]
+    },
+    "share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "required": ["name", "role"],
+  "additionalProperties": false
+}

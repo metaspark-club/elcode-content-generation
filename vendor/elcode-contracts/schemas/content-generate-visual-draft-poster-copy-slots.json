@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-poster-copy-slots.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftPosterCopySlots",
+  "description": "Editable text slots of the proposed poster copy; unused slots are null.",
+  "type": "object",
+  "properties": {
+    "headline": {
+      "anyOf": [
+        {
+          "$ref": "content-generate-visual-draft-poster-slot.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "subhead": {
+      "anyOf": [
+        {
+          "$ref": "content-generate-visual-draft-poster-slot.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cta": {
+      "anyOf": [
+        {
+          "$ref": "content-generate-visual-draft-poster-slot.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tag": {
+      "anyOf": [
+        {
+          "$ref": "content-generate-visual-draft-poster-slot.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["headline", "subhead", "cta", "tag"],
+  "additionalProperties": false
+}

@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
@@ -16,7 +17,7 @@ from sqlalchemy import create_engine, select
 
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.logging import JsonFormatter
-from content_gen.operations.models import OperationRecord
+from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.provenance import InMemoryProvenanceSink, RecordingModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import OperationRunner, RunnerConfig, StageContext
@@ -35,7 +36,7 @@ FIXTURE = (
     Path(__file__).resolve().parents[2]
     / "contracts/fixtures/generate_captions/low_voice_confidence.request.json"
 )
-OP = "generate_captions"
+OP = "content.generate_captions"
 REPLY_TEXT = '{"answer":"private reply — café"}'
 INVALID_TEXT = "unparseable private reply"
 PROMPT_TEXT = "private system prompt — café"
@@ -103,15 +104,17 @@ def test_provenance(
 
     async def run() -> tuple[OperationRecord, list[dict[str, object]]]:
         request = cast(dict[str, object], json.loads(FIXTURE.read_text("utf-8")))
-        request["request_id"] = f"req_provenance_{uuid4().hex}"
+        request["request_id"] = str(uuid4())
+        fixture_request = json.loads(FIXTURE.read_text("utf-8"))
+        data = cast(dict[str, object], request["input"])
+        context = cast(dict[str, object], data["snapshot"])
         if scenario == "request-sentinel":
-            context = cast(dict[str, object], request["context"])
             cast(dict[str, object], context["fields"])["p.offer.oneliner"] = REQUEST_SENTINEL
         db_url = DB_URL if postgres else None
         engine = create_engine(db_url, hide_parameters=True) if db_url is not None else None
         store = PostgresOperationStore(engine) if engine is not None else InMemoryOperationStore()
 
-        async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+        async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
             for step, (node, agent) in enumerate((("strategist", "C1"), ("copywriter", "C3")), 1):
                 await ctx.stage(node, step, 2)
                 if scenario == "incremental-flush" and node == "copywriter":
@@ -130,7 +133,7 @@ def test_provenance(
                     _, accepted = await store.request_cancel(record.operation_id)
                     assert accepted
                     break
-            return run_stub(record)
+            return run_stub(replace(record, request=fixture_request))
 
         try:
             sink = PostgresProvenanceSink(engine) if engine is not None else memory
@@ -222,19 +225,30 @@ def test_provenance(
         logger.setLevel(old_level)
 
     cancelled = scenario == "cancel-keeps-provenance"
-    failed = scenario == "failure"
-    nodes = ["strategist"] if failed or cancelled else ["strategist", "copywriter"]
+    nodes = ["strategist"] if cancelled else ["strategist", "copywriter"]
+    if scenario == "fallback-call-scope":
+        nodes.insert(0, "strategist")
     assert final.status == {"cancel-keeps-provenance": "cancelled", "failure": "failed"}.get(
         scenario, "succeeded"
     )
-    assert final.result is not None
-    provenance = cast(dict[str, object], final.result["provenance"])
-    assert provenance["nodes"] == [
-        {"node": node, "prompt": f"caption.{node}@1.0.0", "model": "fake-model", "seed": 17}
+    assert final.outcome is not None
+    provenance = final.outcome.provenance
+    assert provenance["calls"] == [
+        {
+            "node": node,
+            "prompt": f"caption.{node}@1.0.0",
+            "model": "fake-model",
+            "output_schema": None,
+            "attempts": 2
+            if node == "copywriter" and scenario in {"failure", "repair", "privacy"}
+            else 1,
+        }
         for node in nodes
     ]
-    assert provenance["models"] == ["fake-model"]
-    assert provenance["seeds"] == [17]
+    assert provenance["model"] == "fake-model"
+    assert provenance["prompt_version"] == f"caption.{nodes[-1]}@1.0.0"
+    assert provenance["seeds"] == []
+    snapshot = cast(dict[str, object], provenance["snapshot"])
     assert len(rows) == {
         "happy": 2,
         "incremental-flush": 2,
@@ -245,12 +259,8 @@ def test_provenance(
     for row in rows:
         assert row["prompt_ref"] == f"caption.{row['node']}@1.0.0"
         assert (row["model_alias"], row["model_name"], row["seed"]) == ("fake", "fake-model", 17)
-        assert row["bundle_version"] == provenance["bundle_version"] == 3
-        assert (
-            row["content_hash"]
-            == provenance["content_hash"]
-            == final.result["snapshot_content_hash"]
-        )
+        assert row["bundle_version"] == snapshot["package_version"]
+        assert f"sha256:{row['content_hash']}" == snapshot["content_hash"]
         assert row["agent"] == ("C1" if row["node"] == "strategist" else "C3")
         assert row["params"] == {
             "temperature": 0.5,

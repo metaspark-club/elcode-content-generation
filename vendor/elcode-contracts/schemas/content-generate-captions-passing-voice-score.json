@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-passing-voice-score.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsPassingVoiceScore",
+  "description": "C5’s brand-voice scores for a displayed caption candidate, with no hard failures.",
+  "type": "object",
+  "properties": {
+    "candidate": {
+      "$ref": "content-id.json"
+    },
+    "dimensions": {
+      "$ref": "content-generate-captions-voice-score-dimensions.json"
+    },
+    "overall": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "hard_fail": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "maxItems": 0
+    },
+    "fix": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\s*\\S+(?:\\s+\\S+){0,19}\\s*$"
+      },
+      "minItems": 0,
+      "maxItems": 3
+    }
+  },
+  "required": ["candidate", "dimensions", "overall", "hard_fail", "fix"],
+  "additionalProperties": false
+}

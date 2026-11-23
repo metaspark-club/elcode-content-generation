@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-tone-by-channel-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5ToneByChannelItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "$ref": "content-platform.json"
+    },
+    "guidance": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["platform", "guidance"],
+  "additionalProperties": false
+}

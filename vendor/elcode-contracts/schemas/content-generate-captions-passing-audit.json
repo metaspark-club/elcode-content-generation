@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-passing-audit.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsPassingAudit",
+  "description": "The final audit of a displayed candidate: all claims must be supported or permitted as beliefs.",
+  "type": "object",
+  "properties": {
+    "candidate": {
+      "$ref": "content-id.json"
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-passing-claim.json"
+      }
+    },
+    "pass": {
+      "const": true
+    }
+  },
+  "required": ["candidate", "claims", "pass"],
+  "additionalProperties": false
+}

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-campaign.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotCampaign",
+  "description": "A campaign in the brand strategy package.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "objective": {
+      "$ref": "content-id.json"
+    },
+    "audience": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "key_message": {
+      "$ref": "content-id.json"
+    },
+    "pillars": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "start_date": {
+      "$ref": "content-date.json"
+    },
+    "end_date": {
+      "$ref": "content-date.json"
+    },
+    "offer": {
+      "$ref": "content-fact-id.json"
+    },
+    "cta": {
+      "$ref": "content-id.json"
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "$ref": "content-platform.json"
+      }
+    },
+    "hashtags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "visual_theme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      }
+    },
+    "kpis": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["id", "name", "objective"],
+  "additionalProperties": false
+}

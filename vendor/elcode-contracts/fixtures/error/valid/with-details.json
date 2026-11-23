@@ -1,0 +1,8 @@
+{
+  "code": "invalid_request",
+  "message": "The request does not match the contract.",
+  "retryable": false,
+  "details": {
+    "fields": ["input.message"]
+  }
+}

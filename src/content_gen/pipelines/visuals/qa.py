@@ -5,7 +5,6 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Literal, NotRequired, TypedDict, cast
 
-from content_gen.contracts import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import (
     Bbox,
     PosterTemplate,
@@ -14,6 +13,8 @@ from content_gen.contracts.generated.internal.poster_template_schema import (
 from content_gen.pipelines.visuals.composer import contrast_ratio
 from content_gen.ports.font_metrics import FontMetricsPort
 from content_gen.prompts.blocks.core import mapping, records, sequence
+
+from .design import validate_design
 
 QaCode = Literal[
     "contrast",
@@ -25,7 +26,6 @@ QaCode = Literal[
     "logo_min_size",
     "user_layer",
 ]
-_SCHEMA = "schemas/design_document.schema.json"
 _AA = 4.5
 _BLACK_WHITE = ("#000000", "#FFFFFF")
 _SCRIM_CAP = 0.85
@@ -109,7 +109,7 @@ _Layer = _Text | _Shape | _Image
 
 
 def _validated_layers(doc: dict[str, object]) -> list[_Layer]:
-    validate_payload(_SCHEMA, doc)
+    validate_design(doc)
     # Use the validated JSON directly to preserve all props and their representations.
     layers = cast(list[_Layer], doc["layers"])
     if len({layer["id"] for layer in layers}) != len(layers):

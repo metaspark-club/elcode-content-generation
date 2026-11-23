@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-date.json",
+  "x-schema-version": 1,
+  "title": "ContentDate",
+  "description": "A calendar date written as YYYY-MM-DD. Semantic rule: The value must be a valid calendar date.",
+  "type": "string",
+  "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+}

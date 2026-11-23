@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "system-echo-output.json",
+  "x-schema-version": 1,
+  "title": "SystemEchoOutput",
+  "description": "Output of system.echo. Semantic rule, checked by the API: message equals the input message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["message"],
+  "properties": {
+    "message": {
+      "description": "The echoed text.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+}

@@ -8,6 +8,9 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
 
+from content_gen.api.errors import APIError, error_response
+from content_gen.operations.models import ErrorCode
+
 
 class ServiceAuthenticator(Protocol):
     async def authenticate(self, request: Request) -> None:
@@ -20,17 +23,7 @@ class ServiceAuthenticationError(Exception):
 
 
 async def service_auth_error_response(request: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(
-        status_code=401,
-        headers={"WWW-Authenticate": "Bearer"},
-        content={
-            "error": {
-                "code": "unauthorized",
-                "message": "Service authentication required",
-                "retryable": False,
-            }
-        },
-    )
+    return error_response(APIError(ErrorCode.UNAUTHORIZED, "Service authentication required"))
 
 
 @dataclass(frozen=True)
@@ -42,13 +35,8 @@ class SharedSecretAuthenticator:
     async def authenticate(self, request: Request) -> None:
         if self.disabled:
             return
-        scheme, separator, token = request.headers.get("Authorization", "").partition(" ")
-        if (
-            scheme.lower() != "bearer"
-            or not separator
-            or not token
-            or any(character.isspace() for character in token)
-        ):
+        token = request.headers.get("X-Service-Secret", "")
+        if not token or any(character.isspace() for character in token):
             raise ServiceAuthenticationError
         candidate = token.encode("utf-8")
         matched = False

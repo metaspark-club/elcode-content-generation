@@ -1,0 +1,8 @@
+{
+  "question": "What would you like to lighten?",
+  "options": ["The background", "The headline text"],
+  "default": "The background",
+  "affects": "layout",
+  "needs_input": [],
+  "injection_suspected": false
+}

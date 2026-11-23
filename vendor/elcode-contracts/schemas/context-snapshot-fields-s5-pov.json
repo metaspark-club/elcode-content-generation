@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-pov.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5Pov",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "speaker": {
+      "enum": ["we", "I", "they"]
+    },
+    "reader": {
+      "enum": ["you", "third_person"]
+    }
+  },
+  "required": ["speaker", "reader"],
+  "additionalProperties": false
+}

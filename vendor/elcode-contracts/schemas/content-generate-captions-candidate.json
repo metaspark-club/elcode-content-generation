@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-candidate.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsCandidate",
+  "description": "A proposed caption with supporting claims and assumptions.",
+  "type": "object",
+  "properties": {
+    "angle_id": {
+      "$ref": "content-id.json"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hook": {
+      "type": "string",
+      "minLength": 1
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cta": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cta_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hashtags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "claims_used": {
+      "type": "array",
+      "items": {
+        "$ref": "content-claim-used.json"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "char_count": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "angle_id",
+    "title",
+    "hook",
+    "caption",
+    "cta",
+    "cta_id",
+    "hashtags",
+    "claims_used",
+    "assumptions",
+    "language",
+    "char_count"
+  ],
+  "additionalProperties": false
+}

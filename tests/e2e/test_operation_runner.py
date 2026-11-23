@@ -10,10 +10,11 @@ import json
 from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import cast
+from uuid import UUID, uuid5
 
 import pytest
 
-from content_gen.operations.models import OperationRecord
+from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.runner import (
     OperationRunner,
     Pipeline,
@@ -26,11 +27,11 @@ from content_gen.ports import ModelError
 
 FIXTURE = Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "generate_captions"
 REQ = cast(dict[str, object], json.loads((FIXTURE / "happy_path.request.json").read_text("utf-8")))
-OP = "generate_captions"
+OP = "content.generate_captions"
 
 
 async def _submit(store: OperationStore, n: int = 0) -> OperationRecord:
-    request = {**REQ, "request_id": f"{REQ['request_id']}-{n}"}
+    request = {**REQ, "request_id": str(uuid5(UUID(str(REQ["request_id"])), str(n)))}
     record, _ = await store.create_or_get(
         str(request["request_id"]), str(REQ["input_hash"]), OP, str(REQ["brand_id"]), request
     )
@@ -67,7 +68,7 @@ async def _run_one(store: OperationStore, runner: OperationRunner, record: Opera
 calls: list[str] = []
 
 
-async def two_stage_ok(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+async def two_stage_ok(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
     calls.append("start")
     await ctx.stage("strategist", 1, 2)
     calls.append("after-1")
@@ -85,7 +86,7 @@ async def happy_path(store: OperationStore) -> None:
     """#39/#28: stages are persisted while running; the result is contract-valid."""
     seen: list[tuple[str, int, int]] = []
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await ctx.stage("strategist", 1, 2)
         live = await _final(store, record.operation_id)
         seen.append((live.stage, live.progress.done, live.progress.total))
@@ -104,7 +105,7 @@ async def cancel_mid_run(store: OperationStore) -> None:
     """#39/#38: cancellation is checked between stages; later stages never run."""
     calls.clear()
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await store.request_cancel(record.operation_id)
         return await two_stage_ok(record, ctx)
 
@@ -116,9 +117,9 @@ async def cancel_mid_run(store: OperationStore) -> None:
 
 
 async def soft_timeout(store: OperationStore) -> None:
-    """#28: past the soft timeout the operation fails with a retryable timeout."""
+    """#28: past the soft timeout the operation fails with a nonretryable timeout."""
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await asyncio.sleep(2)
         return run_stub(record)
 
@@ -128,13 +129,13 @@ async def soft_timeout(store: OperationStore) -> None:
     assert final.status == "failed"
     assert final.error is not None
     assert final.error["code"] == "timeout"
-    assert final.error["retryable"] is True
+    assert final.error["retryable"] is False
 
 
 async def pipeline_crash(store: OperationStore) -> None:
     """#39: an unexpected exception ends FAILED (retryable), never stuck RUNNING."""
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         raise RuntimeError("boom")
 
     record = await _submit(store)
@@ -142,14 +143,14 @@ async def pipeline_crash(store: OperationStore) -> None:
     final = await _final(store, record.operation_id)
     assert final.status == "failed"
     assert final.error is not None
-    assert final.error["code"] == "model_unavailable"
+    assert final.error["code"] == "internal"
     assert "boom" not in json.dumps(final.error)
 
 
 async def transport_retries_exhausted(store: OperationStore) -> None:
-    """#39: a retryable model error that survives transport retries is model_unavailable."""
+    """#39: a retryable model error that survives transport retries is unavailable."""
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         raise ModelError("endpoint down", retryable=True)
 
     record = await _submit(store)
@@ -157,7 +158,7 @@ async def transport_retries_exhausted(store: OperationStore) -> None:
     final = await _final(store, record.operation_id)
     assert final.status == "failed"
     assert final.error is not None
-    assert final.error["code"] == "model_unavailable"
+    assert final.error["code"] == "unavailable"
     assert final.error["retryable"] is True
 
 
@@ -224,7 +225,7 @@ async def poison_operation(store: OperationStore) -> None:
     assert report.failed == [record.operation_id]
     assert final.status == "failed"
     assert final.error is not None
-    assert final.error["code"] == "model_unavailable"
+    assert final.error["code"] == "unavailable"
     assert calls == []
 
 
@@ -233,7 +234,7 @@ async def bounded_concurrency(store: OperationStore) -> None:
     active = 0
     peak = 0
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         nonlocal active, peak
         active += 1
         peak = max(peak, active)
@@ -259,7 +260,7 @@ async def pipeline_raises_cancelled(store: OperationStore) -> None:
     """#39 review: cancellation from a pipeline must not take the worker down."""
     first, second = await _submit(store), await _submit(store, 1)
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         if record.operation_id == first.operation_id:
             raise asyncio.CancelledError("private cancellation detail")
         return run_stub(record)
@@ -275,7 +276,7 @@ async def pipeline_raises_cancelled(store: OperationStore) -> None:
     failed = await _final(store, first.operation_id)
     assert failed.status == "failed"
     assert failed.error is not None
-    assert failed.error["code"] == "model_unavailable"
+    assert failed.error["code"] == "internal"
     assert "private cancellation detail" not in json.dumps(failed.error)
     assert (await _final(store, second.operation_id)).status == "succeeded"
 
@@ -294,7 +295,7 @@ async def terminal_write_retried(_store: OperationStore) -> None:
                 raise OSError("transient write failure")
             await super().update(record)
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         nonlocal runs
         runs += 1
         return run_stub(record)
@@ -327,7 +328,7 @@ async def terminal_write_outage(_store: OperationStore) -> None:
                 raise OSError("database unavailable")
             await super().update(record)
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         nonlocal runs
         runs += 1
         return run_stub(record)
@@ -354,7 +355,7 @@ async def stop_after_pipeline_finished(store: OperationStore) -> None:
     """#39 review: a result that finished on time survives an immediate stop()."""
     finished = asyncio.Event()
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         result = run_stub(record)
         finished.set()
         return result
@@ -372,7 +373,7 @@ async def pipeline_self_cancels(store: OperationStore) -> None:
     """#39 review: a pipeline cancelling its own task fails alone; the worker survives."""
     first, second = await _submit(store), await _submit(store, 1)
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         if record.operation_id == first.operation_id:
             task = asyncio.current_task()
             assert task is not None
@@ -395,7 +396,7 @@ async def pipeline_self_cancels(store: OperationStore) -> None:
 async def invalid_stage_name(store: OperationStore) -> None:
     """#39 review: a contract-invalid stage cannot enter the stored progress or result."""
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await ctx.stage("strategist", 1, 2)
         await ctx.stage("copy-edit", 2, 2)
         return run_stub(record)
@@ -406,14 +407,14 @@ async def invalid_stage_name(store: OperationStore) -> None:
     assert final.status == "failed"
     assert final.stage == "strategist"
     assert final.error is not None
-    assert final.error["code"] == "output_invalid"
+    assert final.error["code"] == "invalid_output"
 
 
 async def late_result_after_timeout(store: OperationStore) -> None:
     """#39 review: deadline expiry wins over a result returned after cancellation."""
     pending = asyncio.Event()
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         try:
             await pending.wait()
         except asyncio.CancelledError:
@@ -431,7 +432,7 @@ async def late_result_after_timeout(store: OperationStore) -> None:
 async def cancel_before_stage_write(store: OperationStore) -> None:
     """#39 review: a known cancellation prevents even writing the next stage name."""
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await ctx.stage("strategist", 1, 2)
         await store.request_cancel(record.operation_id)
         await ctx.stage("copywriter", 2, 2)
@@ -454,7 +455,7 @@ async def cancel_during_stage_write(_store: OperationStore) -> None:
             if record.status == "running" and record.stage == "strategist":
                 await self.request_cancel(record.operation_id)
 
-    async def pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         nonlocal ran_stage
         await ctx.stage("strategist", 1, 2)
         ran_stage = True

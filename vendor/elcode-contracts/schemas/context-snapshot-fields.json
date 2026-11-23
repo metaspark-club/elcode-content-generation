@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFields",
+  "description": "The field values present in this snapshot, keyed by brand strategy spec 13 paths.",
+  "type": "object",
+  "properties": {
+    "p.channels": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-p-channels-item.json"
+      }
+    },
+    "p.constraints.competitor_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p.constraints.legal": {
+      "$ref": "context-snapshot-fields-p-constraints-legal.json"
+    },
+    "p.constraints.people_privacy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p.constraints.sensitive": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "p.geo": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "p.languages": {
+      "type": "array",
+      "items": {
+        "$ref": "content-language.json"
+      },
+      "maxItems": 1
+    },
+    "p.name.display": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p.name.glossary": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-p-name-glossary-item.json"
+      }
+    },
+    "p.name.variants": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-p-name-variants-item.json"
+      }
+    },
+    "p.offer.items": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-p-offer-items-item.json"
+      }
+    },
+    "p.offer.oneliner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p.purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "p.values": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-p-values-item.json"
+      }
+    },
+    "s3.segments": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-segment.json"
+      },
+      "maxItems": 5
+    },
+    "s4.competitive_framing": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.ctas": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-cta.json"
+      }
+    },
+    "s4.differentiators": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s4.goals.business": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s4.key_messages": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-message.json"
+      }
+    },
+    "s4.kpi.channel": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s4-kpi-channel-item.json"
+      }
+    },
+    "s4.objectives": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-objective.json"
+      }
+    },
+    "s4.offers": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s4-offers-item.json"
+      }
+    },
+    "s4.philosophy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.positioning.category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.positioning.statement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.pricing_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.promise": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.rtb": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s4-rtb-item.json"
+      }
+    },
+    "s4.story": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.success": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s4.value_prop": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.claims.allowed": {
+      "type": "array",
+      "items": {
+        "$ref": "content-fact-id.json"
+      }
+    },
+    "s5.claims.forbidden": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.cta.library": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-cta-library-item.json"
+      }
+    },
+    "s5.hashtags": {
+      "$ref": "context-snapshot-fields-s5-hashtags.json"
+    },
+    "s5.hooks.library": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-hooks-library-item.json"
+      }
+    },
+    "s5.hooks.styles": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-hooks-styles-item.json"
+      }
+    },
+    "s5.humor_rules": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.language.rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.language.variety": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.length.per_channel": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-length-per-channel-item.json"
+      }
+    },
+    "s5.pov": {
+      "$ref": "context-snapshot-fields-s5-pov.json"
+    },
+    "s5.rewrites": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-rewrites-item.json"
+      }
+    },
+    "s5.samples.golden": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-samples-golden-item.json"
+      },
+      "maxItems": 10
+    },
+    "s5.samples.offbrand": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-samples-offbrand-item.json"
+      },
+      "maxItems": 3
+    },
+    "s5.stats": {
+      "$ref": "context-snapshot-fields-s5-stats.json"
+    },
+    "s5.style.emoji": {
+      "$ref": "context-snapshot-fields-s5-style-emoji.json"
+    },
+    "s5.style.punctuation": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.style.reading_level": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.style.sentence_length": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.style.structure": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.tone.by_channel": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-tone-by-channel-item.json"
+      }
+    },
+    "s5.tone.by_context": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-tone-by-context-item.json"
+      }
+    },
+    "s5.tone.dials": {
+      "$ref": "context-snapshot-fields-s5-tone-dials.json"
+    },
+    "s5.tone.extra_dials": {
+      "$ref": "context-snapshot-fields-s5-tone-extra-dials.json"
+    },
+    "s5.topics.avoid": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.vocab.banned": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.vocab.jargon_policy": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.vocab.preferred": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.vocab.signature": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s5.voice.archetype": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.voice.summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s5.voice.traits": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s5-voice-traits-item.json"
+      }
+    },
+    "s6.accessibility": {
+      "$ref": "context-snapshot-fields-s6-accessibility.json"
+    },
+    "s6.ai.allowed_subjects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s6.ai.forbidden_motifs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s6.ai.palette_strictness": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.ai.people_generation": {
+      "enum": ["yes", "no"]
+    },
+    "s6.ai.text_in_image": {
+      "const": "none"
+    },
+    "s6.characters": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-characters-item.json"
+      }
+    },
+    "s6.colour_rules": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.colours": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-colours-item.json"
+      }
+    },
+    "s6.fonts": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-fonts-item.json"
+      }
+    },
+    "s6.formats": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-formats-item.json"
+      }
+    },
+    "s6.graphic_elements": {
+      "$ref": "context-snapshot-fields-s6-graphic-elements.json"
+    },
+    "s6.imagery.details": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.imagery.people": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.imagery.stock": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.imagery.style": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s6.layout.grid": {
+      "$ref": "context-snapshot-fields-s6-layout-grid.json"
+    },
+    "s6.layout.hierarchy": {
+      "$ref": "context-snapshot-fields-s6-layout-hierarchy.json"
+    },
+    "s6.layout.logo_position": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.logo_rules": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.logos": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-logos-item.json"
+      }
+    },
+    "s6.mood.anti": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s6.mood.words": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s6.motion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s6.photo_library": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      }
+    },
+    "s6.pillar_visuals": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-pillar-visuals-item.json"
+      }
+    },
+    "s6.references": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s6-references-item.json"
+      }
+    },
+    "s6.templates": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "s6.type_rules": {
+      "type": "string",
+      "minLength": 1
+    },
+    "s7.backlog": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s7.cadence": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s7-cadence-item.json"
+      }
+    },
+    "s7.calendar.key_dates": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s7-calendar-key-dates-item.json"
+      }
+    },
+    "s7.campaigns": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-campaign.json"
+      }
+    },
+    "s7.hashtag_sets": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s7-hashtag-sets-item.json"
+      }
+    },
+    "s7.mix_rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "s7.pillars": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-pillar.json"
+      },
+      "maxItems": 6
+    },
+    "s7.series": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fields-s7-series-item.json"
+      }
+    },
+    "s7.ugc_policy": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

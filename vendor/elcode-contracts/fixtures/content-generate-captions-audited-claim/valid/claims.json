@@ -1,0 +1,8 @@
+{
+  "span": "We guarantee delivery in five days.",
+  "type": "guarantee",
+  "verdict": "unsupported",
+  "fact_id": null,
+  "fix": "remove",
+  "suggested_rewrite": null
+}

@@ -1,0 +1,1466 @@
+{
+  "schema_version": 1,
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "language": "en",
+  "package_version": 4,
+  "fields": {
+    "p.channels": [
+      {
+        "platform": "linkedin",
+        "language": "en"
+      },
+      {
+        "platform": "instagram",
+        "language": "en"
+      }
+    ],
+    "p.constraints.competitor_policy": "Discuss categories of alternatives, not named competitors, and avoid claims of superiority.",
+    "p.constraints.legal": {
+      "forbidden_claims": ["Do not promise software ownership without confirmed terms."],
+      "disclaimers": []
+    },
+    "p.constraints.people_privacy": "Use identifiable people only in approved photos with recorded consent.",
+    "p.constraints.sensitive": [
+      "Internal compensation arrangements",
+      "Unconfirmed pricing and licensing terms"
+    ],
+    "p.languages": ["en"],
+    "p.name.display": "ElCode",
+    "p.name.glossary": [
+      {
+        "name": "Elco",
+        "write_as": "Elco",
+        "definition": "The connector who brings people and resources together: both a spider character and the project-lead role."
+      },
+      {
+        "name": "EL-OS",
+        "write_as": "EL-OS",
+        "definition": "Modular, expandable custom software designed around a client’s needs."
+      }
+    ],
+    "p.name.variants": [
+      {
+        "spelling": "Elcode",
+        "allowed": false
+      },
+      {
+        "spelling": "ELCODE",
+        "allowed": false
+      }
+    ],
+    "p.offer.items": [
+      {
+        "id": "offer_elcode_el_os",
+        "name": "EL-OS",
+        "description": "Software designed around a client’s needs.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": ["fact_elcode_002"]
+      },
+      {
+        "id": "offer_elcode_network",
+        "name": "Multidisciplinary project teams",
+        "description": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "status": "live",
+        "prices_public": false,
+        "fact_ids": ["fact_elcode_005"]
+      }
+    ],
+    "p.offer.oneliner": "A collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.",
+    "p.purpose": "Connect people and skills so they can build alternatives and make technology work for them.",
+    "p.values": [
+      {
+        "name": "Connection",
+        "meaning": "Different skills create possibilities together."
+      },
+      {
+        "name": "Agency",
+        "meaning": "People should be able to shape the tools they use."
+      },
+      {
+        "name": "Opportunity",
+        "meaning": "Talent deserves room to contribute."
+      }
+    ],
+    "s3.segments": [
+      {
+        "id": "seg_elcode_a",
+        "name": "Small businesses and independent entrepreneurs",
+        "priority": 1,
+        "type": "business_customers",
+        "needs": [
+          "Websites",
+          "Custom software",
+          "Automation",
+          "Marketing strategy",
+          "Specialist expertise without a large team"
+        ],
+        "pains": [
+          "Limited budget",
+          "Finding reliable developers and creatives",
+          "Fragmented tools",
+          "Dependence on generic software",
+          "Coordinating several providers"
+        ],
+        "desired_action": "Bring a problem or idea to ElCode.",
+        "motivations": [
+          "Grow the business",
+          "Save time and cost",
+          "Improve digital presence",
+          "Gain control over technology"
+        ]
+      },
+      {
+        "id": "seg_elcode_b",
+        "name": "Independent professionals",
+        "priority": 2,
+        "type": "talent_or_collaborators",
+        "needs": ["A network of collaborators"],
+        "motivations": ["Contribute a specialist skill to a shared project"],
+        "desired_action": "Join the network."
+      },
+      {
+        "id": "seg_elcode_c",
+        "name": "Volunteer collaborators",
+        "priority": 3,
+        "type": "talent_or_collaborators",
+        "needs": ["A project to contribute to"],
+        "motivations": ["Learn by building alongside others"],
+        "desired_action": "Collaborate on projects."
+      }
+    ],
+    "s4.competitive_framing": "Explain choices without named comparisons or unsupported rankings.",
+    "s4.ctas": [
+      {
+        "id": "cta_elcode_cta1",
+        "wording": "Bring us a problem.",
+        "priority": "primary",
+        "audience": ["seg_elcode_a"]
+      },
+      {
+        "id": "cta_elcode_cta2",
+        "wording": "Join the network.",
+        "priority": "primary",
+        "audience": ["seg_elcode_b"]
+      },
+      {
+        "id": "cta_elcode_cta3",
+        "wording": "Explore EL-OS.",
+        "priority": "secondary",
+        "audience": ["seg_elcode_a"]
+      },
+      {
+        "id": "cta_elcode_cta4",
+        "wording": "Tell us what you're trying to build.",
+        "priority": "primary",
+        "audience": ["seg_elcode_a"]
+      },
+      {
+        "id": "cta_elcode_cta5",
+        "wording": "Collaborate on a project.",
+        "priority": "primary",
+        "audience": ["seg_elcode_c"]
+      },
+      {
+        "id": "cta_elcode_cta6",
+        "wording": "Tell us which skill you would bring.",
+        "priority": "secondary",
+        "audience": ["seg_elcode_b"]
+      },
+      {
+        "id": "cta_elcode_cta7",
+        "wording": "Share a tool that gets in your way.",
+        "priority": "secondary",
+        "audience": ["seg_elcode_a"]
+      }
+    ],
+    "s4.differentiators": [
+      "Multidisciplinary teams assembled and coordinated through a network",
+      "Software designed around the client’s needs"
+    ],
+    "s4.key_messages": [
+      {
+        "id": "msg_elcode_m1",
+        "message": "Connection creates possibilities."
+      },
+      {
+        "id": "msg_elcode_m2",
+        "message": "Technology should adapt to people."
+      },
+      {
+        "id": "msg_elcode_m3",
+        "message": "People should own what they build."
+      },
+      {
+        "id": "msg_elcode_m4",
+        "message": "Talent deserves opportunity."
+      },
+      {
+        "id": "msg_elcode_m5",
+        "message": "Alternatives are possible."
+      }
+    ],
+    "s4.objectives": [
+      {
+        "id": "obj_elcode_o1",
+        "statement": "Attract small businesses interested in custom digital solutions."
+      },
+      {
+        "id": "obj_elcode_o2",
+        "statement": "Introduce EL-OS to businesses working around generic software."
+      },
+      {
+        "id": "obj_elcode_o3",
+        "statement": "Invite independent professionals to join the network."
+      },
+      {
+        "id": "obj_elcode_o4",
+        "statement": "Invite volunteer collaborators onto projects."
+      },
+      {
+        "id": "obj_elcode_o5",
+        "statement": "Make the Elco role understandable."
+      },
+      {
+        "id": "obj_elcode_o6",
+        "statement": "Explain what multidisciplinary teams can do."
+      },
+      {
+        "id": "obj_elcode_o7",
+        "statement": "Start conversations about tools that get in the way of work."
+      }
+    ],
+    "s4.offers": [],
+    "s4.philosophy": "Technology should adapt to people. Connection creates possibilities.",
+    "s4.positioning.category": "Collaborative network for custom digital systems and creative projects",
+    "s4.positioning.statement": "For small businesses and independent entrepreneurs, ElCode assembles skills around the work, rather than asking a client to build a multidisciplinary team.",
+    "s4.pricing_policy": "Publish prices only when supplied in the post brief. Savings and transparent pricing claims still require approved supporting facts.",
+    "s4.promise": "Start with what people need to do, not with the tool they are expected to use.",
+    "s4.rtb": [
+      {
+        "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "fact_id": "fact_elcode_005"
+      },
+      {
+        "statement": "EL-OS gives clients software designed around their needs.",
+        "fact_id": "fact_elcode_002"
+      }
+    ],
+    "s4.value_prop": "Access the capabilities of a multidisciplinary team without having to build one yourself.",
+    "s5.claims.allowed": ["fact_elcode_002", "fact_elcode_005"],
+    "s5.claims.forbidden": [
+      "Perpetual EL-OS ownership without terms",
+      "Unsupported pricing, savings or client outcomes"
+    ],
+    "s5.cta.library": [
+      {
+        "text": "Bring us a problem."
+      },
+      {
+        "text": "Join the network."
+      },
+      {
+        "text": "Explore EL-OS."
+      },
+      {
+        "text": "Tell us what you're trying to build."
+      },
+      {
+        "text": "Collaborate on a project."
+      },
+      {
+        "text": "Tell us which skill you would bring."
+      },
+      {
+        "text": "Share a tool that gets in your way."
+      }
+    ],
+    "s5.hashtags": {
+      "min": 0,
+      "max": 3
+    },
+    "s5.hooks.library": [
+      {
+        "text": "Where does your tool stop fitting the work?",
+        "pillar_id": "pillar_elcode_p1"
+      },
+      {
+        "text": "What would you keep if you could replace just one piece?",
+        "pillar_id": "pillar_elcode_p2"
+      },
+      {
+        "text": "What skills would it take to solve this together?",
+        "pillar_id": "pillar_elcode_p3"
+      },
+      {
+        "text": "What could your speciality make possible alongside another?",
+        "pillar_id": "pillar_elcode_p4"
+      },
+      {
+        "text": "What if the default were only a starting point?",
+        "pillar_id": "pillar_elcode_p5"
+      }
+    ],
+    "s5.hooks.styles": [
+      {
+        "style": "direct",
+        "allowed": true
+      },
+      {
+        "style": "question",
+        "allowed": true
+      },
+      {
+        "style": "story",
+        "allowed": true
+      },
+      {
+        "style": "contrarian",
+        "allowed": true
+      },
+      {
+        "style": "bold_claim",
+        "allowed": false
+      },
+      {
+        "style": "number",
+        "allowed": false
+      }
+    ],
+    "s5.language.rules": [
+      "Write ElCode, Elco and EL-OS exactly as shown in the brand name and glossary."
+    ],
+    "s5.language.variety": "UK",
+    "s5.length.per_channel": [
+      {
+        "platform": "linkedin",
+        "min_chars": 600,
+        "max_chars": 1300
+      },
+      {
+        "platform": "instagram",
+        "max_chars": 500
+      }
+    ],
+    "s5.pov": {
+      "speaker": "we",
+      "reader": "you"
+    },
+    "s5.style.emoji": {
+      "allowed": [],
+      "max_per_post": 0
+    },
+    "s5.style.structure": ["Short paragraphs"],
+    "s5.tone.by_channel": [
+      {
+        "platform": "linkedin",
+        "guidance": "Develop one practical idea in short paragraphs."
+      },
+      {
+        "platform": "instagram",
+        "guidance": "Lead with a concrete line and leave detail to the visual."
+      }
+    ],
+    "s5.tone.dials": {
+      "humor": 25,
+      "formality": 55,
+      "respect": 65,
+      "enthusiasm": 60
+    },
+    "s5.topics.avoid": [
+      "Private project compensation",
+      "Identifiable client details without permission"
+    ],
+    "s5.vocab.banned": [],
+    "s5.vocab.jargon_policy": "Explain complex ideas simply; use at most one signature phrase per post.",
+    "s5.vocab.signature": [
+      "Build alternatives.",
+      "Connect people. Create possibilities.",
+      "A network, not just an agency."
+    ],
+    "s5.voice.summary": "Curious, collaborative, inventive, independent, thoughtful, optimistic and slightly unconventional. Explain complex ideas simply; demonstrate rather than exaggerate.",
+    "s5.voice.traits": [
+      {
+        "trait": "Curious",
+        "meaning": "Ask how the work is done."
+      },
+      {
+        "trait": "Collaborative",
+        "meaning": "Speak collectively and show what shared skills make possible."
+      },
+      {
+        "trait": "Inventive",
+        "meaning": "Think independently and show workable alternatives."
+      },
+      {
+        "trait": "Thoughtful",
+        "meaning": "Explain complex ideas simply."
+      },
+      {
+        "trait": "Optimistic",
+        "meaning": "Show possibilities without inflating outcomes."
+      }
+    ],
+    "s6.ai.allowed_subjects": [
+      "Abstract connectors",
+      "Workflow shapes",
+      "Empty work surfaces",
+      "Paper modules"
+    ],
+    "s6.ai.forbidden_motifs": [
+      "Circuit board clichés",
+      "Generic robots",
+      "Stock handshakes",
+      "Baked lettering"
+    ],
+    "s6.ai.palette_strictness": "Keep generated backgrounds neutral with at most a small orange accent.",
+    "s6.ai.people_generation": "no",
+    "s6.ai.text_in_image": "none",
+    "s6.characters": [
+      {
+        "name": "Elco",
+        "asset_ids": ["asset_elcode_logo_elco"],
+        "allowed_uses": ["Network introductions", "Project-lead explainers"]
+      }
+    ],
+    "s6.colour_rules": "Use black for type on grey or white. Reserve orange for connectors and accents, not small type.",
+    "s6.colours": [
+      {
+        "name": "Grey",
+        "role": "background"
+      },
+      {
+        "name": "Black",
+        "role": "text"
+      },
+      {
+        "name": "Orange",
+        "role": "accent"
+      },
+      {
+        "name": "White",
+        "role": "neutral"
+      }
+    ],
+    "s6.fonts": [
+      {
+        "family": "Inter",
+        "role": "headline",
+        "weights": [600, 700],
+        "asset_id": "asset_elcode_font_inter"
+      },
+      {
+        "family": "IBM Plex Sans",
+        "role": "body",
+        "weights": [400, 500],
+        "asset_id": "asset_elcode_font_plex_sans"
+      }
+    ],
+    "s6.formats": [
+      {
+        "platform": "instagram",
+        "aspect": "4:5",
+        "width": 1080,
+        "height": 1350
+      }
+    ],
+    "s6.graphic_elements": {
+      "guidance": "Simple nodes, connecting lines, grids and modular shapes."
+    },
+    "s6.imagery.details": "Use simple diagrams or side-lit work surfaces. Keep lines deliberate and leave open space for type.",
+    "s6.imagery.people": "Show identifiable people only in approved photos with consent.",
+    "s6.imagery.style": ["diagram", "illustration", "photography"],
+    "s6.layout.grid": {
+      "margins": {
+        "top": 80,
+        "right": 80,
+        "bottom": 80,
+        "left": 80
+      },
+      "columns": 6,
+      "text_safe_zones": ["Upper left for headline", "Lower left for logo"]
+    },
+    "s6.layout.hierarchy": {
+      "guidance": "Headline first, logo below.",
+      "max_words": 16
+    },
+    "s6.layout.logo_position": "Lower left on an uncluttered surface.",
+    "s6.logo_rules": "Keep the three identities distinct. Do not stretch or recolour the marks.",
+    "s6.logos": [
+      {
+        "asset_id": "asset_elcode_logo",
+        "variant": "primary"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed",
+        "variant": "reversed"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco",
+        "variant": "icon"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os",
+        "variant": "mono"
+      }
+    ],
+    "s6.mood.anti": ["Cluttered"],
+    "s6.mood.words": ["Curious", "Precise", "Quietly optimistic"],
+    "s6.photo_library": [
+      "asset_elcode_photo_01",
+      "asset_elcode_photo_02",
+      "asset_elcode_photo_03",
+      "asset_elcode_photo_04",
+      "asset_elcode_photo_05",
+      "asset_elcode_photo_06",
+      "asset_elcode_photo_07",
+      "asset_elcode_photo_08",
+      "asset_elcode_photo_09",
+      "asset_elcode_photo_10",
+      "asset_elcode_photo_11",
+      "asset_elcode_photo_12",
+      "asset_elcode_photo_13",
+      "asset_elcode_photo_14",
+      "asset_elcode_photo_15",
+      "asset_elcode_photo_16",
+      "asset_elcode_photo_17",
+      "asset_elcode_photo_18",
+      "asset_elcode_photo_19",
+      "asset_elcode_photo_20"
+    ],
+    "s6.pillar_visuals": [
+      {
+        "pillar_id": "pillar_elcode_p1",
+        "treatment": "One workflow on an open grey field."
+      },
+      {
+        "pillar_id": "pillar_elcode_p2",
+        "treatment": "Stacked modules with one orange tab."
+      },
+      {
+        "pillar_id": "pillar_elcode_p3",
+        "treatment": "Sparse linework showing connections."
+      },
+      {
+        "pillar_id": "pillar_elcode_p4",
+        "treatment": "Two intersecting sets of shapes."
+      },
+      {
+        "pillar_id": "pillar_elcode_p5",
+        "treatment": "An orange path departing from a grid."
+      }
+    ],
+    "s7.campaigns": [
+      {
+        "id": "campaign_elcode_start_with_work",
+        "name": "Start with the work",
+        "objective": "obj_elcode_o1",
+        "key_message": "msg_elcode_m2",
+        "pillars": ["pillar_elcode_p1"],
+        "audience": ["seg_elcode_a"],
+        "cta": "cta_elcode_cta1",
+        "channels": ["linkedin", "instagram"],
+        "visual_theme": "One workflow on an open grey field.",
+        "status": "proposed"
+      },
+      {
+        "id": "campaign_elcode_one_module",
+        "name": "One module at a time",
+        "objective": "obj_elcode_o2",
+        "key_message": "msg_elcode_m5",
+        "pillars": ["pillar_elcode_p2"],
+        "audience": ["seg_elcode_a"],
+        "cta": "cta_elcode_cta3",
+        "channels": ["linkedin", "instagram"],
+        "visual_theme": "Stacked modules with one orange tab.",
+        "status": "proposed"
+      },
+      {
+        "id": "campaign_elcode_meet_elco",
+        "name": "Meet Elco",
+        "objective": "obj_elcode_o5",
+        "key_message": "msg_elcode_m1",
+        "pillars": ["pillar_elcode_p3"],
+        "audience": ["seg_elcode_a", "seg_elcode_b", "seg_elcode_c"],
+        "cta": "cta_elcode_cta4",
+        "channels": ["linkedin", "instagram"],
+        "visual_theme": "Sparse linework showing connections.",
+        "status": "proposed"
+      },
+      {
+        "id": "campaign_elcode_bring_a_skill",
+        "name": "Bring a skill",
+        "objective": "obj_elcode_o3",
+        "key_message": "msg_elcode_m4",
+        "pillars": ["pillar_elcode_p4"],
+        "audience": ["seg_elcode_b"],
+        "cta": "cta_elcode_cta2",
+        "channels": ["linkedin", "instagram"],
+        "visual_theme": "Two intersecting sets of shapes.",
+        "status": "proposed"
+      },
+      {
+        "id": "campaign_elcode_build_together",
+        "name": "Build together",
+        "objective": "obj_elcode_o4",
+        "key_message": "msg_elcode_m5",
+        "pillars": ["pillar_elcode_p5"],
+        "audience": ["seg_elcode_c"],
+        "cta": "cta_elcode_cta5",
+        "channels": ["instagram"],
+        "visual_theme": "An orange path departing from a grid.",
+        "status": "proposed"
+      }
+    ],
+    "s7.pillars": [
+      {
+        "id": "pillar_elcode_p1",
+        "name": "Technology that fits the work",
+        "purpose": "Show why tools should adapt to the people who use them.",
+        "audiences": ["seg_elcode_a"],
+        "topics": ["Human-centred software", "Workflows before tools"],
+        "hooks": ["Where does your tool stop fitting the work?"],
+        "ctas": ["cta_elcode_cta1"],
+        "tone_variant": "Practical and inquisitive.",
+        "visual_treatment": "One workflow on an open grey field.",
+        "weight": 25,
+        "channels": ["linkedin", "instagram"]
+      },
+      {
+        "id": "pillar_elcode_p2",
+        "name": "EL-OS and modular software",
+        "purpose": "Explain modularity without promising ownership.",
+        "audiences": ["seg_elcode_a"],
+        "topics": ["Modular software and attractions"],
+        "hooks": ["What would you keep if you could replace just one piece?"],
+        "ctas": ["cta_elcode_cta3"],
+        "tone_variant": "Plain-spoken.",
+        "visual_treatment": "Stacked modules with one orange tab.",
+        "weight": 20,
+        "channels": ["linkedin", "instagram"]
+      },
+      {
+        "id": "pillar_elcode_p3",
+        "name": "The Network and Collaboration",
+        "purpose": "Show what people with different skills can make together.",
+        "audiences": ["seg_elcode_a", "seg_elcode_b", "seg_elcode_c"],
+        "topics": ["Multidisciplinary teams", "The Elco project-lead role"],
+        "hooks": ["What skills would it take to solve this together?"],
+        "ctas": ["cta_elcode_cta4"],
+        "tone_variant": "Collective and quietly confident.",
+        "visual_treatment": "Sparse linework showing connections.",
+        "weight": 25,
+        "channels": ["linkedin", "instagram"]
+      },
+      {
+        "id": "pillar_elcode_p4",
+        "name": "Talent and opportunity",
+        "purpose": "Help independent professionals see where their skills fit.",
+        "audiences": ["seg_elcode_b"],
+        "topics": ["Specialist skills", "Joining the network"],
+        "hooks": ["What could your speciality make possible alongside another?"],
+        "ctas": ["cta_elcode_cta2"],
+        "tone_variant": "Open and concrete.",
+        "visual_treatment": "Two intersecting sets of shapes.",
+        "weight": 15,
+        "channels": ["linkedin", "instagram"]
+      },
+      {
+        "id": "pillar_elcode_p5",
+        "name": "Build alternatives",
+        "purpose": "Make room for ideas outside the default.",
+        "audiences": ["seg_elcode_c"],
+        "topics": ["Creative projects", "Volunteer collaboration"],
+        "hooks": ["What if the default were only a starting point?"],
+        "ctas": ["cta_elcode_cta5"],
+        "tone_variant": "Thoughtful and slightly unconventional.",
+        "visual_treatment": "An orange path departing from a grid.",
+        "weight": 15,
+        "channels": ["instagram"]
+      }
+    ]
+  },
+  "fact_ledger": [
+    {
+      "fact_id": "fact_elcode_002",
+      "brand_id": "00000000-0000-4000-8000-000000000001",
+      "statement": "EL-OS gives clients software designed around their needs.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated",
+      "linked_fields": ["p.offer.items"]
+    },
+    {
+      "fact_id": "fact_elcode_005",
+      "brand_id": "00000000-0000-4000-8000-000000000001",
+      "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+      "type": "offer",
+      "source": "user_statement",
+      "status": "confirmed",
+      "public_use": "yes",
+      "support_level": "stated",
+      "linked_fields": ["p.offer.items"]
+    }
+  ],
+  "retrieval_candidates": {
+    "facts": [
+      {
+        "fact_id": "fact_elcode_002",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "statement": "EL-OS gives clients software designed around their needs.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": ["p.offer.items"]
+      },
+      {
+        "fact_id": "fact_elcode_005",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated",
+        "linked_fields": ["p.offer.items"]
+      }
+    ],
+    "passages": [
+      {
+        "passage_id": "passage_elcode_01",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "ElCode is a collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 profile"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_01"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_02",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The network assembles multidisciplinary teams for clients. EL-OS is software built around a client’s needs.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 offer"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_02"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_03",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Elco connects people and resources. The name refers to both the spider character and the project-lead role.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 glossary"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_03"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_04",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "EL-OS is described as modular, expandable custom software. That description does not establish licence or ownership terms.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 glossary"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_04"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_05",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Small businesses and independent entrepreneurs look for websites, custom software, automation and marketing strategy without building a large team.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_05"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_06",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Fragmented tools, generic software and several providers to coordinate make it harder to get digital work done.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_06"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_07",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Owners want a better digital presence, more control over technology and less time spent working around tools.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment A"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_07"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_08",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Independent professionals are invited to join the network.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment B"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_08"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_09",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Volunteer collaborators are invited to collaborate on projects.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 segment C"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_09"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_10",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The brand voice is curious, collaborative, inventive, independent, thoughtful, optimistic and slightly unconventional.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_10"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_11",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The collective voice makes complex ideas simple and demonstrates rather than exaggerates.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_11"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_12",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "“Build alternatives.” and “Connect people. Create possibilities.” are recurring phrases.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 voice"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_12"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_13",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "A client can access the capabilities of a multidisciplinary team without having to build one themselves.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 positioning"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_13"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_14",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Technology should adapt to people. People should own what they build. Talent deserves opportunity.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "2.8 positioning"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_14"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_15",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The Network and Collaboration is a pillar that can speak to small businesses and independent entrepreneurs.",
+        "source": {
+          "source_id": "src_elcode_doc12",
+          "source_revision_id": "src_elcode_doc12_r1",
+          "locator": "Appendix A"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_15"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_16",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The supplied package describes three identities: ElCode, Elco and EL-OS. It covers Instagram and LinkedIn.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.1 profile"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_16"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_17",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "The brand palette is described in words: grey, black, orange and white.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.1 palette"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_17"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_18",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "ElCode is the network name. Elco is a distinct name, not an alternate spelling of ElCode.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.2 naming"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_18"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_19",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "Transparent pricing is an untested hypothesis; the package supplies no pricing information.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.2 pricing"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_19"],
+        "instruction_like": false
+      },
+      {
+        "passage_id": "passage_elcode_20",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "text": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "source": {
+          "source_id": "src_elcode_doc13",
+          "source_revision_id": "src_elcode_doc13_r1",
+          "locator": "15.4 F-005"
+        },
+        "language": "en",
+        "evidence_ids": ["ev_elcode_20"],
+        "instruction_like": false
+      }
+    ],
+    "photos": [
+      {
+        "asset_id": "asset_elcode_photo_01",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_01_r1",
+        "description": "Blank cards linked by orange thread on a grey worktable.",
+        "mood": ["precise"],
+        "tags": ["network"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_02",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_02_r1",
+        "description": "Two consenting collaborators reviewing blank-backed sketches at a white wall.",
+        "mood": ["collaborative"],
+        "tags": ["workshop"],
+        "flags": ["people"],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_03",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_03_r1",
+        "description": "Three grey paper shapes joined by one orange tab.",
+        "mood": ["inventive"],
+        "tags": ["modularity"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_04",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_04_r1",
+        "description": "Laptop turned away from the camera beside a clean sketchbook.",
+        "mood": ["practical"],
+        "tags": ["process"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_05",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_05_r1",
+        "description": "Frosted window light across an unmarked drafting surface.",
+        "mood": ["quiet"],
+        "tags": ["background"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_06",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_06_r1",
+        "description": "Orange clips arranged around a single white card on charcoal felt.",
+        "mood": ["curious"],
+        "tags": ["network"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_07",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_07_r1",
+        "description": "Wood cubes in a staggered stack with one open slot.",
+        "mood": ["precise"],
+        "tags": ["modularity"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_08",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_08_r1",
+        "description": "A consenting collaborator places a square on a tabletop workflow.",
+        "mood": ["focused"],
+        "tags": ["workshop"],
+        "flags": ["people"],
+        "people_consent": "yes"
+      },
+      {
+        "asset_id": "asset_elcode_photo_09",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_09_r1",
+        "description": "White paper folded into an accordion against a matte black surface.",
+        "mood": ["inventive"],
+        "tags": ["systems"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_10",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_10_r1",
+        "description": "A close crop of an orange seam joining two panels of felt.",
+        "mood": ["quiet"],
+        "tags": ["texture"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_11",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_11_r1",
+        "description": "Empty stools curved around a shared desk by a tall window.",
+        "mood": ["collaborative"],
+        "tags": ["workspace"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_12",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_12_r1",
+        "description": "Loose orange cord crossing a blank grid of squares on a pinboard.",
+        "mood": ["curious"],
+        "tags": ["workflow"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_13",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_13_r1",
+        "description": "Two pencils pointing at the same blank square on white paper.",
+        "mood": ["focused"],
+        "tags": ["collaboration"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_14",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_14_r1",
+        "description": "Movable paper tiles beside a plain orange ruler.",
+        "mood": ["precise"],
+        "tags": ["prototype"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_15",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_15_r1",
+        "description": "Soft shadows of interlocking brackets on a concrete wall.",
+        "mood": ["quiet"],
+        "tags": ["background"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_16",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_16_r1",
+        "description": "Clean whiteboard with four unlabelled nodes in orange marker.",
+        "mood": ["methodical"],
+        "tags": ["network"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_17",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_17_r1",
+        "description": "Empty meeting chairs by a table of scattered cards.",
+        "mood": ["open"],
+        "tags": ["workspace"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_18",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_18_r1",
+        "description": "Orange tracing paper layered over a grey grid.",
+        "mood": ["inventive"],
+        "tags": ["iteration"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_19",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_19_r1",
+        "description": "An unbranded grey case split into removable compartments.",
+        "mood": ["practical"],
+        "tags": ["modularity"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_photo_20",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "photo",
+        "source_revision_id": "src_elcode_photo_20_r1",
+        "description": "Plain dark sketchbook half-open on a sunlit studio shelf.",
+        "mood": ["thoughtful"],
+        "tags": ["process"],
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ],
+    "logos": [
+      {
+        "asset_id": "asset_elcode_logo",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_r1",
+        "description": "Black ElCode wordmark with an orange connector.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_reversed",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_reversed_r1",
+        "description": "White ElCode wordmark for dark backgrounds.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_elco",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_elco_r1",
+        "description": "Elco spider character mark with fine line legs.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      },
+      {
+        "asset_id": "asset_elcode_logo_el_os",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "kind": "logo",
+        "source_revision_id": "src_elcode_logo_el_os_r1",
+        "description": "Black EL-OS wordmark with a modular symbol.",
+        "flags": [],
+        "people_consent": "not_applicable"
+      }
+    ]
+  },
+  "exemplars": [],
+  "recent_posts": [
+    {
+      "post_id": "post_elcode_recent_1",
+      "date": "2026-11-17",
+      "platform": "linkedin",
+      "pillar_id": "pillar_elcode_p1",
+      "hook_style": "direct",
+      "first_line": "Start from the work people actually do.",
+      "visual_description": "One workflow on a grey field."
+    },
+    {
+      "post_id": "post_elcode_recent_2",
+      "date": "2026-11-15",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p3",
+      "hook_style": "question",
+      "first_line": "Who needs to be in the room for this problem?",
+      "visual_description": "Three nodes feeding a shared square."
+    },
+    {
+      "post_id": "post_elcode_recent_3",
+      "date": "2026-11-13",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p2",
+      "hook_style": "direct",
+      "first_line": "Change a piece without starting with a blank page.",
+      "visual_description": "Three blocks and an orange tab."
+    },
+    {
+      "post_id": "post_elcode_recent_4",
+      "date": "2026-11-11",
+      "platform": "linkedin",
+      "pillar_id": "pillar_elcode_p4",
+      "hook_style": "story",
+      "first_line": "A good handover starts before the handover meeting.",
+      "visual_description": "Two weighted lines meeting."
+    },
+    {
+      "post_id": "post_elcode_recent_5",
+      "date": "2026-11-09",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p5",
+      "hook_style": "contrarian",
+      "first_line": "The default is not a requirement.",
+      "visual_description": "One orange route off a grid."
+    },
+    {
+      "post_id": "post_elcode_recent_6",
+      "date": "2026-11-07",
+      "platform": "linkedin",
+      "pillar_id": "pillar_elcode_p3",
+      "hook_style": "direct",
+      "first_line": "A project lead connects the work as well as the people.",
+      "visual_description": "Elco at the centre of a diagram."
+    },
+    {
+      "post_id": "post_elcode_recent_7",
+      "date": "2026-11-05",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p1",
+      "hook_style": "question",
+      "first_line": "Where do you step outside the tool to get the job done?",
+      "visual_description": "Blank cards beside a laptop."
+    },
+    {
+      "post_id": "post_elcode_recent_8",
+      "date": "2026-11-03",
+      "platform": "linkedin",
+      "pillar_id": "pillar_elcode_p2",
+      "hook_style": "story",
+      "first_line": "Imagine the handoff between an order and the work it starts.",
+      "visual_description": "A row of movable workflow cards."
+    },
+    {
+      "post_id": "post_elcode_recent_9",
+      "date": "2026-11-01",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p5",
+      "hook_style": "direct",
+      "first_line": "Leave one space on the plan for a different idea.",
+      "visual_description": "An open slot in a set of blocks."
+    },
+    {
+      "post_id": "post_elcode_recent_10",
+      "date": "2026-10-30",
+      "platform": "instagram",
+      "pillar_id": "pillar_elcode_p4",
+      "hook_style": "question",
+      "first_line": "What skill would you bring to a team that is just forming?",
+      "visual_description": "Two sketches on one worktable."
+    }
+  ],
+  "voice_anchors": {
+    "golden": [],
+    "off_brand": []
+  },
+  "template_catalogue_version": "templates_elcode_v1",
+  "missing_context": [
+    "s3.segments[1].pains",
+    "s3.segments[2].pains",
+    "s4.offers",
+    "s5.samples.golden",
+    "s5.samples.offbrand",
+    "s5.vocab.banned",
+    "s6.colours[0].hex",
+    "s6.colours[1].hex",
+    "s6.colours[2].hex",
+    "s6.colours[3].hex",
+    "s7.pillars[1].topics"
+  ],
+  "proposed_keys": [
+    "p.constraints.competitor_policy",
+    "p.constraints.people_privacy",
+    "p.offer.items[0].status",
+    "p.offer.items[1].status",
+    "recent_posts",
+    "retrieval_candidates.logos",
+    "retrieval_candidates.photos",
+    "s3.segments[1].motivations",
+    "s3.segments[1].needs",
+    "s3.segments[1].priority",
+    "s3.segments[2].motivations",
+    "s3.segments[2].needs",
+    "s3.segments[2].priority",
+    "s4.competitive_framing",
+    "s4.ctas[0].audience",
+    "s4.ctas[0].priority",
+    "s4.ctas[1].audience",
+    "s4.ctas[1].priority",
+    "s4.ctas[2].audience",
+    "s4.ctas[2].priority",
+    "s4.ctas[3].audience",
+    "s4.ctas[3].priority",
+    "s4.ctas[4]",
+    "s4.ctas[5]",
+    "s4.ctas[6]",
+    "s4.objectives[1]",
+    "s4.objectives[2]",
+    "s4.objectives[3]",
+    "s4.objectives[4]",
+    "s4.objectives[5]",
+    "s4.objectives[6]",
+    "s4.promise",
+    "s5.cta.library",
+    "s5.hashtags",
+    "s5.hooks.library",
+    "s5.hooks.styles",
+    "s5.language.variety",
+    "s5.length.per_channel",
+    "s5.style.emoji",
+    "s5.style.structure",
+    "s5.tone.by_channel",
+    "s5.tone.dials",
+    "s5.topics.avoid",
+    "s6.ai.allowed_subjects",
+    "s6.ai.forbidden_motifs",
+    "s6.ai.palette_strictness",
+    "s6.characters",
+    "s6.colour_rules",
+    "s6.colours[0].role",
+    "s6.colours[1].role",
+    "s6.colours[2].role",
+    "s6.colours[3].role",
+    "s6.fonts",
+    "s6.graphic_elements",
+    "s6.imagery.details",
+    "s6.imagery.people",
+    "s6.imagery.style",
+    "s6.layout.grid",
+    "s6.layout.hierarchy",
+    "s6.layout.logo_position",
+    "s6.logo_rules",
+    "s6.logos",
+    "s6.mood.anti",
+    "s6.mood.words",
+    "s6.photo_library",
+    "s6.pillar_visuals",
+    "s7.pillars[0].audiences",
+    "s7.pillars[0].channels",
+    "s7.pillars[0].ctas",
+    "s7.pillars[0].hooks",
+    "s7.pillars[0].name",
+    "s7.pillars[0].purpose",
+    "s7.pillars[0].tone_variant",
+    "s7.pillars[0].topics",
+    "s7.pillars[0].visual_treatment",
+    "s7.pillars[0].weight",
+    "s7.pillars[1].audiences",
+    "s7.pillars[1].channels",
+    "s7.pillars[1].ctas",
+    "s7.pillars[1].hooks",
+    "s7.pillars[1].name",
+    "s7.pillars[1].purpose",
+    "s7.pillars[1].tone_variant",
+    "s7.pillars[1].visual_treatment",
+    "s7.pillars[1].weight",
+    "s7.pillars[2].audiences",
+    "s7.pillars[2].channels",
+    "s7.pillars[2].ctas",
+    "s7.pillars[2].hooks",
+    "s7.pillars[2].tone_variant",
+    "s7.pillars[2].topics",
+    "s7.pillars[2].visual_treatment",
+    "s7.pillars[2].weight",
+    "s7.pillars[3]",
+    "s7.pillars[4]"
+  ],
+  "learned_rules": [],
+  "content_hash": "7b020b52ccdc5f08f7cd8fab59b9ebee125b8e675ee22cc3fec0fb3b4dcd282a",
+  "snapshot_id": "00000000-0000-4000-8000-000000000011"
+}

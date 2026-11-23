@@ -86,7 +86,7 @@ def test_write_alt_text(case: str, script: tuple[str, ...]) -> None:
         with pytest.raises(V4Error) as exc:
             asyncio.run(invoke)
         assert exc.value.code == (
-            "unsupported_language" if case == "non-english" else "invalid_input"
+            "unsupported_language" if case == "non-english" else "invalid_request"
         )
         assert not vision.calls
         return

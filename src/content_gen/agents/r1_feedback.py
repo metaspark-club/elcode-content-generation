@@ -3,7 +3,7 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, cast
 
 from content_gen.contracts.generated.internal.r1_feedback_output_schema import (
     R1FeedbackInterpreterModelOutput,
@@ -12,7 +12,7 @@ from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
-from content_gen.prompts.blocks.core import mapping
+from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import StructuredOutputError, call_structured
 from content_gen.prompts.untrusted import wrap_untrusted
@@ -39,6 +39,21 @@ class FeedbackInput:
     caption: str
     language: str
 
+    @classmethod
+    def from_request(cls, data: Mapping[str, object]) -> "FeedbackInput":
+        return cls(
+            comment=str(data["comment"]),
+            gate=cast(Literal["caption", "canvas"], data["gate"]),
+            remember_ticked=data["remember_ticked"] is True,
+            design_summary=tuple(records(data["design_summary"])),
+            recent_diff=tuple(records(data["recent_diff"])),
+            caption=str(data["caption"]),
+            language=str(data["language"]),
+        )
+
+    def allows_remember(self) -> bool:
+        return self.remember_ticked or bool(_CUE.search(self.comment))
+
 
 @dataclass(frozen=True)
 class R1Result:
@@ -51,7 +66,7 @@ class R1Result:
 
 class R1Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "invalid_input"], message: str
+        self, code: Literal["unsupported_language", "invalid_request"], message: str
     ) -> None:
         self.code = code
         self.message = message
@@ -83,7 +98,7 @@ async def interpret_feedback(
     if inp.language != "en":
         raise R1Error("unsupported_language", "Only English is supported")
     if not inp.comment.strip():
-        raise R1Error("invalid_input", "Feedback requires a nonblank comment")
+        raise R1Error("invalid_request", "Feedback requires a nonblank comment")
     prompt = prompts.resolve("revision.feedback_interpreter@1.0.0")
     layers = "\n".join(_layer(row) for row in inp.design_summary)
     diff = "\n".join(
@@ -111,7 +126,7 @@ async def interpret_feedback(
             output_schema=_SCHEMA,
         )
     except ContextBudgetError as exc:
-        raise R1Error("invalid_input", "Feedback exceeds the context budget") from exc
+        raise R1Error("invalid_request", "Feedback exceeds the context budget") from exc
 
     def check(value: dict[str, object]) -> list[str]:
         errors = routing_errors(value, inp)
@@ -135,7 +150,7 @@ async def interpret_feedback(
     except StructuredOutputError as exc:
         return R1Result(fallback_routing(inp.comment), None, True, (_WARNING,), exc.attempts)
     routing = result.value
-    if not inp.remember_ticked and routing["scope"] == "remember" and not _CUE.search(inp.comment):
+    if routing["scope"] == "remember" and not inp.allows_remember():
         routing["scope"] = "this_post"
     routing["remember"] = routing["scope"] == "remember"
     patch = resolve_patch(routing, inp.design_summary) if routing["target"] == "parameter" else None

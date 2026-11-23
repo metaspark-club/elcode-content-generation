@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-passage.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotPassage",
+  "description": "An eligible retrieved passage from a pinned source revision.\nSemantic rule: brand_id equals the snapshot's brand_id; a consumer drops and logs any item whose brand_id differs.",
+  "type": "object",
+  "properties": {
+    "passage_id": {
+      "$ref": "content-id.json"
+    },
+    "brand_id": {
+      "$ref": "uuid.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "$ref": "context-snapshot-source-locator.json"
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "evidence_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "instruction_like": {
+      "const": false
+    }
+  },
+  "required": ["passage_id", "brand_id", "text", "source", "language", "instruction_like"],
+  "additionalProperties": false
+}

@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0",
-  "brand_id": "brand_elcode",
+  "schema_version": 1,
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
   "language": "en",
   "package_version": 2,
   "fields": {
@@ -249,7 +249,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_005",
@@ -258,7 +259,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     }
   ],
   "retrieval_candidates": {
@@ -270,7 +272,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ],
     "passages": [],
@@ -282,7 +285,8 @@
         "source_revision_id": "src_elcode_logo_r1",
         "description": "Black ElCode wordmark.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ]
   },
@@ -360,5 +364,6 @@
     "s4.offers"
   ],
   "learned_rules": [],
-  "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+  "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380"
 }

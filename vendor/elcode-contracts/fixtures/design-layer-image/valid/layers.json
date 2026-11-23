@@ -1,0 +1,24 @@
+{
+  "id": "layer_bg",
+  "type": "image",
+  "role": "background",
+  "bbox": {
+    "x": 0,
+    "y": 0,
+    "w": 1080,
+    "h": 1350
+  },
+  "props": {
+    "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+    "fit": "cover",
+    "opacity": 1
+  },
+  "last_changed_by": "ai",
+  "provenance": {
+    "node": "image",
+    "model": "fixture-image",
+    "seed": 41,
+    "prompt": "generate_visual_draft.v1@0.1.0",
+    "bundle_version": 2
+  }
+}

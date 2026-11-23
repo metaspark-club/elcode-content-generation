@@ -1,0 +1,14 @@
+{
+  "candidate": "A1",
+  "claims": [
+    {
+      "span": "We assemble and coordinate a multidisciplinary team for you.",
+      "type": "offer",
+      "verdict": "supported",
+      "fact_id": "fact_elcode_005",
+      "fix": "keep",
+      "suggested_rewrite": null
+    }
+  ],
+  "pass": true
+}

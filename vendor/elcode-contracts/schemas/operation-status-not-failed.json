@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-status-not-failed.json",
+  "x-schema-version": 2,
+  "title": "OperationStatusNotFailed",
+  "description": "Operation status in any state except failed. Never carries an error.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation_id", "request_id", "state"],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this envelope.",
+      "const": 2
+    },
+    "operation_id": {
+      "$ref": "operation-id.json"
+    },
+    "request_id": {
+      "$ref": "uuid.json"
+    },
+    "state": {
+      "title": "NotFailedState",
+      "description": "Every operation state except failed.",
+      "type": "string",
+      "enum": ["queued", "running", "succeeded", "cancelled"]
+    },
+    "progress_percent": {
+      "description": "Optional progress while running.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "stage": {
+      "description": "Optional name of the pipeline step, in snake_case, for example strategist, checking_claims or generating_background. Content pipelines loop, so a stage is more honest than a percentage alone. Consumers may ignore it.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    }
+  }
+}

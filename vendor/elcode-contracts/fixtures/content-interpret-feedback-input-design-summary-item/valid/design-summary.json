@@ -1,0 +1,20 @@
+{
+  "layer_id": "layer_headline",
+  "role": "headline",
+  "type": "text",
+  "bbox": {
+    "x": 100,
+    "y": 140,
+    "w": 875,
+    "h": 190
+  },
+  "props": {
+    "text": "Need different skills for one project?",
+    "font_family": "Inter",
+    "font_weight": 600,
+    "font_size": 58,
+    "colour": "#161616",
+    "align": "left",
+    "opacity": 1
+  }
+}

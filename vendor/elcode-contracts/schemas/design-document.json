@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-document.json",
+  "x-schema-version": 1,
+  "title": "DesignDocument",
+  "description": "PROVISIONAL — Editable 1080 × 1350 draft from diagram 03; layers run back to front and use asset IDs, not URLs. It mirrors the app’s design format; the app team owns its final shape. Semantic rule: There must be exactly one background layer, and it must be the first layer.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "post_id": {
+      "$ref": "content-id.json"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "canvas": {
+      "$ref": "design-canvas.json"
+    },
+    "tokens_ref": {
+      "$ref": "content-id.json"
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "$ref": "design-layer.json"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "post_id",
+    "version",
+    "language",
+    "canvas",
+    "tokens_ref",
+    "layers"
+  ],
+  "additionalProperties": false
+}

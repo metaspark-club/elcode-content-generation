@@ -1,0 +1,13 @@
+{
+  "platform": "instagram",
+  "segment_id": "A",
+  "pillar_id": "p3",
+  "objective_id": "O1",
+  "prices": [
+    {
+      "item": "Discovery workshop",
+      "amount": 1500.5,
+      "currency": "EGP"
+    }
+  ]
+}

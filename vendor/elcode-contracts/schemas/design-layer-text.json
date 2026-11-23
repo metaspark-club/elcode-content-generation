@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-layer-text.json",
+  "x-schema-version": 1,
+  "title": "DesignLayerText",
+  "description": "An editable image, text or shape layer in a design.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "type": {
+      "const": "text"
+    },
+    "role": {
+      "enum": ["headline", "subhead", "cta", "tag", "disclaimer"]
+    },
+    "bbox": {
+      "$ref": "design-bbox.json"
+    },
+    "props": {
+      "$ref": "design-text-props.json"
+    },
+    "last_changed_by": {
+      "enum": ["ai", "user", "system"]
+    },
+    "provenance": {
+      "$ref": "design-layer-provenance.json"
+    }
+  },
+  "required": ["id", "type", "role", "bbox", "props", "last_changed_by", "provenance"],
+  "additionalProperties": false
+}

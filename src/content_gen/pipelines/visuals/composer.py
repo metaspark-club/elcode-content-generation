@@ -7,7 +7,6 @@ from math import floor
 from typing import Literal, TypedDict
 
 from content_gen.agents.v0_checks import _lines
-from content_gen.contracts import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import (
     Bbox,
     PosterTemplate,
@@ -15,6 +14,8 @@ from content_gen.contracts.generated.internal.poster_template_schema import (
 )
 from content_gen.pipelines.visuals.templates import CHAR_WIDTH_EM
 from content_gen.prompts.blocks.core import mapping, records, sequence
+
+from .design import validate_design
 
 
 @dataclass(frozen=True)
@@ -365,7 +366,7 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         raise ComposeError(f"Template {template.template_id} produces duplicate layer ids.")
 
     document: dict[str, object] = {
-        "schema_version": "0.1.0",
+        "schema_version": 1,
         "post_id": inp.post_id,
         "version": inp.version,
         "language": inp.language,
@@ -378,5 +379,5 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         "tokens_ref": f"pkg_{brand_id}_v{bundle_version}",
         "layers": layers,
     }
-    validate_payload("schemas/design_document.schema.json", document)
+    validate_design(document)
     return ComposeResult(document, tuple(warnings))

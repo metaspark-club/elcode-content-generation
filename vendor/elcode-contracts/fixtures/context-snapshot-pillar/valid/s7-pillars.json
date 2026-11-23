@@ -1,0 +1,13 @@
+{
+  "id": "pillar_elcode_p1",
+  "name": "Technology that fits the work",
+  "purpose": "Show why tools should adapt to the people who use them.",
+  "audiences": ["seg_elcode_a"],
+  "topics": ["Human-centred software", "Workflows before tools"],
+  "hooks": ["Where does your tool stop fitting the work?"],
+  "ctas": ["cta_elcode_cta1"],
+  "tone_variant": "Practical and inquisitive.",
+  "visual_treatment": "One workflow on an open grey field.",
+  "weight": 25,
+  "channels": ["linkedin", "instagram"]
+}

@@ -6,6 +6,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import cast
+from uuid import uuid4
 
 import pytest
 
@@ -120,10 +121,10 @@ def user_messages(model: FakeLLM, prompt_id: str) -> list[str]:
         Row("over-max-chars", ("long", "good")),
         Row("duplicate-options", ("duplicate", "good")),
         Row("lint-retry", ("lint", "good")),
-        Row("lint-exhausted", ("lint", "lint"), (), "output_invalid"),
+        Row("lint-exhausted", ("lint", "lint"), (), "invalid_output"),
         Row("claim-retry", ("claim", "good"), ("fail", "pass")),
-        Row("claim-exhausted", ("claim", "claim"), ("fail", "fail"), "output_invalid"),
-        Row("current-text-missing", (), (), "invalid_input"),
+        Row("claim-exhausted", ("claim", "claim"), ("fail", "fail"), "invalid_output"),
+        Row("current-text-missing", (), (), "invalid_request"),
         Row("unsupported-language", (), (), "unsupported_language"),
         Row("injection-comment"),
         Row("cancel", ("good",), ()),
@@ -133,10 +134,10 @@ def user_messages(model: FakeLLM, prompt_id: str) -> list[str]:
 def test_rewrite_caption_field(row: Row) -> None:
     """Doc 12 C8 / #67: show only field-sized rewrites that pass lint and audit in context."""
     from content_gen.pipelines.rewrite_field import RewriteDeps, run_rewrite_caption_field
+    from tests.e2e.caption_scripts import pin_snapshot
 
     snapshot = load_fixture("context_snapshot/elcode_full.json")
     request = load_fixture("rewrite_caption_field/happy_path.request.json")
-    request.update(package_version_id="pkg_elcode_v3", snapshot_id="snapshot_elcode_full")
     inp = cast(dict[str, object], request["input"])
     inp.update(
         caption=str(inp["current_text"]) + BODY, max_chars=LIMIT, comment="Use direct language."
@@ -149,7 +150,9 @@ def test_rewrite_caption_field(row: Row) -> None:
             layer_id="headline",
             current_text="A new project",
         )
-        request["design_revision_id"] = "design_elcode_r1"
+        cast(list[dict[str, object]], request["depends_on"]).append(
+            {"record_type": "design_revision", "record_id": str(uuid4()), "revision": 1}
+        )
     elif row.name == "current-text-missing":
         inp["current_text"] = "A hook that is not in the caption."
     elif row.name == "unsupported-language":
@@ -161,15 +164,9 @@ def test_rewrite_caption_field(row: Row) -> None:
     expected = BLOOM_TEXTS if bloom else TEXTS
     if bloom:
         snapshot = load_fixture("context_snapshot/bloom_bakery_full.json")
-        request.update(
-            brand_id=snapshot["brand_id"],
-            package_version_id="pkg_bloom_v1",
-            caption_revision_id="cap_bloom_r1",
-            snapshot_id="snapshot_bloom_full",
-            request_id="req_bloom_rewrite",
-        )
         body = BOX if body_claim else "Bring something to the table."
         inp.update(current_text="Hungry for brunch?", caption="Hungry for brunch?\n\n" + body)
+    pin_snapshot(request, snapshot)
     script = {
         C8: [draft(kind, expected) for kind in row.drafts],
         C6: [audit(kind, expected, body_claim) for kind in row.audits],
@@ -224,7 +221,9 @@ def test_rewrite_caption_field(row: Row) -> None:
         assert result.status == "ready"
         output = result.output
         assert output is not None
-        validate_output("rewrite_caption_field", output)  # Three passing lints and matching audits.
+        validate_output(
+            "rewrite_caption_field", result.to_outcome().output
+        )  # Three passing lints and matching audits.
         options = records(output["options"])
         texts = tuple(str(option["text"]) for option in options)
         assert texts == expected

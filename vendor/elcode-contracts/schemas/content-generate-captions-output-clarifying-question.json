@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-output-clarifying-question.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsOutputClarifyingQuestion",
+  "description": "Caption generation paused to ask the user a clarifying question.",
+  "type": "object",
+  "properties": {
+    "intent": {
+      "$ref": "content-generate-captions-clarifying-intent.json"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": ["intent", "warnings", "needs_input", "injection_suspected"],
+  "additionalProperties": false
+}

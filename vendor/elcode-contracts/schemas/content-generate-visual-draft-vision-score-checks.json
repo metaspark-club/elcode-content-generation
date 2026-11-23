@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-vision-score-checks.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftVisionScoreChecks",
+  "description": "Quality and safety checks for a draft background.",
+  "type": "object",
+  "properties": {
+    "baked_text": {
+      "$ref": "content-generate-visual-draft-vision-score-checks-baked-text.json"
+    },
+    "calm_regions_clear": {
+      "$ref": "content-generate-visual-draft-vision-score-checks-calm-regions-clear.json"
+    },
+    "palette_adherence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "mood_match": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "clutter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "artifacts": {
+      "$ref": "content-generate-visual-draft-vision-score-checks-artifacts.json"
+    },
+    "forbidden_motif": {
+      "$ref": "content-generate-visual-draft-vision-score-checks-forbidden-motif.json"
+    },
+    "subject_clash": {
+      "$ref": "content-generate-visual-draft-vision-score-checks-subject-clash.json"
+    }
+  },
+  "required": [
+    "baked_text",
+    "calm_regions_clear",
+    "palette_adherence",
+    "mood_match",
+    "clutter",
+    "artifacts",
+    "forbidden_motif",
+    "subject_clash"
+  ],
+  "additionalProperties": false
+}

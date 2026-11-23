@@ -1,0 +1,7 @@
+{
+  "node": "image_generation",
+  "prompt": null,
+  "model": "image-main-2026-11",
+  "output_schema": null,
+  "attempts": 1
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-recent-post.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotRecentPost",
+  "description": "A recent post used to avoid repetition.",
+  "type": "object",
+  "properties": {
+    "post_id": {
+      "$ref": "content-id.json"
+    },
+    "date": {
+      "$ref": "content-date.json"
+    },
+    "platform": {
+      "$ref": "content-platform.json"
+    },
+    "pillar_id": {
+      "$ref": "content-id.json"
+    },
+    "hook_style": {
+      "$ref": "context-snapshot-hook-style.json"
+    },
+    "first_line": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visual_description": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["post_id", "date", "platform", "pillar_id", "hook_style", "first_line"],
+  "additionalProperties": false
+}

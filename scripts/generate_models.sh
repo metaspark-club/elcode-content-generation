@@ -9,8 +9,7 @@ OUTPUT="src/content_gen/contracts/generated"
 # Leave committed output untouched unless generation and formatting both succeed.
 TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT
-# JSON Schema numbers accept integers too. Preserve their JSON representation in
-# editable layer props/patches instead of coercing e.g. font_size: 64 to 64.0.
+# Preserve the submitted JSON representation of numbers in feedback patches.
 uv run datamodel-codegen \
   --input "$SCHEMA_INPUT" \
   --input-file-type jsonschema \
@@ -31,10 +30,6 @@ uv run datamodel-codegen \
   --read-format-as-annotation \
   --use-tuple-for-closed-arrays \
   --type-overrides '{
-    "TextProps.font_size": "int | float",
-    "TextProps.opacity": "int | float",
-    "ImageProps.opacity": "int | float",
-    "ShapeProps.opacity": "int | float",
     "Set.font_size": "int | float | None",
     "Set.opacity": "int | float | None"
   }' \

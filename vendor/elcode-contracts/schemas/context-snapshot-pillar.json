@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-pillar.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotPillar",
+  "description": "A content pillar in the brand strategy package.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audiences": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "ctas": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "tone_variant": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visual_treatment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "proof_needed": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "weight": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "$ref": "content-platform.json"
+      }
+    },
+    "cadence_type": {
+      "enum": ["evergreen", "seasonal"]
+    },
+    "success_metric": {
+      "type": "string",
+      "minLength": 1
+    },
+    "do_dont": {
+      "type": "string",
+      "minLength": 1
+    },
+    "examples": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    }
+  },
+  "required": ["id", "name"],
+  "additionalProperties": false
+}

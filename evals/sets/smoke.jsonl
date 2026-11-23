@@ -1,6 +1,6 @@
-{"id":"generate_captions_happy_path","operation_type":"generate_captions","request_fixture":"generate_captions/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
-{"id":"rewrite_caption_field_happy_path","operation_type":"rewrite_caption_field","request_fixture":"rewrite_caption_field/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
-{"id":"clarify_happy_path","operation_type":"clarify","request_fixture":"clarify/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
-{"id":"generate_visual_draft_happy_path","operation_type":"generate_visual_draft","request_fixture":"generate_visual_draft/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
-{"id":"regenerate_background_happy_path","operation_type":"regenerate_background","request_fixture":"regenerate_background/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
-{"id":"interpret_feedback_happy_path","operation_type":"interpret_feedback","request_fixture":"interpret_feedback/happy_path","expect":{"status":"succeeded","warnings_include":[]},"tags":["smoke"]}
+{"id":"generate_captions_happy_path","operation_type":"content.generate_captions","request_fixture":"generate_captions/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}
+{"id":"rewrite_caption_field_happy_path","operation_type":"content.rewrite_caption_field","request_fixture":"rewrite_caption_field/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}
+{"id":"clarify_happy_path","operation_type":"content.clarify","request_fixture":"clarify/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}
+{"id":"generate_visual_draft_happy_path","operation_type":"content.generate_visual_draft","request_fixture":"generate_visual_draft/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}
+{"id":"regenerate_background_happy_path","operation_type":"content.regenerate_background","request_fixture":"regenerate_background/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}
+{"id":"interpret_feedback_happy_path","operation_type":"content.interpret_feedback","request_fixture":"interpret_feedback/happy_path","expect":{"warnings_include":[],"state":"succeeded"},"tags":["smoke"]}

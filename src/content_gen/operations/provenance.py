@@ -14,7 +14,9 @@ from time import monotonic
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from content_gen import __version__
 from content_gen.operations.models import utc_now
+from content_gen.operations.snapshot import snapshot_provenance
 from content_gen.ports.model import (
     ChatMessage,
     ImageInput,
@@ -24,10 +26,10 @@ from content_gen.ports.model import (
     ModelResponse,
     VisionModelPort,
 )
+from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
 logger = logging.getLogger(__name__)
-_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,11 +54,13 @@ class LlmCallRecord:
     content_hash: str | None = None
     created_at: datetime = field(default_factory=utc_now)
     call_key: UUID = field(default_factory=uuid4)
+    output_schema: str | None = None
 
     def metadata(self) -> dict[str, object]:
         """Fields shared by the JSON event and the database row (besides timestamps)."""
         data: dict[str, object] = asdict(self)
         del data["created_at"]
+        del data["output_schema"]
         return data
 
 
@@ -81,7 +85,6 @@ class _ImageNode:
     node: str
     prompt_ref: str
     model_name: str
-    seed: int
 
 
 class ProvenanceRecorder:
@@ -92,21 +95,11 @@ class ProvenanceRecorder:
     ) -> None:
         self._operation_id = operation_id
         self._sink = sink
-        self._snapshot: dict[str, object] = {}
-        context = request.get("context")
-        if isinstance(context, Mapping):
-            self.pin_snapshot(context.get("package_version"), context.get("content_hash"))
+        self._snapshot = mapping(mapping(request.get("input")).get("snapshot"))
         self._active_call: ContextVar[UUID | None] = ContextVar("logical_call", default=None)
         self._pending: dict[UUID, list[LlmCallRecord]] = {}
         self._unwritten: dict[UUID, list[LlmCallRecord]] = {}
-        self._validated: list[LlmCallRecord | _ImageNode] = []
-
-    def pin_snapshot(self, version: object, content_hash: object) -> None:
-        """Pin resolved snapshot metadata before the first call (inline pins win)."""
-        if isinstance(version, int) and not isinstance(version, bool) and version >= 1:
-            self._snapshot.setdefault("bundle_version", version)
-        if isinstance(content_hash, str) and _HASH.fullmatch(content_hash):
-            self._snapshot.setdefault("content_hash", content_hash)
+        self._calls: list[LlmCallRecord | _ImageNode] = []
 
     @asynccontextmanager
     async def logical_call(self) -> AsyncIterator[None]:
@@ -120,6 +113,7 @@ class ProvenanceRecorder:
             self._active_call.reset(token)
             pending = self._pending.pop(call_id)
             if pending:
+                self._calls.append(pending[-1])
                 self._unwritten[call_id] = pending
                 for row in pending:
                     logger.info(
@@ -152,7 +146,7 @@ class ProvenanceRecorder:
                 row = replace(row, attempt=last.attempt + 1)
                 pending[:] = [replace(prior, schema_failures=1) for prior in pending]
                 row = replace(row, schema_failures=1)
-        version = self._snapshot.get("bundle_version")
+        version = self._snapshot.get("package_version")
         content_hash = self._snapshot.get("content_hash")
         pending.append(
             replace(
@@ -171,8 +165,6 @@ class ProvenanceRecorder:
         succeeded = isinstance(result_or_error, StructuredResult)
         failures = result_or_error.attempts - int(succeeded)
         pending[:] = [replace(row, schema_failures=failures) for row in pending]
-        if succeeded:
-            self._validated.append(pending[-1])
 
     def record_image(self, node: str, prompt_ref: str, model: str, seed: int) -> None:
         """Append an image node to the result, never to the LLM-call sink."""
@@ -184,26 +176,44 @@ class ProvenanceRecorder:
             or not model
         ):
             raise ValueError("Invalid image node provenance")
-        self._validated.append(_ImageNode(node, prompt_ref, model, seed))
+        self._calls.append(_ImageNode(node, prompt_ref, model))
 
-    def result_provenance(self) -> dict[str, object]:
-        calls = self._validated
-        return {
-            "nodes": [
+    def result_provenance(
+        self,
+        supplied: Mapping[str, object] | None = None,
+        *,
+        output: Mapping[str, object] | None = None,
+    ) -> dict[str, object]:
+        supplied = supplied or {}
+        calls = self._calls
+        last = calls[-1] if calls else None
+        assets = records(mapping(output).get("generated_assets"))
+        image_seeds = list(
+            dict.fromkeys(
+                seed for asset in assets if isinstance(seed := asset.get("seed"), (int, float))
+            )
+        )
+        provenance: dict[str, object] = {
+            "pipeline_version": supplied.get("pipeline_version", __version__),
+            "prompt_version": last.prompt_ref if last else None,
+            "model": last.model_name if last else None,
+            "calls": [
                 {
                     "node": call.node,
                     "prompt": call.prompt_ref,
                     "model": call.model_name,
-                    "seed": call.seed,
+                    "output_schema": call.output_schema
+                    if isinstance(call, LlmCallRecord)
+                    else None,
+                    "attempts": call.attempt if isinstance(call, LlmCallRecord) else 1,
                 }
                 for call in calls
             ],
-            "models": list(dict.fromkeys(call.model_name for call in calls)),
-            "seeds": list(dict.fromkeys(call.seed for call in calls if call.seed is not None)),
+            "seeds": image_seeds,
         }
-
-    def snapshot_provenance(self) -> dict[str, object]:
-        return self._snapshot.copy()
+        if (snapshot := snapshot_provenance(self._snapshot)) is not None:
+            provenance["snapshot"] = snapshot
+        return provenance
 
     async def flush(self) -> None:
         """Retry only settled batches not acknowledged by the sink."""
@@ -276,6 +286,7 @@ class RecordingModelPort:
             agent=call.agent,
             node=self._node,
             prompt_ref=call.prompt_ref,
+            output_schema=call.output_schema,
             model_alias=call.model_alias,
             model_name=call.model_name,
             seed=call.seed,
@@ -304,7 +315,7 @@ class RecordingModelPort:
                 replace(
                     row,
                     status="error",
-                    error_code="timeout" if timed_out else "model_unavailable",
+                    error_code="timeout" if timed_out else "unavailable",
                     latency_ms=int((monotonic() - start) * 1000),
                 )
             )
@@ -358,6 +369,7 @@ class RecordingVisionModelPort:
             agent=call.agent,
             node=self._node,
             prompt_ref=call.prompt_ref,
+            output_schema=call.output_schema,
             model_alias=call.model_alias,
             model_name=call.model_name,
             seed=call.seed,
@@ -385,7 +397,7 @@ class RecordingVisionModelPort:
                 replace(
                     row,
                     status="error",
-                    error_code="timeout" if timed_out else "model_unavailable",
+                    error_code="timeout" if timed_out else "unavailable",
                     latency_ms=int((monotonic() - start) * 1000),
                 )
             )

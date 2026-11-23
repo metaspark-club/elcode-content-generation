@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "system-echo-input.json",
+  "x-schema-version": 1,
+  "title": "SystemEchoInput",
+  "description": "Input of system.echo, a harmless test operation used to check the whole pipeline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["message"],
+  "properties": {
+    "message": {
+      "description": "Text to echo back.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "mock_scenario": {
+      "description": "Test only. Tells the mock AI service how to behave; the real service ignores it.",
+      "type": "string",
+      "enum": [
+        "success",
+        "slow",
+        "submit_timeout",
+        "transient_error",
+        "permanent_failure",
+        "invalid_output",
+        "fabricated_content"
+      ]
+    }
+  }
+}

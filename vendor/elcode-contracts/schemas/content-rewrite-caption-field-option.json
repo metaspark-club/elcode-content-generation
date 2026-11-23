@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-rewrite-caption-field-option.json",
+  "x-schema-version": 1,
+  "title": "ContentRewriteCaptionFieldOption",
+  "description": "A proposed replacement for the caption field or poster text layer.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claims_used": {
+      "type": "array",
+      "items": {
+        "$ref": "content-claim-used.json"
+      }
+    },
+    "why": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+    }
+  },
+  "required": ["text", "claims_used", "why"],
+  "additionalProperties": false
+}

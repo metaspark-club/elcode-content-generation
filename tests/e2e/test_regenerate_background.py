@@ -13,7 +13,7 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
 
-from .caption_scripts import load_snapshot
+from .caption_scripts import load_snapshot, pin_snapshot
 from .caption_scripts import registries as shared_registries
 from .visual_scripts import (
     HEADLINE,
@@ -47,7 +47,7 @@ class Row:
 
 
 ROWS = (
-    Row("happy"),  # #78 / #16, #27, #142: editable text and logo survive a new background.
+    Row("happy"),  # #147: replace the shared fixture's background without changing other layers.
     Row("user-edits-kept", user_edit=True),  # #78 / doc 12 QA: never fix a user layer.
     Row("failure-keeps-background", fail=True),  # #78 / #31: preserve the entire document.
     Row("unknown-template", template=NOPE),  # #78 / #69: reject unknown design templates.
@@ -77,54 +77,57 @@ def _compose_input() -> dict[str, object]:
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#78: check the replacement, immutable user edits, and failure at the HTTP boundary."""
-    request = fixture_request("regenerate_background", row.name)
-    request["package_version_id"] = "pkg_elcode_v3"
-    document = _compose_input()
-    layers = cast(list[dict[str, object]], document["layers"])
-    headline = next(layer for layer in layers if layer["role"] == "headline")
-    if row.user_edit:
-        headline["last_changed_by"] = "user"
-        cast(dict[str, object], headline["props"]).update(colour="#F26A1B", font_size=70)
-    cast(dict[str, object], document["canvas"])["template"] = row.template
-    cast(dict[str, object], request["input"]).update(
-        design_document=document, constraint_text=CONSTRAINT
-    )
+    request = fixture_request("regenerate_background")
+    data = cast(dict[str, object], request["input"])
+    if row.name != "happy":
+        document = _compose_input()
+        layers = cast(list[dict[str, object]], document["layers"])
+        if row.user_edit:
+            headline = next(layer for layer in layers if layer["role"] == "headline")
+            headline["last_changed_by"] = "user"
+            cast(dict[str, object], headline["props"]).update(colour="#F26A1B", font_size=70)
+        cast(dict[str, object], document["canvas"])["template"] = row.template
+        data.update(design_document=document, constraint_text=CONSTRAINT)
+        pins = cast(list[dict[str, object]], request["depends_on"])
+        next(pin for pin in pins if pin["record_type"] == "design_revision")["revision"] = document[
+            "version"
+        ]
+        pin_snapshot(request, load_snapshot("elcode_full"))
+    original = mapping(data["design_document"])
+    original_layers = records(original["layers"])
 
-    model = FakeLLM({V1: [direction_reply(TEMPLATE)]} if row.template != NOPE else {})
+    snapshot = mapping(data["snapshot"])
+    model = FakeLLM({V1: [direction_reply(TEMPLATE, snapshot)]} if row.template != NOPE else {})
     vision = FakeVisionLLM({V3: passing_scores()} if not row.fail and row.template != NOPE else {})
     worker = VisualWorker(fail=row.fail)
     result = VisualHarness(model, vision, worker).submit(request, registries)
     if row.template == NOPE:
-        assert_error(result, "invalid_input")
+        assert_error(result, "invalid_request")
         return
 
-    assert result["status"] == "succeeded", result
+    assert "output" in result, result
     output = mapping(result["output"])
     updated = mapping(output["design_document"])
     assert output["background_fallback_used"] is row.fail
     if row.fail:
-        assert updated == document
+        assert json.dumps(updated, sort_keys=True) == json.dumps(original, sort_keys=True)
         assert output["generated_assets"] == []
         assert "A new background could not be generated; the current background was kept." in cast(
-            list[str], result["warnings"]
+            list[str], output["warnings"]
         )
         return
 
     after = records(updated["layers"])
-    assert updated["version"] == document["version"]
-    assert [layer["id"] for layer in after] == [layer["id"] for layer in layers]
-    assert mapping(after[0]["props"])["asset_id"] != OLD_ASSET
+    assert updated["version"] == original["version"]
+    assert [layer["id"] for layer in after] == [layer["id"] for layer in original_layers]
+    assert (
+        mapping(after[0]["props"])["asset_id"] != mapping(original_layers[0]["props"])["asset_id"]
+    )
     assets = records(output["generated_assets"])
     assert len(assets) == 3
     assert_generated_assets(assets, worker)
     assert_generated_background(assets[-1], after[0], worker)
-    for before, current in zip(layers[1:], after[1:], strict=True):
-        if before["type"] == "text" and before["last_changed_by"] != "user":
-            assert current["type"] == "text"
-            assert current["role"] == before["role"]
-            assert mapping(current["props"])["text"] == mapping(before["props"])["text"]
-        else:
-            assert json.dumps(current, sort_keys=True) == json.dumps(before, sort_keys=True)
+    assert json.dumps(after[1:], sort_keys=True) == json.dumps(original_layers[1:], sort_keys=True)
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")
-    assert CONSTRAINT in user
+    assert str(data["constraint_text"]) in user

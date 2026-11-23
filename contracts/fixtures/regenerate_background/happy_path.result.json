@@ -1,24 +1,14 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_regenerate_background_happy_path",
-  "operation_type": "regenerate_background",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "caption_revision_id": "cap_elcode_r7",
-  "design_revision_id": "design_elcode_r1",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
-  "operation_id": "op_elcode_regenerate_background_happy_path",
-  "status": "succeeded",
-  "stage": "composing",
-  "progress": {
-    "done": 2,
-    "total": 2
-  },
+  "schema_version": 2,
+  "operation_id": "1485013d-fadf-5c4c-88a3-00f17e595813",
+  "request_id": "0afdcd66-3542-5f5e-8564-bf76151c0357",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.regenerate_background",
+  "snapshot_id": "9b51c6de-344e-5b8b-b319-b4899f9369c1",
+  "input_hash": "sha256:53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
   "output": {
     "design_document": {
-      "schema_version": "0.1.0",
+      "schema_version": 1,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -26,7 +16,7 @@
         "w": 1080,
         "h": 1350,
         "format": "instagram_static_4_5",
-        "template": "template_elcode_network_v1"
+        "template": "template_headline_top_v1"
       },
       "tokens_ref": "pkg_elcode_v2",
       "layers": [
@@ -41,7 +31,7 @@
             "h": 1350
           },
           "props": {
-            "asset_id": "asset_elcode_bg_02",
+            "asset_id": "asset_gen_ab1c207054a29bdfa057",
             "fit": "cover",
             "opacity": 1
           },
@@ -59,16 +49,16 @@
           "type": "text",
           "role": "headline",
           "bbox": {
-            "x": 100,
-            "y": 140,
-            "w": 875,
-            "h": 190
+            "x": 80,
+            "y": 150,
+            "w": 920,
+            "h": 260
           },
           "props": {
             "text": "Need different skills for one project?",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 58,
+            "font_size": 70,
             "colour": "#161616",
             "align": "left",
             "opacity": 1
@@ -87,16 +77,16 @@
           "type": "text",
           "role": "cta",
           "bbox": {
-            "x": 100,
-            "y": 370,
-            "w": 875,
-            "h": 190
+            "x": 80,
+            "y": 1150,
+            "w": 560,
+            "h": 100
           },
           "props": {
             "text": "Tell us",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 28,
+            "font_size": 32,
             "colour": "#161616",
             "align": "left",
             "opacity": 1
@@ -115,10 +105,10 @@
           "type": "image",
           "role": "logo",
           "bbox": {
-            "x": 100,
+            "x": 800,
             "y": 1170,
-            "w": 150,
-            "h": 62
+            "w": 200,
+            "h": 100
           },
           "props": {
             "asset_id": "asset_elcode_logo",
@@ -139,7 +129,7 @@
     "background_fallback_used": false,
     "generated_assets": [
       {
-        "asset_id": "asset_elcode_bg_02",
+        "asset_id": "asset_gen_ab1c207054a29bdfa057",
         "s3_key": "generated/brand_elcode/op_elcode_regenerate_background_happy_path/seed_42_upscaled.png",
         "seed": 42,
         "model": "fixture-image",
@@ -147,41 +137,44 @@
         "width": 1080,
         "height": 1350
       }
-    ]
+    ],
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "V1",
+        "node": "v1",
         "prompt": "regenerate_background.v1@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
         "node": "image",
         "prompt": "regenerate_background.v1@0.1.0",
         "model": "fixture-image",
-        "seed": 42
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V3",
+        "node": "v3",
         "prompt": "regenerate_background.v3@0.1.0",
         "model": "fixture-vision",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text",
-      "fixture-image",
-      "fixture-vision"
-    ],
+    "prompt_version": "regenerate_background.v3@0.1.0",
+    "model": "fixture-vision",
     "seeds": [
       42
     ],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:b8ee552bb7087848d8a959acd90c815a87d9e124495bcb29b195fd664a5cc499"
+    }
   }
 }

@@ -1,0 +1,11 @@
+{
+  "fact_id": "fact_elcode_001",
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "statement": "ElCode is a collaborative network connecting people, skills and technology.",
+  "type": "claim_of_belief",
+  "source": "user_statement",
+  "status": "confirmed",
+  "public_use": "yes",
+  "support_level": "stated",
+  "linked_fields": ["p.offer.oneliner"]
+}

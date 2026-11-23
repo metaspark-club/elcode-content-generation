@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-input.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftInput",
+  "description": "PROVISIONAL — Generate a design proposal from an exact approved caption revision, pinned brief context, and eligible asset IDs. Semantic rule: The request’s depends_on must contain package_version, brief_revision and caption_revision entries. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
+  "type": "object",
+  "properties": {
+    "approved_caption": {
+      "$ref": "content-generate-visual-draft-input-approved-caption.json"
+    },
+    "brief": {
+      "$ref": "content-generate-captions-brief.json"
+    },
+    "campaign_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Selected campaign in the pinned snapshot, or null when no campaign was selected."
+    },
+    "template_preference": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "background_mode": {
+      "enum": ["generate", "asset", "solid"]
+    },
+    "selected_asset_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      },
+      "uniqueItems": true
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "snapshot": {
+      "$ref": "context-snapshot.json"
+    }
+  },
+  "required": [
+    "approved_caption",
+    "brief",
+    "campaign_id",
+    "template_preference",
+    "background_mode",
+    "selected_asset_ids",
+    "language",
+    "snapshot"
+  ],
+  "additionalProperties": false
+}

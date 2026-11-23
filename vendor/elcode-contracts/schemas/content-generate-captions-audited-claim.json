@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-audited-claim.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAuditedClaim",
+  "description": "C6’s verdict and suggested action for a claim in the caption.",
+  "oneOf": [
+    {
+      "$ref": "content-generate-captions-audited-claim-supported.json"
+    },
+    {
+      "$ref": "content-generate-captions-audited-claim-price.json"
+    },
+    {
+      "$ref": "content-generate-captions-audited-claim-other.json"
+    }
+  ]
+}

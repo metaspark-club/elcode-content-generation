@@ -1,9 +1,11 @@
 """C9: a short question and distinct tappable answers with a usable default."""
 
+from collections.abc import Mapping
+
 from content_gen.prompts.blocks.core import strings
 
 
-def clarification_errors(value: dict[str, object]) -> list[str]:
+def clarification_errors(value: Mapping[str, object]) -> list[str]:
     options = strings(value["options"])
     question = str(value["question"]).strip()
     errors = []

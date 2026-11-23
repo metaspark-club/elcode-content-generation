@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-result.json",
+  "x-schema-version": 2,
+  "title": "OperationResult",
+  "description": "Response of GET /v1/operations/{id}/result once the operation has succeeded.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "operation_id",
+    "request_id",
+    "brand_id",
+    "operation_type",
+    "snapshot_id",
+    "input_hash",
+    "output",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this envelope.",
+      "const": 2
+    },
+    "operation_id": {
+      "$ref": "operation-id.json"
+    },
+    "request_id": {
+      "$ref": "uuid.json"
+    },
+    "brand_id": {
+      "description": "The brand every id in the input and output belongs to. The AI service refuses a request whose input carries another brand's records. The API's own check that ids belong to the brand stays authoritative; this field is defence in depth.",
+      "$ref": "uuid.json"
+    },
+    "operation_type": {
+      "$ref": "operation-type.json"
+    },
+    "snapshot_id": {
+      "$ref": "uuid.json"
+    },
+    "input_hash": {
+      "description": "Must equal the request's input_hash.",
+      "$ref": "input-hash.json"
+    },
+    "output": {
+      "description": "The operation's output. Validated against the output schema for operation_type.",
+      "type": "object"
+    },
+    "provenance": {
+      "$ref": "provenance.json"
+    }
+  }
+}

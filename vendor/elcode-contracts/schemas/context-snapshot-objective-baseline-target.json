@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-objective-baseline-target.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotObjectiveBaselineTarget",
+  "description": "The target record used by the context snapshot.",
+  "type": "object",
+  "properties": {
+    "baseline": {
+      "type": "number"
+    },
+    "target": {
+      "type": "number"
+    },
+    "by": {
+      "$ref": "content-date.json"
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

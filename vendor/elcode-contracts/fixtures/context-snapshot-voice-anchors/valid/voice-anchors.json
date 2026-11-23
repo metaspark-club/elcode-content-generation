@@ -1,0 +1,27 @@
+{
+  "golden": [
+    {
+      "sample_id": "sample_elcode_full_1",
+      "platform": "instagram",
+      "text": "The tool should fit the work, not the other way round. What do you still do by hand because your tools don’t fit?",
+      "reason": "A concrete contrast without a promise.",
+      "language": "en"
+    },
+    {
+      "sample_id": "sample_elcode_full_2",
+      "platform": "instagram",
+      "text": "Start with the problem, then ask what skills it takes to solve it. A network, not just an agency.",
+      "reason": "Collective and practical, with an earned signature line.",
+      "language": "en"
+    }
+  ],
+  "off_brand": [
+    {
+      "sample_id": "sample_elcode_full_4",
+      "platform": "instagram",
+      "text": "Unlock unmatched synergy for your digital transformation.",
+      "reason": "Generic and inflated; it neither names a problem nor demonstrates an idea.",
+      "language": "en"
+    }
+  ]
+}

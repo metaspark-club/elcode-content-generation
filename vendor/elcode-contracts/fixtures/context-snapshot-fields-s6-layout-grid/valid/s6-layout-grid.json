@@ -1,0 +1,10 @@
+{
+  "margins": {
+    "top": 80,
+    "right": 80,
+    "bottom": 80,
+    "left": 80
+  },
+  "columns": 6,
+  "text_safe_zones": ["Upper left for headline", "Lower left for logo"]
+}

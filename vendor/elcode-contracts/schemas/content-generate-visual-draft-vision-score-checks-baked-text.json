@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-vision-score-checks-baked-text.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftVisionScoreChecksBakedText",
+  "description": "The text record used by the generate visual draft operation.",
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "boolean"
+    },
+    "where": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["found", "where"],
+  "additionalProperties": false
+}

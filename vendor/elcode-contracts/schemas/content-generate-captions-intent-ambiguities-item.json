@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-intent-ambiguities-item.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsIntentAmbiguitiesItem",
+  "description": "The ambiguities entry used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "field": {
+      "type": "string",
+      "minLength": 1
+    },
+    "importance": {
+      "enum": ["high", "low"]
+    }
+  },
+  "required": ["field", "importance"],
+  "additionalProperties": false
+}

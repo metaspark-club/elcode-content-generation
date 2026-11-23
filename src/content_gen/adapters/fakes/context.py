@@ -3,7 +3,9 @@
 import json
 from pathlib import Path
 
-from content_gen.contracts import ContextSnapshot, parse
+from elcode_contracts import ContextSnapshot
+
+from content_gen.contracts.shared import validate_shared
 from content_gen.ports.context import SnapshotNotFoundError
 
 _FIXTURES = Path(__file__).resolve().parents[4] / "contracts" / "fixtures" / "context_snapshot"
@@ -13,10 +15,10 @@ class FixtureContextPort:
     def __init__(self) -> None:
         self._snapshots: dict[tuple[str, str], ContextSnapshot] = {}
         for path in sorted(_FIXTURES.glob("*.json")):
-            snapshot = parse(ContextSnapshot, json.loads(path.read_bytes()))
-            # The ElCode references in the work order and contract use the snapshot_ prefix.
-            snapshot_id = f"snapshot_{path.stem}" if path.stem.startswith("elcode_") else path.stem
-            self._snapshots[snapshot.brand_id, snapshot_id] = snapshot
+            payload = json.loads(path.read_bytes())
+            validate_shared("context-snapshot", payload)
+            snapshot = ContextSnapshot.model_validate(payload)
+            self._snapshots[snapshot.brand_id.root, snapshot.snapshot_id.root] = snapshot
 
     async def load(self, brand_id: str, snapshot_id: str) -> ContextSnapshot:
         try:

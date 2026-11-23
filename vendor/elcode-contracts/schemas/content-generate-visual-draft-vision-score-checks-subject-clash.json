@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-vision-score-checks-subject-clash.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftVisionScoreChecksSubjectClash",
+  "description": "The clash record used by the generate visual draft operation.",
+  "type": "object",
+  "properties": {
+    "found": {
+      "type": "boolean"
+    }
+  },
+  "required": ["found"],
+  "additionalProperties": false
+}

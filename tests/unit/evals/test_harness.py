@@ -50,7 +50,7 @@ def test_smoke(tmp_path: Path) -> None:
     cases = load_set(SMOKE).cases
     assert len(report.cases) == len(cases) == 6
     assert {row.id: row.status for row in report.cases} == {
-        case.id: case.expect.status for case in cases
+        case.id: case.expect.state for case in cases
     }
     assert all(row.passed for row in report.cases)
     for metric in ("status_match", "warnings_include"):
@@ -91,7 +91,7 @@ def test_regression(tmp_path: Path) -> None:
             assert delta.pass_rate_delta == 0
 
     lines = [json.loads(line) for line in SMOKE.read_text("utf-8").splitlines()]
-    lines[0]["expect"]["status"] = "failed"
+    lines[0]["expect"]["state"] = "failed"
     modified = tmp_path / "smoke.jsonl"
     modified.write_text("\n".join(json.dumps(line) for line in lines) + "\n", "utf-8")
     args[1] = str(modified)
