@@ -6,8 +6,13 @@ from pathlib import Path
 
 import pytest
 
+from content_gen.adapters.fakes.embedding import HashEmbedder
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.contracts.shared import validate_shared
+from content_gen.operations.generate_captions import (
+    CaptionOperationDeps,
+    make_generate_captions_pipeline,
+)
 from content_gen.operations.provenance import (
     InMemoryProvenanceSink,
     ProvenanceRecorder,
@@ -28,6 +33,8 @@ from content_gen.prompts.untrusted import (
     detect_instructions,
     wrap_untrusted,
 )
+from tests.e2e.caption_scripts import ENGLISH, caption_script, pin_snapshot
+from tests.e2e.test_clarify import load_fixture, registries, running_operation
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
 SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
@@ -124,6 +131,31 @@ def test_recorded_core_rules(messages: list[ChatMessage], expected: str | None) 
     (record,) = sink.records["operation"]
     assert record.prompt_ref == prompt.ref
     assert record.params.get("core_rules_ref") == expected
+
+
+def test_generation_keeps_claim_auditor_version() -> None:
+    """#159: caption generation keeps the brief-price prompt and its provenance."""
+    snapshot = load_fixture("context_snapshot/elcode_full.json")
+    request = load_fixture("generate_captions/happy_path.request.json")
+    request["input"] = {"language": "en", "user_request": ENGLISH}
+    pin_snapshot(request, snapshot)
+    model = FakeLLM(caption_script(snapshot))
+    prompts, models = registries()
+    pipeline = make_generate_captions_pipeline(
+        CaptionOperationDeps(model=model, prompts=prompts, models=models, embedder=HashEmbedder())
+    )
+
+    async def run() -> None:
+        _, record, ctx = await running_operation(request)
+        result = await pipeline(record, ctx)
+        assert result.state == "succeeded", result.error
+
+    asyncio.run(run())
+    (audit_call,) = [
+        call for call in model.calls if call.call.prompt_ref.startswith("caption.claim_auditor@")
+    ]
+    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.1.0"
+    assert "<original_caption>" not in audit_call.messages[-1].content
 
 
 @pytest.mark.parametrize(

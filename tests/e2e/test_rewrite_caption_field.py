@@ -294,10 +294,14 @@ def test_rewrite_caption_field(row: Row) -> None:
         if row.name == "second-brand":
             assert "elcode" not in json.dumps(output).casefold()
         if row.name == "body-price-kept":
-            audited = user_messages(model, C6)[0]
-            assert (
-                wrap_untrusted("document", str(inp["caption"]), attrs={"id": "original"}) in audited
-            )
+            # #159: the recorded version owns the full captions and original sent to C6.
+            (audit_call,) = [
+                call for call in model.calls if call.call.prompt_ref.startswith(f"{C6}@")
+            ]
+            assert audit_call.call.prompt_ref == f"{C6}@1.2.0"
+            audited = audit_call.messages[-1].content
+            original = wrap_untrusted("document", str(inp["caption"]), attrs={"id": "original"})
+            assert f"<original_caption>\n{original}\n</original_caption>" in audited
             assert all(
                 "price_index" not in claim
                 for receipt in records(output["audits"])
