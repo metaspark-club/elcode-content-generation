@@ -1,14 +1,15 @@
-"""#86 / AGENTS.md rule 4: every non-stub pipeline keeps foreign IDs out of results."""
+"""#86 and #121 / AGENTS.md rule 4: keep foreign items out of prompts and results."""
 
 import asyncio
 import json
+import logging
 from dataclasses import replace
 from typing import cast
 from uuid import uuid4
 
 import pytest
 
-from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
+from content_gen.adapters.fakes import FakeLLM, FakeVisionLLM, HashEmbedder, Reply
 from content_gen.operations.generate_captions import (
     CaptionOperationDeps,
     make_generate_captions_pipeline,
@@ -16,7 +17,8 @@ from content_gen.operations.generate_captions import (
 from content_gen.operations.serialization import result_body
 from content_gen.pipelines.clarify import ClarifyDeps, make_clarify_pipeline
 from content_gen.pipelines.rewrite_field import RewriteDeps, make_rewrite_caption_field_pipeline
-from tests.e2e.caption_scripts import caption_script, load_snapshot, pin_snapshot
+from content_gen.prompts.blocks.core import mapping, records
+from tests.e2e.caption_scripts import ENGLISH, caption_script, load_snapshot, pin_snapshot
 from tests.e2e.test_clarify import (
     clarify_model_reply,
     load_fixture,
@@ -25,6 +27,22 @@ from tests.e2e.test_clarify import (
     validate_output,
 )
 from tests.e2e.test_rewrite_caption_field import BLOOM_TEXTS, C6, C8, TEXTS, audit, draft
+from tests.e2e.visual_scripts import (
+    HEADLINE,
+    LOGO,
+    PHOTO,
+    PHOTO_TEMPLATE,
+    V0,
+    V1,
+    V2,
+    V4,
+    VisualHarness,
+    VisualWorker,
+    assets_reply,
+    direction_reply,
+    fixture_request,
+    poster_reply,
+)
 
 
 def snapshot_ids(value: object) -> set[str]:
@@ -107,3 +125,144 @@ def test_brand_isolation(operation: str, brand: str) -> None:
     serialized = json.dumps(asyncio.run(run()))
     model.assert_exhausted()
     assert not {identifier for identifier in forbidden if identifier in serialized}
+
+
+@pytest.mark.parametrize(
+    "foreign_kind",
+    [
+        pytest.param("fact", id="foreign-fact-dropped"),
+        pytest.param("photo", id="foreign-photo-dropped"),
+        pytest.param("passage", id="foreign-passage-dropped"),
+        pytest.param(None, id="all-own-items-kept"),
+    ],
+)
+def test_snapshot_item_brand(foreign_kind: str | None, caplog: pytest.LogCaptureFixture) -> None:
+    """#121 / AGENTS.md rule 4: only own candidates render and pass eligibility checks."""
+    snapshot = load_snapshot("elcode_full")
+    candidates = cast(dict[str, list[dict[str, object]]], snapshot["retrieval_candidates"])
+    foreign_brand = load_snapshot("bloom_bakery_full")["brand_id"]
+    prompts, models = registries()
+
+    if foreign_kind == "photo":
+        foreign_id = "asset_elcode_photo_foreign"
+        description = "Purple ink on a folded paper lantern."
+        foreign = {
+            **candidates["photos"][0],
+            "asset_id": foreign_id,
+            "description": description,
+            "brand_id": foreign_brand,
+        }
+        valid_ranking = assets_reply(snapshot, LOGO, PHOTO)
+        candidates["photos"].insert(0, foreign)
+        request = fixture_request("generate_visual_draft")
+        data = cast(dict[str, object], request["input"])
+        data.update(background_mode="asset", template_preference=None, selected_asset_ids=[])
+        cast(dict[str, object], data["brief"]).update(
+            pillar_id="pillar_elcode_p3",
+            segment_id="seg_elcode_a",
+            objective_id="obj_elcode_o1",
+            cta_id="cta_elcode_cta4",
+            message_id="msg_elcode_m1",
+        )
+        pin_snapshot(request, snapshot)
+        model = FakeLLM(
+            {
+                V0: [poster_reply(HEADLINE)],
+                V1: [direction_reply(PHOTO_TEMPLATE, snapshot)],
+                V2: [assets_reply(snapshot, LOGO, foreign_id), valid_ranking],
+            }
+        )
+        vision = FakeVisionLLM({V4: [Reply.json({"alt_text": f'Paper cards with "{HEADLINE}"'})]})
+        result = VisualHarness(model, vision, VisualWorker()).submit(request, (prompts, models))
+        layers = records(mapping(mapping(result["output"])["design_document"])["layers"])
+        assert mapping(layers[0]["props"])["asset_id"] == PHOTO
+        initial_selector = next(call for call in model.calls if call.call.prompt_ref.startswith(V2))
+        prompt = "\n".join(message.content for message in initial_selector.messages)
+        assert foreign_id not in prompt
+        assert description not in prompt
+        model.assert_exhausted()
+        return
+
+    request = fixture_request("generate_captions")
+    request["input"] = {"language": "en", "user_request": ENGLISH}
+    own_fact = next(fact for fact in candidates["facts"] if fact["fact_id"] == "fact_elcode_002")
+    snapshot["fact_ledger"] = [own_fact]
+    candidates["facts"] = [own_fact]
+    for group in ("passages", "photos", "logos"):
+        candidates[group] = candidates[group][:1]
+    if foreign_kind == "fact":
+        foreign_id = "fact_elcode_999"
+        text = "The lantern is assembled from sheets of tracing paper."
+        fact = {
+            **candidates["facts"][0],
+            "fact_id": foreign_id,
+            "statement": text,
+            "brand_id": foreign_brand,
+        }
+        snapshot["fact_ledger"] = [own_fact, fact]
+        candidates["facts"].append(fact)
+    elif foreign_kind == "passage":
+        foreign_id = "passage_elcode_foreign"
+        text = "A paper lantern casts a purple shadow across the room."
+        candidates["passages"].insert(
+            0,
+            {
+                **candidates["passages"][0],
+                "passage_id": foreign_id,
+                "text": text,
+                "brand_id": foreign_brand,
+            },
+        )
+    else:
+        # A valid opaque ID can resemble a fixture ID from a different brand.
+        candidates["passages"][0]["passage_id"] = "passage_bloom_opaque"
+
+    pin_snapshot(request, snapshot)
+    model = FakeLLM(caption_script(snapshot))
+
+    async def run() -> dict[str, object]:
+        _, record, ctx = await running_operation(request)
+        pipeline = make_generate_captions_pipeline(
+            CaptionOperationDeps(
+                model=model, prompts=prompts, models=models, embedder=HashEmbedder()
+            )
+        )
+        outcome = await pipeline(record, ctx)
+        assert outcome.state == "succeeded", outcome
+        return result_body(record, replace(outcome, provenance=ctx.provenance.result_provenance()))
+
+    result = asyncio.run(run())
+    model.assert_exhausted()
+    evidence_prompt = "\n".join(
+        message.content
+        for call in model.calls
+        if call.call.prompt_ref.startswith(("caption.evidence_selector@", "caption.copywriter@"))
+        for message in call.messages
+    )
+    assert evidence_prompt
+    warnings = [
+        warning
+        for warning in caplog.records
+        if warning.name == "content_gen.operations.snapshot" and warning.levelno == logging.WARNING
+    ]
+    if foreign_kind is None:
+        for group, key in (
+            ("facts", "statement"),
+            ("passages", "text"),
+            ("photos", "description"),
+            ("logos", "description"),
+        ):
+            missing = [
+                item[key] for item in candidates[group] if str(item[key]) not in evidence_prompt
+            ]
+            assert not missing, (group, missing)
+        assert not warnings
+    else:
+        assert foreign_id not in evidence_prompt
+        assert text not in evidence_prompt
+        assert foreign_id not in json.dumps(result)
+        assert len(warnings) == (2 if foreign_kind == "fact" else 1)
+        for warning in warnings:
+            assert foreign_id in warning.getMessage()
+            assert foreign_kind in warning.getMessage()
+            assert text not in warning.getMessage()
