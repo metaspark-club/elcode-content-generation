@@ -9,7 +9,7 @@
   "output": {
     "options": [
       {
-        "text": "Need more than one skill?",
+        "text": "Need several skills?",
         "claims_used": [],
         "why": "Shortens the original question."
       },

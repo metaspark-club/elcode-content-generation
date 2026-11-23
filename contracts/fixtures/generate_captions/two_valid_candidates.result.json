@@ -92,8 +92,8 @@
       {
         "angle_id": "A1",
         "title": "One team, many skills",
-        "hook": "Need different skills for one project?",
-        "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+        "hook": "Need different skills for the project?",
+        "caption": "Need different skills for the project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
         "cta": "Tell us what you're trying to build.",
         "cta_id": "CTA4",
         "hashtags": [],
@@ -127,46 +127,46 @@
         "dimensions": {
           "tone_dials": {
             "score": 4,
-            "evidence": "Need different skills for one project?",
+            "evidence": "Need different skills for the project?",
             "off_by": {
               "humor": "+0"
             }
           },
           "personality_traits": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "vocabulary_and_style": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "hook_strength": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "specificity": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "audience_relevance": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "single_message": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "cta_fit": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "originality_vs_recent": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           },
           "readability_for_platform": {
             "score": 4,
-            "evidence": "Need different skills for one project?"
+            "evidence": "Need different skills for the project?"
           }
         },
         "overall": 82,

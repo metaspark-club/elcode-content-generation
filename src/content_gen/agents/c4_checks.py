@@ -67,6 +67,13 @@ class BriefPrice:
     currency: str
 
 
+def brief_prices(brief: Mapping[str, object]) -> tuple[BriefPrice, ...]:
+    return tuple(
+        BriefPrice(str(row["item"]), Decimal(str(row["amount"])), str(row["currency"]))
+        for row in records(brief.get("prices"))
+    )
+
+
 @dataclass(frozen=True)
 class PriceToken:
     start: int

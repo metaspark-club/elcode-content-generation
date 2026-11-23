@@ -4,6 +4,7 @@ import hashlib
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from content_gen.agents.c4_checks import (
     _MONTH,
@@ -18,7 +19,7 @@ from content_gen.agents.c4_checks import (
     price_tokens,
     sentence_ranges,
 )
-from content_gen.agents.caption_types import CaptionCandidate
+from content_gen.agents.caption_types import CaptionCandidate, ClaimUse
 from content_gen.prompts.blocks.core import records
 
 
@@ -65,7 +66,15 @@ def _masked(text: str) -> str:
     return _URL.sub(lambda m: "\x00" * len(m[0]), text)
 
 
-def detect_claim_spans(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
+class AuditText(NamedTuple):
+    angle_id: str
+    caption: str
+
+
+type AuditSubject = CaptionCandidate | AuditText
+
+
+def detect_claim_spans(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
     text = _masked(candidate.caption)
     prices = price_tokens(text)
     numbers = mask_prices(text, prices)
@@ -122,7 +131,27 @@ def _locate(text: str, claims: Iterable[Mapping[str, object]]) -> list[Bounds | 
     return located
 
 
-def audit_detections(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
+def field_citations(
+    post: str, projection: str, claims: Sequence[Mapping[str, object]], start: int, length: int
+) -> list[ClaimUse] | None:
+    """Keep only the supported fact occurrences inside a rewrite's changed field."""
+    locations = _locate(post, claims)
+    if locations != _locate(projection, claims):
+        return None
+    citations = []
+    for claim, bounds in zip(claims, locations, strict=True):
+        if (
+            bounds is not None
+            and claim["verdict"] == "supported"
+            and claim.get("fact_id") is not None
+        ):
+            a, b = max(start, bounds[0]), min(start + length, bounds[1])
+            if a < b:
+                citations.append(ClaimUse(str(claim["fact_id"]), post[a:b]))
+    return citations
+
+
+def audit_detections(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
     """Bind a measured comparison to its amount before asking for atomic claims."""
     assertions: list[DetectedSpan] = []
     text = candidate.caption
@@ -141,7 +170,7 @@ def audit_detections(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
 
 def audit_errors(
     value: dict[str, object],
-    candidates: Mapping[str, CaptionCandidate],
+    candidates: Mapping[str, AuditSubject],
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
     prices: Sequence[BriefPrice] = (),
@@ -250,7 +279,7 @@ def _measures(text: str, bounds: Bounds) -> set[str]:
 class CaptionAudit(dict[str, object]):
     """Contract audit with a local receipt, never a model-supplied hash or wire field."""
 
-    def __init__(self, candidate: CaptionCandidate, claims: list[dict[str, object]]) -> None:
+    def __init__(self, candidate: AuditSubject, claims: list[dict[str, object]]) -> None:
         super().__init__(
             {
                 "candidate": candidate.angle_id,
@@ -276,7 +305,7 @@ def assert_displayable(candidate: CaptionCandidate, audit: Mapping[str, object])
 
 def final_audit(
     audit: Mapping[str, object],
-    candidate: CaptionCandidate,
+    candidate: AuditSubject,
     detected: tuple[DetectedSpan, ...],
     public: Mapping[str, str],
     statements: Mapping[str, str],

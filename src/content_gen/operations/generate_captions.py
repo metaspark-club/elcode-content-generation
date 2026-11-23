@@ -1,10 +1,9 @@
 """Expose the caption graph as the generate_captions operation."""
 
 from collections.abc import Mapping
-from decimal import Decimal
 from typing import cast
 
-from content_gen.agents.c4_checks import BriefPrice
+from content_gen.agents.c4_checks import BriefPrice, brief_prices
 from content_gen.agents.caption_types import CaptionCandidate
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.outcome import succeeded
@@ -46,10 +45,7 @@ async def _generate(
     else:
         platform = cast(str, brief["platform"])
         button = {key: cast(str | None, brief.get(key)) for key in _BUTTON_PINS}
-        prices = tuple(
-            BriefPrice(str(row["item"]), Decimal(str(row["amount"])), str(row["currency"]))
-            for row in records(brief.get("prices"))
-        )
+        prices = brief_prices(brief)
 
     rows = cast(list[object] | None, data.get("previous_candidates"))
     try:
