@@ -70,6 +70,7 @@ reasoning_request = {{reasoning_effort = "low"}}
         "reasoning-off",
         "reasoning-on",
         "usage-and-cost",
+        "think-block-stripped",
         "retryable-statuses",
         "non-retryable",
         "no-secret-in-errors",
@@ -187,6 +188,16 @@ def test_openai_wire_contract(
                                 "cost": 0.001,
                             },
                         }
+                    if scenario == "think-block-stripped":
+                        # Inline reasoning must never reach schema validation (AGENTS rule 2).
+                        payload = {
+                            "choices": [
+                                {
+                                    "message": {"content": "<think>draft {x}</think>\n" + _CONTENT},
+                                    "finish_reason": "stop",
+                                }
+                            ]
+                        }
                     call = replace(
                         _CALL,
                         reasoning=scenario == "reasoning-on",
@@ -218,7 +229,9 @@ def test_openai_wire_contract(
                     if call.seed is not None:
                         assert body.pop("seed") == 17
                     assert body == {"temperature": 0.1, "top_p": 0.8, "max_tokens": 32}
-                    assert response.content == _CONTENT
+                    assert response.content == (
+                        _CONTENT.lstrip() if scenario == "think-block-stripped" else _CONTENT
+                    )
                     assert response.finish_reason == "stop"
                     assert response.latency_ms >= 0
                     if scenario == "usage-and-cost":

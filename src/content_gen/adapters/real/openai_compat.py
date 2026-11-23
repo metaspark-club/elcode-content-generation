@@ -24,6 +24,9 @@ from content_gen.ports.model import (
 from content_gen.ports.object_store import ObjectStorePort
 from content_gen.ports.registry import Endpoint, ModelRegistry, ModelRegistryError
 
+# Some open models (e.g. Qwen-class) inline their reasoning before the answer.
+_THINK_BLOCK = re.compile(r"\A\s*<think>.*?</think>\s*", re.DOTALL)
+
 
 class _ResponseBody(BaseModel):
     model_config = ConfigDict(strict=True, allow_inf_nan=False)
@@ -189,7 +192,7 @@ class _ChatAdapter(_OpenAIHTTP):
         if choice.message.content is None:
             raise ModelError("Missing model answer content")
         return ModelResponse(
-            content=choice.message.content,
+            content=_THINK_BLOCK.sub("", choice.message.content, count=1),
             model_name=response.model or call.model_name,
             latency_ms=int((monotonic() - start) * 1000),
             finish_reason=choice.finish_reason or "unknown",
