@@ -143,7 +143,7 @@ def test_write_captions(
     elif case == "span":
         candidates[0]["claims_used"] = [{"fact_id": "F-002", "text_span": "Missing span"}]
     elif case == "opening":
-        hook = "Need different skills for one project today?"
+        hook = str(candidates[0]["hook"]).removesuffix("?") + " today?"
         candidates[1]["caption"] = str(candidates[1]["caption"]).replace(
             str(candidates[1]["hook"]), hook
         )
