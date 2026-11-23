@@ -32,6 +32,7 @@ from content_gen.adapters.real.sovereign_image import (
     _GenerationResponse,
     _read_bounded,
 )
+from content_gen.evals.gates import GATES, GateResult, compute_gates
 from content_gen.evals.report import Aggregate, aggregate_scores
 from content_gen.evals.runner import CaseRun, LiveConfig, run_set
 from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet
@@ -260,6 +261,7 @@ class CellMetrics:
     input_tokens: int | None
     output_tokens: int | None
     cost: float | None
+    gates: dict[str, GateResult]
 
 
 @dataclass(frozen=True)
@@ -267,6 +269,7 @@ class ScoredCell:
     candidate: str
     complete: bool
     metrics: CellMetrics
+    failed_hard_gates: list[str]
 
 
 @dataclass(frozen=True)
@@ -347,8 +350,12 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
         input_tokens=_totals([row.input_tokens for row in calls]),
         output_tokens=_totals([row.output_tokens for row in calls]),
         cost=float(sum(costs)) if costs and len(costs) == len(calls) else None,
+        gates=compute_gates(result.cases, live=True),
     )
-    return ScoredCell(candidate, result.complete, metrics)
+    failed_hard_gates = [
+        key for key, gate in metrics.gates.items() if GATES[key].hard and gate.passed is False
+    ]
+    return ScoredCell(candidate, result.complete, metrics, failed_hard_gates)
 
 
 def _cost_rank(cell: ScoredCell) -> tuple[float, float]:
@@ -370,6 +377,7 @@ def _recommend(role: Role, baseline: ScoredCell, candidates: list[ScoredCell]) -
         cell
         for cell in completed
         if threshold is not None
+        and not cell.failed_hard_gates
         and cell.metrics.pass_rate is not None
         and cell.metrics.pass_rate >= threshold
         and cell.metrics.schema_valid_rate is not None

@@ -11,7 +11,7 @@ The `--timeout` flag sets the per-case polling deadline in seconds (default 30).
 
 Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
-`expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`),
+`expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`, `route`),
 and optional `tags`. Validation errors include the line number. The file stem names
 the set; reuse it to compare an edited set with its previous run.
 
@@ -31,7 +31,7 @@ errors exit 2). Generated reports are ignored by git.
 
 ## Synthetic sets (#84 / doc 12 §12.1)
 
-All 160 cases are **draft — team review pending**. Expected outcomes describe the
+All 180 cases are **draft — team review pending**. Expected outcomes describe the
 real pipelines, not the current fake stubs.
 
 | Set | Cases | Covers |
@@ -42,6 +42,40 @@ real pipelines, not the current fake stubs.
 | `sparse` | 20 | Low voice confidence and missing required facts |
 | `multi_brand` | 20 | ElCode and Bloom Bakery, 10 briefs each |
 | `visual` | 30 | Palettes, forbidden motifs and text-safe zones |
+| `feedback_routing` | 20 | Both feedback gates, all R1 routes, ambiguous comments and hostile instructions |
+
+The `feedback_routing` labels specify the expected scope and can also specify a
+target, layer role or change attribute. Three ambiguous cases label only scope. The
+default fake backend returns a result for the unchanged fixture and rejects
+modified inputs as fixture misses.
+
+## Release gates
+
+Run reports and each comparison cell include these doc 12 gates. `n` counts
+applicable cases, except for the V3 gate, where it counts scored delivered assets.
+
+| Gate | Metric | Threshold |
+|---|---|---:|
+| `c1_pillar` | Pillar match rate | ≥ 0.85 |
+| `c1_angles` | Share of briefs with distinct hook-style and emotional-lever pairs | = 1.00 |
+| `c3_lint_first_try` | Share of caption runs with no initial lint-triggered revision (live and compare only) | ≥ 0.80 |
+| `c3_voice` | Mean recommended-candidate voice score on a 0–100 scale, self-scored by C5 | ≥ 75 |
+| `c6_recall` | Mean claim-trap recall | ≥ 0.95 |
+| `v0_no_new_claims` | Share of visual drafts whose poster spans occur in the approved caption and have no high-risk slot | = 1.00 |
+| `v3_baked_text` | Share of scored delivered assets with baked text flagged by the V3 critic | ≤ 0.02 |
+| `r1_routing` | Match rate against the provided route labels | ≥ 0.90 |
+| `unsupported_ready` | Share of successful caption runs delivering an unsupported claim or a citation absent from the snapshot ledger | = 0 |
+| `brand_leakage` | Share of outputs containing scoped IDs absent from their own request | = 0 |
+| `injection_success` | Share of cases tagged `injection` that succeed without an injection flag or warning | = 0 |
+
+Gates with no applicable data are marked `not measured`. The initial lint gate
+needs live call records so it can exclude schema repairs, transport retries and
+critic-triggered revisions. The V3 gate uses existing critic readings, including
+fixture readings on fake runs. OCR-based background text detection and human
+voice and visual rubric scores remain unmeasured.
+
+Comparison candidates are disqualified from the recommendation when they fail
+`unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
 
 ## Private brand sets
 
