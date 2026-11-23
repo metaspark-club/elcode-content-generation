@@ -1,7 +1,8 @@
 """Durable OperationStore with transactional idempotency and cancellation."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime
 from typing import Self, cast
@@ -9,6 +10,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, Connection, Engine, RowMapping, create_engine, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from content_gen.operations.models import (
     TERMINAL_STATUSES,
@@ -27,6 +30,28 @@ _RECORDS = select(operations, operation_results.c.result, operation_results.c.er
     operations.outerjoin(operation_results)
 )
 _CURRENT_REQUEST = operations.c.request.contains({"schema_version": 2})
+
+
+@contextmanager
+def _translate_store_errors() -> Iterator[None]:
+    """Expose retryable database I/O failures through the store port."""
+    try:
+        yield
+    except PoolTimeout as exc:
+        raise TimeoutError("Operation store connection pool timed out") from exc
+    except DBAPIError as exc:
+        # psycopg may have no SQLSTATE when opening a connection or losing the socket.
+        state = getattr(exc.orig, "sqlstate", None)
+        if (
+            exc.connection_invalidated
+            or (state is None and isinstance(exc, (OperationalError, InterfaceError)))
+            # Connection, transaction rollback, and resource exhaustion SQLSTATE classes.
+            or (isinstance(state, str) and state.startswith(("08", "40", "53")))
+            # Lock / statement timeouts and server shutdown or startup.
+            or state in {"55P03", "57014", "57P01", "57P02", "57P03"}
+        ):
+            raise ConnectionError("Operation store temporarily unavailable") from exc
+        raise
 
 
 def _parse_operation_id(value: str) -> UUID | None:
@@ -212,7 +237,8 @@ class PostgresOperationStore:
         key = _parse_operation_id(operation_id)
         if key is None:
             return None
-        return await asyncio.to_thread(self._get, key)
+        with _translate_store_errors():
+            return await asyncio.to_thread(self._get, key)
 
     def _get(self, operation_id: UUID) -> OperationRecord | None:
         with self._engine.connect() as conn:
@@ -229,7 +255,8 @@ class PostgresOperationStore:
             return [_to_record(row) for row in conn.execute(statement).mappings()]
 
     async def update(self, record: OperationRecord) -> None:
-        await asyncio.to_thread(self._update, record)
+        with _translate_store_errors():
+            await asyncio.to_thread(self._update, record)
 
     def _update(self, record: OperationRecord) -> None:
         operation_id = _parse_operation_id(record.operation_id)

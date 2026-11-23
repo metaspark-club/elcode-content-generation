@@ -22,6 +22,8 @@ class IdempotencyConflict(ValueError):  # noqa: N818
 
 
 class OperationStore(Protocol):
+    """Transient I/O failures from get and update raise ConnectionError or TimeoutError."""
+
     async def create_or_get(
         self,
         request_id: str,
