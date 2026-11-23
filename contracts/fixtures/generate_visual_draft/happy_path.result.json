@@ -55,7 +55,7 @@
             "h": 1350
           },
           "props": {
-            "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+            "asset_id": "asset_gen_fe40a8cf4921f17a9d7b",
             "fit": "cover",
             "opacity": 1
           },
@@ -152,7 +152,7 @@
     },
     "vision_scores": [
       {
-        "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+        "asset_id": "asset_gen_999c22089f9790fb3174",
         "score": {
           "checks": {
             "baked_text": {
@@ -188,13 +188,22 @@
     "background_fallback_used": false,
     "generated_assets": [
       {
-        "asset_id": "asset_gen_18f3caa04771bcfbde2b",
-        "s3_key": "generated/brand_elcode/op_elcode_generate_visual_draft_happy_path/seed_41_upscaled.png",
+        "asset_id": "asset_gen_fe40a8cf4921f17a9d7b",
+        "s3_key": "generated/517eeabd-3929-5086-8666-566a17e00e67/472c5f18-cec1-52fc-9d50-3c18cdbce710/final/seed_41_upscaled.png",
         "seed": 41,
         "model": "fixture-image",
         "model_version": "fixture-image-1",
         "width": 1080,
         "height": 1350
+      },
+      {
+        "asset_id": "asset_gen_999c22089f9790fb3174",
+        "s3_key": "generated/517eeabd-3929-5086-8666-566a17e00e67/472c5f18-cec1-52fc-9d50-3c18cdbce710/bg0/seed_41.png",
+        "seed": 41,
+        "model": "fixture-image",
+        "model_version": "fixture-image-1",
+        "width": 768,
+        "height": 960
       }
     ],
     "warnings": [],

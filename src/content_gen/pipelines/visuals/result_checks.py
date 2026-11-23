@@ -1,0 +1,206 @@
+"""Recheck a completed visual proposal against its submitted caption, design and assets."""
+
+from collections.abc import Mapping
+from typing import Never
+
+from pydantic import ValidationError
+
+from content_gen.agents.v0_checks import finalize, poster_word_cap, slot_errors
+from content_gen.agents.v2_checks import hard_reject
+from content_gen.agents.v3_checks import passing_score
+from content_gen.contracts import ContractViolation, validate_payload
+from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
+    V0PosterCopyPlannerModelOutput,
+)
+from content_gen.contracts.generated.operations.generate_visual_draft_result_schema import (
+    V3VisionScore,
+)
+from content_gen.pipelines.visuals.design import (
+    VISUAL_RESULT_SCHEMA,
+    asset_id,
+    existing_library_assets_in_scope,
+    generated_prefix,
+    validate_background_update,
+    validate_design,
+)
+from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.prompts.blocks.core import mapping, records
+
+
+def _reject(path: str, message: str) -> Never:
+    raise ContractViolation("operation-result", [(f"$.output.{path}", message)])
+
+
+def _validate_poster(
+    poster: Mapping[str, object],
+    document: Mapping[str, object],
+    data: Mapping[str, object],
+    snapshot: Mapping[str, object],
+) -> None:
+    validate_payload(VISUAL_RESULT_SCHEMA, poster, definition="v0_poster_copy")
+    approved = mapping(data["approved_caption"])
+    if document["post_id"] != approved["post_id"]:
+        _reject("design_document.post_id", "Design must belong to the submitted post")
+    template_id = str(mapping(document["canvas"])["template"])
+    template = default_catalogue().templates.get(template_id)
+    if template is None or data.get("template_preference") not in (None, template_id):
+        _reject("design_document.canvas.template", "Design must use a valid submitted template")
+
+    slots = mapping(poster["slots"])
+    # The published slots add review_required to the V0 shape. Notes can also
+    # contain the service's appended injection warning and do not affect the checks.
+    raw_slots = {
+        role: {key: value for key, value in mapping(slot).items() if key != "review_required"}
+        if slot is not None
+        else None
+        for role, slot in slots.items()
+    }
+    try:
+        draft = V0PosterCopyPlannerModelOutput.model_validate(
+            {**poster, "slots": raw_slots, "notes": ""}
+        )
+    except ValidationError:
+        _reject("poster_copy", "Poster slots must conform to the V0 output")
+    caption = str(approved["caption"])
+    if errors := slot_errors(draft, caption, template, poster_word_cap(template, snapshot)):
+        _reject("poster_copy.slots", errors[0])
+    if {**finalize(draft, caption), "notes": poster["notes"]} != poster:
+        _reject("poster_copy", "Word count, modification and review flags must match the poster")
+
+    expected = {role: mapping(slot)["text"] for role, slot in slots.items() if slot is not None}
+    actual = [
+        (str(layer["role"]), mapping(layer["props"])["text"])
+        for layer in records(document["layers"])
+        if layer["type"] == "text"
+    ]
+    if len(actual) != len(expected) or dict(actual) != expected:
+        _reject("design_document.layers", "Rendered text must match the checked poster slots")
+
+
+def _validate_library_layers(
+    layers: list[Mapping[str, object]], snapshot: Mapping[str, object]
+) -> None:
+    candidates = mapping(snapshot.get("retrieval_candidates"))
+    photos = {
+        row["asset_id"]: row for row in records(candidates.get("photos")) if not hard_reject(row)
+    }
+    logos = {row["asset_id"]: row for row in records(candidates.get("logos"))}
+    fonts = {
+        row.get("asset_id") for row in records(mapping(snapshot.get("fields")).get("s6.fonts"))
+    }
+    for layer in layers:
+        props = mapping(layer["props"])
+        if layer["type"] == "image":
+            pool = logos if layer["role"] == "logo" else photos
+            candidate = pool.get(props["asset_id"])
+            if candidate is None:
+                _reject("design_document.layers", "Image must reference an eligible snapshot asset")
+            if "mask_asset_id" in props and props["mask_asset_id"] != candidate.get(
+                "mask_asset_id"
+            ):
+                _reject("design_document.layers", "Mask must belong to the selected image")
+        if "font_asset_id" in props and props["font_asset_id"] not in fonts:
+            _reject("design_document.layers", "Font must come from the snapshot")
+
+
+def _generated_receipts(
+    output: Mapping[str, object], prefix: str
+) -> tuple[dict[str, Mapping[str, object]], Mapping[str, object] | None]:
+    seeds: dict[str, Mapping[str, object]] = {}
+    final = None
+    for item in records(output["generated_assets"]):
+        identifier, key = str(item["asset_id"]), str(item["s3_key"])
+        folder, _, path = key.removeprefix(prefix + "/").partition("/")
+        if not key.startswith(prefix + "/") or folder not in {"bg0", "bg1", "final"} or not path:
+            _reject("generated_assets", "Image key must be inside this operation's output prefix")
+        if identifier != asset_id(key) or identifier in seeds:
+            _reject(
+                "generated_assets", "Generated asset IDs must be unique and derived from their keys"
+            )
+        if folder == "final":
+            if final is not None or output["background_fallback_used"]:
+                _reject("generated_assets", "Only one successfully chosen background can be final")
+            final = item
+        else:
+            seeds[identifier] = item
+    return seeds, final
+
+
+def _validate_generated_background(
+    layer: Mapping[str, object], receipt: Mapping[str, object] | None
+) -> None:
+    props = mapping(layer["props"])
+    if (
+        receipt is None
+        or layer["type"] != "image"
+        or props.get("asset_id") != receipt["asset_id"]
+        or "mask_asset_id" in props
+    ):
+        _reject("design_document.layers", "Generated background must reference its image receipt")
+    provenance = mapping(layer["provenance"])
+    if (provenance["model"], provenance["seed"]) != (receipt["model"], receipt["seed"]) or (
+        receipt["width"],
+        receipt["height"],
+    ) != (1080, 1350):
+        _reject("generated_assets", "Chosen background must match its upscaled image receipt")
+
+
+def validate_visual_result(
+    operation: str,
+    data: Mapping[str, object],
+    output: Mapping[str, object],
+    snapshot: Mapping[str, object],
+    operation_id: str,
+) -> None:
+    document = mapping(output["design_document"])
+    validate_design(document)
+    layers = records(document["layers"])
+    seeds, final = _generated_receipts(
+        output, generated_prefix(str(snapshot["brand_id"]), operation_id)
+    )
+    fallback = output["background_fallback_used"]
+    if operation == "content.regenerate_background":
+        submitted = mapping(data["design_document"])
+        validate_background_update(submitted, document)
+        if not existing_library_assets_in_scope(layers, snapshot):
+            _reject("design_document.layers", "Design photo or logo is outside the snapshot scope")
+        if fallback:
+            if layers[0] != records(submitted["layers"])[0]:
+                _reject("design_document.layers", "Fallback must retain the submitted background")
+        else:
+            _validate_generated_background(layers[0], final)
+        return
+
+    _validate_poster(mapping(output["poster_copy"]), document, data, snapshot)
+    mode = data["background_mode"]
+    mentioned: set[str] = set()
+    passing_seeds: set[object] = set()
+    for item in records(output["vision_scores"]):
+        validate_payload(VISUAL_RESULT_SCHEMA, item["score"], definition="v3_vision_score")
+        identifier = str(item["asset_id"])
+        if identifier in mentioned or identifier not in seeds:
+            _reject("vision_scores", "Each scored image requires its own generated receipt")
+        mentioned.add(identifier)
+        score = V3VisionScore.model_validate(item["score"])
+        if score.pass_:
+            if not passing_score(score):
+                _reject("vision_scores", "A passing score must satisfy the V3 checks")
+            passing_seeds.add(seeds[identifier]["seed"])
+
+    if mode != "generate" and (seeds or final is not None):
+        _reject("generated_assets", "Only generation mode produces generated images")
+    if mode == "generate" and not fallback:
+        _validate_generated_background(layers[0], final)
+        if mapping(layers[0]["provenance"])["seed"] not in passing_seeds:
+            _reject("vision_scores", "Chosen background must correspond to a passing seed")
+        _validate_library_layers(layers[1:], snapshot)
+    else:
+        if mode == "solid" and (fallback or layers[0]["type"] != "shape"):
+            _reject("design_document.layers", "Solid mode requires a solid background")
+        if mode == "asset" and layers[0]["type"] != ("shape" if fallback else "image"):
+            _reject("design_document.layers", "Asset mode requires a photo or the solid fallback")
+        _validate_library_layers(layers, snapshot)
+    if mentioned != seeds.keys():
+        _reject(
+            "generated_assets", "Generated receipts must correspond to scored or selected images"
+        )

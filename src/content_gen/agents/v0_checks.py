@@ -1,8 +1,11 @@
 """V0 extractive-copy and geometry guards (decision #16)."""
 
 import re
+from collections.abc import Mapping
+from decimal import Decimal
 from math import floor
 
+from content_gen.agents.c4_checks import price_tokens
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate, TextSlot
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
     Slot1,
@@ -11,6 +14,7 @@ from content_gen.contracts.generated.internal.v0_poster_copy_output_schema impor
     V0PosterCopyPlannerModelOutput as V0ModelOutput,
 )
 from content_gen.pipelines.visuals.templates import CHAR_WIDTH_EM
+from content_gen.prompts.blocks.core import mapping
 
 _OFFER_VOCAB = (
     "free discount off sale deal save guarantee guaranteed best cheapest fastest only new win "
@@ -68,15 +72,46 @@ def _numbers(text: str) -> set[str]:
     return {"".join(m[0].casefold().split()) for m in _NUMBER.finditer(text)}
 
 
+def _numbers_and_prices(text: str) -> dict[tuple[str, str | Decimal], str]:
+    # Compare numeric prices by currency and amount. A nonnumeric price can
+    # only match the same literal phrase in the approved caption.
+    values: dict[tuple[str, str | Decimal], str] = {}
+    prices = price_tokens(text)
+    for token in prices:
+        literal = text[token.start : token.end]
+        amount = token.amount if token.amount is not None else _collapse(literal.casefold())
+        values[(token.currency, amount)] = literal
+    # A bare number within a price is already covered. Keep any longer number
+    # match (for example "$12%" when the parsed price stops at "$12").
+    remaining = iter(prices)
+    price = next(remaining, None)
+    for match in _NUMBER.finditer(text):
+        while price is not None and price.end <= match.start():
+            price = next(remaining, None)
+        if price is not None and price.start <= match.start() and match.end() <= price.end:
+            continue
+        number = "".join(match[0].casefold().split())
+        values[("", number)] = number
+    return values
+
+
 def _offers(text: str) -> frozenset[str]:
     return OFFER_TERMS.intersection(_OFFER.findall(text.casefold()))
+
+
+def poster_word_cap(template: PosterTemplate, snapshot: Mapping[str, object]) -> int:
+    fields = mapping(snapshot.get("fields"))
+    brand_cap = mapping(fields.get("s6.layout.hierarchy")).get("max_words")
+    if type(brand_cap) is int and brand_cap > 0:
+        return min(template.max_total_words, brand_cap)
+    return template.max_total_words
 
 
 def slot_errors(
     out: V0ModelOutput, caption: str, template: PosterTemplate, word_cap: int
 ) -> list[str]:
     limits: dict[str, TextSlot] = {slot.role: slot for slot in template.text_slots}
-    numbers, offers = _numbers(caption), _offers(caption)
+    numbers, offers = _numbers_and_prices(caption), _offers(caption)
     errors: list[str] = []
     words = 0
     for role, slot in _slots(out):
@@ -99,7 +134,9 @@ def slot_errors(
             errors.append(f"{role}: wrapped text exceeds max_lines {limit.max_lines}")
         if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
-        for number in sorted(_numbers(text) - numbers):
+        for key, number in _numbers_and_prices(text).items():
+            if key in numbers:
+                continue
             errors.append(f'{role}: new number "{number}" not in caption')
         for term in sorted(_offers(text) - offers):
             errors.append(f'{role}: new offer or claim word "{term}" not in caption')

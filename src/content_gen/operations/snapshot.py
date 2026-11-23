@@ -28,7 +28,9 @@ def snapshot_provenance(snapshot: Mapping[str, object]) -> dict[str, object] | N
     }
 
 
-def load_pinned_snapshot(request: Mapping[str, object]) -> Mapping[str, object]:
+def load_pinned_snapshot(
+    request: Mapping[str, object], *, log_drops: bool = True
+) -> Mapping[str, object]:
     snapshot = mapping(mapping(request.get("input")).get("snapshot"))
     if not snapshot or snapshot.get("brand_id") != request.get("brand_id"):
         raise SnapshotInputError("Snapshot brand does not match the request")
@@ -41,11 +43,11 @@ def load_pinned_snapshot(request: Mapping[str, object]) -> Mapping[str, object]:
             raise SnapshotInputError(
                 "Snapshot exemplars require two or three positive examples and at most one negative"
             )
-    return _scope_snapshot(snapshot, request)
+    return _scope_snapshot(snapshot, request, log_drops=log_drops)
 
 
 def _scope_snapshot(
-    snapshot: Mapping[str, object], request: Mapping[str, object]
+    snapshot: Mapping[str, object], request: Mapping[str, object], *, log_drops: bool
 ) -> Mapping[str, object]:
     brand_id = snapshot["brand_id"]
     log_context = {
@@ -61,12 +63,13 @@ def _scope_snapshot(
                 kept.append(row)
                 continue
             item_id = row[id_key]
-            logger.warning(
-                "Dropped cross-brand snapshot %s %s",
-                kind,
-                item_id,
-                extra={**log_context, "item_kind": kind, "item_id": item_id},
-            )
+            if log_drops:
+                logger.warning(
+                    "Dropped cross-brand snapshot %s %s",
+                    kind,
+                    item_id,
+                    extra={**log_context, "item_kind": kind, "item_id": item_id},
+                )
             if kind in foreign_assets:
                 foreign_assets[kind].add(item_id)
         return kept

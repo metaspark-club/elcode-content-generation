@@ -57,6 +57,7 @@ class Check:
         Check("4-explicit-lines", "One\ntwo\nthree", "One two three"),
         Check("5-case-sensitive-span", source="a team"),
         Check("6-new-number-token", "12%", "12 teams", source="12"),
+        Check("150-new-price-on-known-number", "450 USD", "450 customers", source="450"),
         Check("7-new-offer-term", "EXCLUSIVE", source="team"),
         Check("8-word-cap", cap=1),
         Check("valid-exact-max-chars", "a" * 38, "a" * 38, valid=True),

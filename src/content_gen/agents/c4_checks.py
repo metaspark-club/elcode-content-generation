@@ -67,6 +67,13 @@ class BriefPrice:
     currency: str
 
 
+def brief_prices(brief: Mapping[str, object]) -> tuple[BriefPrice, ...]:
+    return tuple(
+        BriefPrice(str(row["item"]), Decimal(str(row["amount"])), str(row["currency"]))
+        for row in records(brief.get("prices"))
+    )
+
+
 @dataclass(frozen=True)
 class PriceToken:
     start: int
@@ -313,6 +320,16 @@ def first_sentence(text: str) -> str:
     return sentences(text)[0]
 
 
+def hook_cta_valid(caption: str, hook: str, cta: str | None, *, cta_required: bool) -> bool:
+    hook = normalize(hook)
+    return bool(
+        hook
+        and hook == first_sentence(caption)
+        and len(sentences(hook)) == 1
+        and (not cta_required or (cta and cta.strip() and cta in caption))
+    )
+
+
 def content_words(text: str) -> set[str]:
     return {word for word in _WORD.findall(text.casefold()) if len(word) >= 4 and word not in _STOP}
 
@@ -530,16 +547,7 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         hard.append(Issue("banned_topic", "Remove discussion of banned topics."))
     if fixed.language != "en" or not_english({"caption": fixed.caption}):
         hard.append(Issue("not_english", "Write the caption in English and set language to en."))
-    hook = normalize(fixed.hook)
-    if (
-        not hook
-        or hook != first_sentence(fixed.caption)
-        or len(sentences(hook)) != 1
-        or (
-            ctx.cta_required
-            and (not fixed.cta or not fixed.cta.strip() or fixed.cta not in fixed.caption)
-        )
-    ):
+    if not hook_cta_valid(fixed.caption, fixed.hook, fixed.cta, cta_required=ctx.cta_required):
         hard.append(
             Issue("hook_cta", "Use a single-sentence opening hook and include the required CTA.")
         )

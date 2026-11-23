@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from hashlib import sha256
 from typing import cast
 
 from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result, direct_art
@@ -18,15 +17,12 @@ from content_gen.ports.model import ImageInput
 from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .composer import BackgroundChoice, GeneratedBackground, PhotoBackground, SolidBackground
+from .design import asset_id, generated_prefix
 from .image_jobs import ImageJobFailed, ImageJobTimeout, derive_seeds, run_image_job
 from .state import BackgroundMode, VisualOutputError, VisualRun
 
 ART_PROMPT = "visual.art_director@1.0.0"
 _IMAGE_FAILURES = (ImageJobFailed, ImageJobTimeout, ImageWorkerError)
-
-
-def asset_id(key: str) -> str:
-    return "asset_gen_" + sha256(key.encode()).hexdigest()[:20]
 
 
 def _receipt(image: ImageOutput) -> dict[str, object]:
@@ -142,7 +138,7 @@ async def _image_job(
 async def generate_background(
     run: VisualRun, inp: ArtDirectionInput, direction: V1Result
 ) -> BackgroundResult:
-    prefix = f"generated/{run.brand_id}/{run.operation_id}"
+    prefix = generated_prefix(run.brand_id, run.operation_id)
     scored: list[tuple[ImageOutput, SeedVerdict]] = []
     for round_no in range(2):
         await run.stage("image_generation")

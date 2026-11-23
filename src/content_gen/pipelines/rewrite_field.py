@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from content_gen.agents.c4_checks import _NUMBER, first_sentence, price_tokens, without_urls
 from content_gen.agents.c4_lint import LintContext, LintReport, lint
-from content_gen.agents.c6_checks import _locate
+from content_gen.agents.c6_checks import field_citations
 from content_gen.agents.c6_claims import C6Result, assert_displayable, audit_claims, revision_lines
 from content_gen.agents.c8_checks import field_errors, has_hidden_chars, rewrite_audit_text
 from content_gen.agents.c8_rewriter import C8Result, FieldRewriteInput, rewrite_field
@@ -155,18 +155,12 @@ def _ready(
         if checked.fixed.caption != post.caption or checked.angle_id != post.angle_id:
             return failure("invalid_output", f"Option {index} requires a matching lint")
         assert_displayable(audited_post, receipt)
-        # C6 rows have no wire offsets. Use C6's occurrence assignment so an
-        # identical claim elsewhere in the body cannot certify the field.
         claims = records(receipt["claims"])
-        locations = _locate(post.caption, claims)
-        if locations != _locate(audited_post.caption, claims):
+        citations = field_citations(
+            post.caption, audited_post.caption, claims, start, len(option.text)
+        )
+        if citations is None:
             return failure("invalid_output", f"Option {index}: audit must cite verbatim post text.")
-        citations = []
-        for claim, bounds in zip(claims, locations, strict=True):
-            if bounds is not None and claim["verdict"] == "supported":
-                a, b = max(start, bounds[0]), min(start + len(option.text), bounds[1])
-                if a < b:
-                    citations.append(ClaimUse(str(claim["fact_id"]), post.caption[a:b]))
         if any(
             not any(c.fact_id == d.fact_id and d.text_span in c.text_span for c in citations)
             for d in option.claims_used

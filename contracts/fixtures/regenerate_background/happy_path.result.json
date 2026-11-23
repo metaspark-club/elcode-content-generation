@@ -31,7 +31,7 @@
             "h": 1350
           },
           "props": {
-            "asset_id": "asset_gen_ab1c207054a29bdfa057",
+            "asset_id": "asset_gen_70b6aea73268490ac11c",
             "fit": "cover",
             "opacity": 1
           },
@@ -129,8 +129,8 @@
     "background_fallback_used": false,
     "generated_assets": [
       {
-        "asset_id": "asset_gen_ab1c207054a29bdfa057",
-        "s3_key": "generated/brand_elcode/op_elcode_regenerate_background_happy_path/seed_42_upscaled.png",
+        "asset_id": "asset_gen_70b6aea73268490ac11c",
+        "s3_key": "generated/517eeabd-3929-5086-8666-566a17e00e67/1485013d-fadf-5c4c-88a3-00f17e595813/final/seed_42_upscaled.png",
         "seed": 42,
         "model": "fixture-image",
         "model_version": "fixture-image-1",
