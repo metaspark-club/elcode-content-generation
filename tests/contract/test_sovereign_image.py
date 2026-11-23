@@ -1,0 +1,203 @@
+"""Offline SovereignEG image adapter scenarios (#90 / #161)."""
+
+import asyncio
+import base64
+import json
+import logging
+from dataclasses import replace
+from io import BytesIO
+from pathlib import Path
+
+import httpx
+import pytest
+from PIL import Image
+
+from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.adapters.real.sovereign_image import SovereignImageClient
+from content_gen.ports.image import (
+    GenerateImageRequest,
+    ImageIdempotencyConflict,
+    ImageJob,
+    ImageOutput,
+    UpscaleImageRequest,
+)
+
+_BASE_URL = "https://sovereign.test/v1"
+_DOWNLOAD_URL = "https://cdn.test/image?token=signed-secret"
+_API_KEY = "private-provider-key"
+_MODEL = "flux-2-klein-4b"
+_SIZE = "800x1000"
+_GENERATE = GenerateImageRequest(
+    "r1", "Quiet landscape in muted teal #AADDEE", (11, 22), ("#AADDEE",), "images/"
+)
+
+
+async def _terminal(worker: SovereignImageClient, job_id: str) -> ImageJob:
+    async with asyncio.timeout(5):
+        # Poll the public job status and yield without a wall-clock delay.
+        while (job := await worker.job(job_id)).status in {"queued", "running"}:  # noqa: ASYNC110
+            await asyncio.sleep(0)
+    return job
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "b64-response",
+        "url-response",
+        "seed-sent-only-when-supported",
+        "idempotent-request-id",
+        "request-id-conflict",
+        "provider-429",
+        "cancel-running-job",
+        "upscale-local",
+    ],
+)
+def test_sovereign_image_scenario(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, scenario: str
+) -> None:
+    """#90 / #161: job lifecycle, provider wire format, durable outputs and safe errors."""
+
+    async def run() -> None:
+        store = LocalObjectStore(tmp_path)
+        image_buffer = BytesIO()
+        with Image.new("RGB", (100, 100), "red") as image:
+            image.paste("blue", (10, 0, 90, 100))
+            image.save(image_buffer, format="PNG")
+        png = image_buffer.getvalue()
+        requests: list[httpx.Request] = []
+        second_started = asyncio.Event()
+        release_second = asyncio.Event()
+        seed_supported = scenario == "seed-sent-only-when-supported"
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            requests.append(request)
+            if request.method == "GET":
+                return httpx.Response(200, content=png, headers={"Content-Type": "image/png"})
+            if scenario == "provider-429":
+                return httpx.Response(429, json={"error": f"{_API_KEY} {_DOWNLOAD_URL}"})
+            if scenario == "cancel-running-job" and len(requests) == 2:
+                second_started.set()
+                await release_second.wait()
+            item = (
+                {"url": _DOWNLOAD_URL}
+                if scenario == "url-response"
+                else {"b64_json": base64.b64encode(png).decode("ascii")}
+            )
+            response: dict[str, object] = {"created": 1, "data": [item], "usage": {"cost": 0.02}}
+            if scenario == "b64-response":
+                response["model"] = "provider-revision"
+            return httpx.Response(200, json=response)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            worker = SovereignImageClient(
+                _BASE_URL,
+                api_key=_API_KEY,
+                model=_MODEL,
+                size=_SIZE,
+                supports_seed=seed_supported,
+                supports_references=False,
+                writer=store,
+                reader=store,
+                timeout_s=5,
+                client=client,
+            )
+            try:
+                if scenario == "upscale-local":
+                    await store.put("source.png", png, "image/png")
+                    job_id = await worker.upscale(UpscaleImageRequest("r2", "source.png", "large/"))
+                    job = await _terminal(worker, job_id)
+                    assert job.status == "succeeded", job.error
+                    (output,) = job.outputs
+                    assert output.s3_key.startswith("large/")
+                    assert (output.width, output.height, output.model) == (
+                        1080,
+                        1350,
+                        "local-resize",
+                    )
+                    with Image.open(BytesIO(await store.get(output.s3_key))) as resized:
+                        assert resized.size == (1080, 1350)
+                        assert resized.format == "PNG"
+                        assert resized.getpixel((0, 675)) == (0, 0, 255)
+                    assert requests == []
+                    return
+
+                job_id = await worker.generate(_GENERATE)
+                if scenario == "idempotent-request-id":
+                    assert await worker.generate(replace(_GENERATE)) == job_id
+                if scenario == "request-id-conflict":
+                    with pytest.raises(ImageIdempotencyConflict):
+                        await worker.generate(replace(_GENERATE, prompt="Different landscape"))
+                if scenario == "cancel-running-job":
+                    async with asyncio.timeout(5):
+                        await second_started.wait()
+                    assert (await worker.job(job_id)).status == "running"
+                    await worker.cancel(job_id)
+                    release_second.set()
+
+                job = await _terminal(worker, job_id)
+                if scenario == "provider-429":
+                    assert job.status == "failed"
+                    assert job.outputs == ()
+                    assert job.error
+                    for private in (_API_KEY, _BASE_URL, _DOWNLOAD_URL):
+                        assert private not in job.error
+                        assert private not in caplog.text
+                    assert any(
+                        record.__dict__.get("http_status") == 429 for record in caplog.records
+                    )
+                elif scenario == "cancel-running-job":
+                    assert job == ImageJob("cancelled", ())
+                    assert await store.get("images/11.png") == png
+                    with pytest.raises(KeyError):
+                        await store.get("images/22.png")
+                else:
+                    version = "provider-revision" if scenario == "b64-response" else "sovereigneg"
+                    assert job == ImageJob(
+                        "succeeded",
+                        tuple(
+                            ImageOutput(seed, f"images/{seed}.png", 100, 100, _MODEL, version, 0)
+                            for seed in _GENERATE.seeds
+                        ),
+                    )
+                    for output in job.outputs:
+                        assert await store.get(output.s3_key) == png
+                    if scenario == "idempotent-request-id":
+                        assert await worker.generate(_GENERATE) == job_id
+            finally:
+                await worker.aclose()
+                assert not client.is_closed
+
+        posts = [request for request in requests if request.method == "POST"]
+        seeds = (11,) if scenario == "provider-429" else _GENERATE.seeds
+        assert len(posts) == len(seeds)
+        for request, seed in zip(posts, seeds, strict=True):
+            assert str(request.url) == f"{_BASE_URL}/images/generations"
+            assert request.headers["Authorization"] == f"Bearer {_API_KEY}"
+            expected: dict[str, object] = {"model": _MODEL, "prompt": _GENERATE.prompt, "n": 1}
+            expected["size"] = _SIZE
+            if seed_supported:
+                expected["seed"] = seed
+            assert json.loads(request.content) == expected
+        downloads = [request for request in requests if request.method == "GET"]
+        if scenario == "url-response":
+            assert [str(request.url) for request in downloads] == [_DOWNLOAD_URL, _DOWNLOAD_URL]
+            assert all("Authorization" not in request.headers for request in downloads)
+            assert _DOWNLOAD_URL not in caplog.text
+        else:
+            assert not downloads
+        if scenario == "b64-response":
+            calls = [
+                record
+                for record in caplog.records
+                if record.__dict__.get("node") == "image.generate"
+            ]
+            assert len(calls) == 2
+            for call in calls:
+                assert call.__dict__["model"] == _MODEL
+                assert call.__dict__["http_status"] == 200
+                assert call.__dict__["latency_ms"] >= 0
+                assert call.__dict__["cost_per_image"] == 0.02
+
+    with caplog.at_level(logging.DEBUG):
+        asyncio.run(run())
