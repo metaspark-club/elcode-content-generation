@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import cast
 
-from content_gen.agents.c4_checks import BriefPrice, brief_prices, price_tokens
+from content_gen.agents.c4_checks import BriefPrice, brief_prices, hook_cta_valid, price_tokens
 from content_gen.agents.c6_checks import (
     AuditText,
     _locate,
@@ -80,13 +80,13 @@ def _caption_errors(
     candidates = records(output["candidates"])
     audits = {str(row["candidate"]): row for row in records(output["audits"])}
     angles = [str(row["angle_id"]) for row in candidates]
-    plan = {
-        angle["id"]: strings(angle["allowed_fact_ids"])
-        for angle in records(mapping(output["brief"])["angles"])
-    }
+    brief = mapping(output["brief"])
+    planned_angles = records(brief["angles"])
+    plan = {angle["id"]: strings(angle["allowed_fact_ids"]) for angle in planned_angles}
     rank = strings(output["rank"])
     if (
-        not set(angles) <= plan.keys()
+        len(plan) != len(planned_angles)
+        or not set(angles) <= plan.keys()
         or sorted(angles) != sorted(rank)
         or sorted(rank) != sorted(str(row["candidate"]) for row in records(output["audits"]))
         or sorted(rank) != sorted(str(row["candidate"]) for row in records(output["scores"]))
@@ -103,8 +103,18 @@ def _caption_errors(
     if submitted_brief and mapping(output["intent"])["platform"] != submitted_brief["platform"]:
         return ["The caption platform must match the submitted brief."]
     prices = brief_prices(submitted_brief)
+    cta_required = brief["cta_id"] is not None
+    cta_ids = {row["id"] for row in records(scope.fields.get("s4.ctas"))}
     for row in candidates:
         text = AuditText(str(row["angle_id"]), str(row["caption"]))
+        cta = cast(str | None, row["cta"])
+        if (
+            (cta is not None) != cta_required
+            or (row["cta_id"] is not None) != cta_required
+            or (cta_required and row["cta_id"] not in cta_ids)
+            or not hook_cta_valid(text.caption, str(row["hook"]), cta, cta_required=cta_required)
+        ):
+            return ["The hook and CTA must match the audited caption and submitted CTA choices."]
         if scope.blocked_text(text.caption):
             return ["A caption contains withheld text."]
         audit = audits[text.angle_id]

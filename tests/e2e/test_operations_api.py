@@ -218,6 +218,19 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
         candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
         text = str(candidate["caption"]).replace("\n\n", "\n\nWe serve 850 clients.\n\n", 1)
         candidate.update(caption=text, char_count=len(text))
+    elif defect == "off-plan-angle":
+        for field, key in (
+            ("candidates", "angle_id"),
+            ("scores", "candidate"),
+            ("audits", "candidate"),
+        ):
+            cast(list[dict[str, object]], outcome.output[field])[0][key] = "A9"
+        cast(list[str], outcome.output["rank"])[0] = "A9"
+        outcome.output["recommended"] = "A9"
+    elif defect == "unpublished-hook":
+        cast(list[dict[str, object]], outcome.output["candidates"])[0]["hook"] = (
+            "We guarantee success."
+        )
     elif defect in ("poster-review", "poster-source", "poster-offer"):
         poster = cast(dict[str, object], outcome.output["poster_copy"])
         slots = cast(dict[str, dict[str, object]], poster["slots"])
@@ -278,6 +291,8 @@ def assert_result_failure(client: TestClient, url: str, expected: str) -> None:
 # #150: a replaced pipeline can return a schema-valid result unrelated to the stored request.
 RESULT_DEFECTS = {
     "uncited-claim": "generate_captions",
+    "off-plan-angle": "generate_captions",
+    "unpublished-hook": "generate_captions",
     "poster-offer": "generate_visual_draft",
     "foreign-logo": "generate_visual_draft",
     "changed-post": "generate_visual_draft",
