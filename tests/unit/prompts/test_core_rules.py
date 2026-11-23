@@ -1,14 +1,27 @@
 """CORE_RULES, untrusted-data wrapping and injection handling (#54; doc 12 §1.1-1.4, §3.3, §3.4)."""
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
 
+from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.contracts.shared import validate_shared
+from content_gen.operations.provenance import (
+    InMemoryProvenanceSink,
+    ProvenanceRecorder,
+    RecordingModelPort,
+)
+from content_gen.ports.model import ChatMessage, ModelCall
 from content_gen.prompts.assemble import PromptAssemblyError, PromptParts, assemble
 from content_gen.prompts.blocks import Rendered
-from content_gen.prompts.core_rules import CORE_RULES, CORE_RULES_HASH, FINAL_REMINDER
+from content_gen.prompts.core_rules import (
+    CORE_RULES,
+    CORE_RULES_HASH,
+    CORE_RULES_REF,
+    FINAL_REMINDER,
+)
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.untrusted import (
     apply_injection_findings,
@@ -82,6 +95,35 @@ def test_assembly_order_and_system_isolation() -> None:
     assert order == sorted(order)
     assert user.content.index("<output_schema>") > order[-1]
     assert user.content.endswith(FINAL_REMINDER)
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected"),
+    [
+        pytest.param(assemble(_parts()), CORE_RULES_REF, id="core-rules-provenance"),
+        pytest.param([ChatMessage("system", "Plain system message.")], None, id="no-core-rules"),
+    ],
+)
+def test_recorded_core_rules(messages: list[ChatMessage], expected: str | None) -> None:
+    """#159: a call's provenance identifies the core rules actually sent with its prompt."""
+    prompt = _prompt()
+    sink = InMemoryProvenanceSink()
+    recorder = ProvenanceRecorder("operation", {}, sink)
+    call = ModelCall("C1", prompt.ref, "text-main", "fake", 0, 1, 1000, None, False)
+
+    async def run() -> None:
+        async def checkpoint() -> None:
+            pass
+
+        fake = FakeLLM({prompt.prompt_id: [Reply.json({"ok": True})]})
+        model = RecordingModelPort(fake, recorder, node="strategist", checkpoint=checkpoint)
+        async with recorder.logical_call():
+            await model.chat(call, messages, SCHEMA)
+
+    asyncio.run(run())
+    (record,) = sink.records["operation"]
+    assert record.prompt_ref == prompt.ref
+    assert record.params.get("core_rules_ref") == expected
 
 
 @pytest.mark.parametrize(

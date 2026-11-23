@@ -212,20 +212,20 @@ _CURRENCY_CODES = (
     "XPD XPF XPT XSU XTS XUA XXX YER ZAR ZMW ZWG"
 )
 # Spellings commonly used in release-one English copy share the symbol conventions.
+_CURRENCY_NAMES = {
+    spelling: iso
+    for name, iso in (
+        ("DOLLAR", "USD"),
+        ("US DOLLAR", "USD"),
+        ("CANADIAN DOLLAR", "CAD"),
+        ("AUSTRALIAN DOLLAR", "AUD"),
+        ("EGYPTIAN POUND", "EGP"),
+        ("BRITISH POUND", "GBP"),
+        ("EURO", "EUR"),
+    )
+    for spelling in (name, name + "S")
+}
 _CURRENCY_ALIASES = {
-    **{
-        spelling: iso
-        for name, iso in (
-            ("DOLLAR", "USD"),
-            ("US DOLLAR", "USD"),
-            ("CANADIAN DOLLAR", "CAD"),
-            ("AUSTRALIAN DOLLAR", "AUD"),
-            ("EGYPTIAN POUND", "EGP"),
-            ("BRITISH POUND", "GBP"),
-            ("EURO", "EUR"),
-        )
-        for spelling in (name, name + "S")
-    },
     "LE": "EGP",
     "E£": "EGP",
     "$": "USD",
@@ -241,6 +241,9 @@ _CURRENCY_ALIASES = {
 }
 # Some codes are also everyday words. Require their uppercase spelling.
 _WORD_CODES = {"ALL", "ANG", "BAM", "BOB", "CUP", "GEL", "MAD", "MOP", "PEN", "TOP", "TRY"}
+_PRICE_NAMES = "|".join(
+    re.escape(name) for name in sorted(_CURRENCY_NAMES, key=lambda name: (-len(name), name))
+)
 _PRICE_CURRENCY = "|".join(
     re.escape(code) if code in _WORD_CODES else f"(?i:{re.escape(code)})"
     for code in sorted(
@@ -251,7 +254,8 @@ _PRICE_AMOUNT = rf"[+\-\u2212]?(?:(?i:{_VALUE})|\.\d+)"
 _PRICE = re.compile(
     rf"(?<![\w.,])(?:(?P<sign>[+\-\u2212]?)(?P<prefix>{_PRICE_CURRENCY})"
     rf"[^\S\r\n]*(?P<after>{_PRICE_AMOUNT})"
-    rf"|(?P<before>{_PRICE_AMOUNT})[^\S\r\n]*(?P<suffix>{_PRICE_CURRENCY}))(?!\w|[.,]\d)"
+    rf"|(?P<before>{_PRICE_AMOUNT})(?:[^\S\r\n]*(?P<suffix>{_PRICE_CURRENCY})"
+    rf"|(?:[^\S\r\n]*|[-\u2010\u2011])(?P<name>(?i:{_PRICE_NAMES}))))(?!\w|[.,]\d)"
 )
 
 
@@ -259,7 +263,8 @@ def price_tokens(text: str) -> tuple[PriceToken, ...]:
     """Read literal currency amounts while keeping offsets into the original text."""
     tokens = []
     for match in _PRICE.finditer(_URL.sub(lambda m: "\x00" * len(m[0]), text)):
-        currency = (match["prefix"] or match["suffix"]).upper()
+        currency = (match["prefix"] or match["suffix"] or match["name"]).upper()
+        iso = _CURRENCY_NAMES.get(currency, _CURRENCY_ALIASES.get(currency, currency))
         value = (match["sign"] or "") + (match["after"] or match["before"])
         amount: Decimal | None
         try:
@@ -267,11 +272,7 @@ def price_tokens(text: str) -> tuple[PriceToken, ...]:
         except InvalidOperation:
             # Spelled or abbreviated amounts cannot prove a literal brief price.
             amount = None
-        tokens.append(
-            PriceToken(
-                match.start(), match.end(), amount, _CURRENCY_ALIASES.get(currency, currency)
-            )
-        )
+        tokens.append(PriceToken(match.start(), match.end(), amount, iso))
     return tuple(tokens)
 
 

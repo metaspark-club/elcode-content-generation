@@ -16,6 +16,7 @@ from content_gen.pipelines.captions import (
     run_caption_graph,
 )
 from content_gen.prompts.blocks.core import mapping, records
+from content_gen.prompts.blocks.prices import WithheldPriceItemError
 
 _BUTTON_PINS = ("segment_id", "pillar_id", "campaign_id", "objective_id", "cta_id")
 CaptionOperationDeps = CaptionGraphDeps
@@ -71,7 +72,10 @@ async def _generate(
 
 def make_generate_captions_pipeline(deps: CaptionOperationDeps) -> Pipeline:
     async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
-        graph = await _generate(record, ctx, deps)
+        try:
+            graph = await _generate(record, ctx, deps)
+        except WithheldPriceItemError as exc:
+            return failed(ErrorCode.INVALID_REQUEST, str(exc))
         if graph.status in ("ready", "clarify") and graph.output is not None:
             return succeeded(
                 graph.output,

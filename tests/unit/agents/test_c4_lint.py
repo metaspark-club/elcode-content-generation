@@ -100,6 +100,7 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         "topic": " Compensation for this project is private.",
         "number": " You could save 30%.",
         "supported": " You could save 30%.",
+        "currency_name_before_hours": " We accept euros 24 hours a day.",
         "combined": " Elcode will disrupt the space.",
         "word_number": " You could save thirty percent.",
         "partial_magnitude": " We have 1.3k users.",
@@ -134,6 +135,8 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         candidate = replace(
             candidate, claims_used=(ClaimUse(fact_id="fact_elcode_002", text_span="save 30%"),)
         )
+    elif row == "currency_name_before_hours":
+        candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_002", "24 hours a day"),))
     elif row == "unknown_alias":
         candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_999", "ElCode"),))
     elif row == "missing_span":
@@ -183,6 +186,7 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         ("opening", (), ("repeated_opening",)),
         ("number", ("unsupported_number",), ()),
         ("supported", (), ()),
+        ("currency_name_before_hours", (), ()),  # #159: a cited duration is not a price.
         # #61 review: guards, whole quantities, comparison copies, URLs and sentence boundaries.
         ("invalid_angle", (), ()),
         ("unknown_alias", ("invalid_citation",), ()),

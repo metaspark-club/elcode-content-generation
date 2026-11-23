@@ -1,7 +1,7 @@
 """Rewrite one caption/poster field; C4 and C6 gate the exact proposed posts."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from jsonschema import ValidationError as SchemaValidationError
@@ -27,10 +27,16 @@ from content_gen.pipelines.clarify import (
     unsupported_language,
 )
 from content_gen.ports.embedding import EmbeddingPort
+from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, mapping, records, strings
 from content_gen.prompts.structured import StructuredOutputError
-from content_gen.prompts.untrusted import apply_injection_findings, detect_instructions
+from content_gen.prompts.untrusted import (
+    apply_injection_findings,
+    detect_instructions,
+    wrap_untrusted,
+)
+from content_gen.prompts.views import DEFAULT_CAPS, ApproxTokenizer, ContextBudgetError
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,41 @@ class RewriteDeps(ModelDeps):
 
 
 RewriteResult = OperationOutput
+
+
+@dataclass(frozen=True)
+class _RewritePriceAudit:
+    model: ModelPort
+    original: str
+    documents: tuple[tuple[str, str], ...]
+
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse:
+        # C6 validates against the offset-preserving projection. Show the auditor
+        # the full text so it can compare what each inherited price applies to.
+        user = messages[1]
+        content = user.content
+        for projected, proposed in self.documents:
+            content = content.replace(projected, proposed, 1)
+        comparison = (
+            "Compare each proposed caption with the original below. An unchanged price outside "
+            "the edited field is inherited and needs no claim row or price_index if its meaning "
+            "is preserved. If the edit changes what it applies to, its scope, or its terms, "
+            'report an unsupported claim of type "other" with the verbatim edited words as '
+            "its span and null fact_id. Apply the usual audit rules to all other claims.\n"
+            + wrap_untrusted("document", self.original, attrs={"id": "original"})
+        )
+        content = content.replace("\n</task>", f"\n{comparison}\n</task>", 1)
+        tokenizer = ApproxTokenizer()
+        if tokenizer.count(messages[0].content) + tokenizer.count(content) > DEFAULT_CAPS["total"]:
+            raise ContextBudgetError("Original and proposed captions exceed the C6 context budget")
+        return await self.model.chat(
+            call, (messages[0], replace(user, content=content), *messages[2:]), json_schema
+        )
 
 
 def _posts(inp: FieldRewriteInput, draft: C8Result, cta_id: str | None) -> CaptionSet:
@@ -228,12 +269,24 @@ async def _checked_rewrite(
             ),
         )
 
-    async def verify(posts: CaptionSet) -> C6Result:
+    async def verify(posts: CaptionSet, audited_posts: CaptionSet) -> C6Result:
+        documents = tuple(
+            (
+                wrap_untrusted("document", projected.caption, attrs={"id": post.angle_id}),
+                wrap_untrusted("document", post.caption, attrs={"id": post.angle_id}),
+            )
+            for post, projected in zip(posts.candidates, audited_posts.candidates, strict=True)
+            if post.caption != projected.caption
+        )
         return await deps.call(
             ctx,
             "audit",
             lambda model: audit_claims(
-                posts, snapshot, model=model, prompts=deps.prompts, models=deps.models
+                audited_posts,
+                snapshot,
+                model=_RewritePriceAudit(model, inp.caption, documents) if documents else model,
+                prompts=deps.prompts,
+                models=deps.models,
             ),
         )
 
@@ -281,8 +334,12 @@ async def _checked_rewrite(
                         for post, option in zip(posts.candidates, draft.options, strict=True)
                     ),
                 )
+                if audited_posts != posts and scope.blocked_text(inp.caption):
+                    return failure("invalid_output", "Cannot audit withheld text")
             try:
-                audit = await verify(audited_posts)
+                audit = await verify(posts, audited_posts)
+            except ContextBudgetError as exc:
+                return failure("invalid_output", str(exc))
             except SchemaValidationError:
                 return failure("invalid_output", "Invalid claim audit")
             if all(audit.passed.values()):
