@@ -34,10 +34,10 @@ from content_gen.ports.image import ImageJob
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
-from tests.unit.agents.test_v1_art_director import draft
+from tests.unit.agents.test_v1_art_director import PROMPT, draft
 from tests.unit.agents.test_v3_vision_critic import score
 
-from .caption_scripts import FIXTURES, load_snapshot, pin_snapshot
+from .caption_scripts import FIXTURES
 
 TEMPLATE = "template_headline_top_v1"
 PHOTO_TEMPLATE = "template_photo_hero_v1"
@@ -61,7 +61,6 @@ def fixture_request(operation: str) -> dict[str, object]:
         json.loads((FIXTURES / operation / "happy_path.request.json").read_bytes()),
     )
     request["request_id"] = str(uuid4())
-    pin_snapshot(request, load_snapshot("elcode_full"))
     return request
 
 
@@ -86,7 +85,7 @@ def poster_reply(headline: str) -> Reply:
     )
 
 
-def direction_reply(template: str, *, bloom: bool = False) -> Reply:
+def direction_reply(template: str, snapshot: Mapping[str, object], *, bloom: bool = False) -> Reply:
     if bloom:
         out = draft(
             "A folded linen cloth rests on an Oat Milk (#F3E5CB) surface. "
@@ -98,7 +97,9 @@ def direction_reply(template: str, *, bloom: bool = False) -> Reply:
             template=template,
         ).model_copy(update={"alt_text_draft": "Folded linen in soft window light."})
     else:
-        out = draft(template=template)
+        colours = records(mapping(snapshot["fields"])["s6.colours"])
+        grey = next(str(colour["name"]) for colour in colours if colour["hex"] == TONE)
+        out = draft(PROMPT.replace("warm light grey", grey.lower()), template=template)
     return Reply.json(out.model_dump(mode="json"))
 
 
@@ -211,6 +212,7 @@ class VisualHarness:
                 pytest.fail(f"{operation} {operation_id} did not finish within three seconds")
             assert result.status_code in (200, 409), result.text
             if expected_progress is not None:
+                assert result.status_code == 200, result.text
                 status = client.get(f"/v1/operations/{operation_id}")
                 assert status.status_code == 200
                 validate_shared("operation-status", status.json())

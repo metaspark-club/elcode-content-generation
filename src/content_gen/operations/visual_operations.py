@@ -1,7 +1,6 @@
 """Visual operation factories: load pinned context and validate terminal envelopes."""
 
 from collections.abc import Awaitable, Callable, Mapping
-from typing import cast
 
 from jsonschema import ValidationError
 
@@ -15,7 +14,6 @@ from content_gen.pipelines.visuals.composer import ComposeError
 from content_gen.pipelines.visuals.graph import DRAFT_STAGES, run_visual_draft
 from content_gen.pipelines.visuals.regenerate import REGENERATE_STAGES, run_regenerate
 from content_gen.pipelines.visuals.state import (
-    BackgroundMode,
     RegenerateRequest,
     VisualDraftRequest,
     VisualGraphDeps,
@@ -25,7 +23,7 @@ from content_gen.pipelines.visuals.state import (
     VisualRun,
 )
 from content_gen.ports.model import ModelError
-from content_gen.prompts.blocks.core import mapping, records, strings
+from content_gen.prompts.blocks.core import mapping
 from content_gen.prompts.structured import StructuredOutputError
 
 from .models import ErrorCode, OperationRecord, TerminalOutcome, failed
@@ -35,22 +33,7 @@ from .snapshot import SnapshotInputError, load_pinned_snapshot
 
 
 async def _draft(data: Mapping[str, object], run: VisualRun) -> VisualResult:
-    # The API already validated the stored request against the operation contract.
-    caption = mapping(data["approved_caption"])
-    return await run_visual_draft(
-        VisualDraftRequest(
-            post_id=str(caption["post_id"]),
-            caption=str(caption["caption"]),
-            fact_ids=tuple(str(row["fact_id"]) for row in records(caption["claims_used"])),
-            brief=mapping(data["brief"]),
-            campaign_id=cast(str | None, data["campaign_id"]),
-            template_preference=cast(str | None, data["template_preference"]),
-            background_mode=cast(BackgroundMode, data["background_mode"]),
-            selected_asset_ids=tuple(strings(data["selected_asset_ids"])),
-            language=str(data["language"]),
-        ),
-        run,
-    )
+    return await run_visual_draft(VisualDraftRequest.from_input(data), run)
 
 
 async def _regenerate(data: Mapping[str, object], run: VisualRun) -> VisualResult:

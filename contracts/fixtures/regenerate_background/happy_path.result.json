@@ -4,7 +4,7 @@
   "request_id": "0afdcd66-3542-5f5e-8564-bf76151c0357",
   "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
   "operation_type": "content.regenerate_background",
-  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "snapshot_id": "9b51c6de-344e-5b8b-b319-b4899f9369c1",
   "input_hash": "sha256:53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
   "output": {
     "design_document": {
@@ -16,7 +16,7 @@
         "w": 1080,
         "h": 1350,
         "format": "instagram_static_4_5",
-        "template": "template_elcode_network_v1"
+        "template": "template_headline_top_v1"
       },
       "tokens_ref": "pkg_elcode_v2",
       "layers": [
@@ -49,16 +49,16 @@
           "type": "text",
           "role": "headline",
           "bbox": {
-            "x": 100,
-            "y": 140,
-            "w": 875,
-            "h": 190
+            "x": 80,
+            "y": 150,
+            "w": 920,
+            "h": 260
           },
           "props": {
             "text": "Need different skills for one project?",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 58,
+            "font_size": 70,
             "colour": "#161616",
             "align": "left",
             "opacity": 1
@@ -77,16 +77,16 @@
           "type": "text",
           "role": "cta",
           "bbox": {
-            "x": 100,
-            "y": 370,
-            "w": 875,
-            "h": 190
+            "x": 80,
+            "y": 1150,
+            "w": 560,
+            "h": 100
           },
           "props": {
             "text": "Tell us",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 28,
+            "font_size": 32,
             "colour": "#161616",
             "align": "left",
             "opacity": 1
@@ -105,10 +105,10 @@
           "type": "image",
           "role": "logo",
           "bbox": {
-            "x": 100,
+            "x": 800,
             "y": 1170,
-            "w": 150,
-            "h": 62
+            "w": 200,
+            "h": 100
           },
           "props": {
             "asset_id": "asset_elcode_logo",
@@ -174,7 +174,7 @@
     ],
     "snapshot": {
       "package_version": 2,
-      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+      "content_hash": "sha256:b8ee552bb7087848d8a959acd90c815a87d9e124495bcb29b195fd664a5cc499"
     }
   }
 }

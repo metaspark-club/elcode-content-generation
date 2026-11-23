@@ -3,7 +3,7 @@
   "request_id": "3aeb3f63-9caf-59f2-a697-3ba395b1e35c",
   "operation_type": "content.generate_visual_draft",
   "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
-  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "snapshot_id": "9b51c6de-344e-5b8b-b319-b4899f9369c1",
   "input_hash": "sha256:2bf5b5f0c076ba1742c396aaab12eabfdfc91e8b855f1b3481a0fc26525fa7fa",
   "depends_on": [
     {
@@ -85,7 +85,7 @@
       "needs_input": []
     },
     "campaign_id": null,
-    "template_preference": "template_elcode_network_v1",
+    "template_preference": "template_headline_top_v1",
     "background_mode": "generate",
     "selected_asset_ids": [],
     "language": "en",
@@ -248,7 +248,10 @@
         "s6.fonts": [
           {
             "family": "Inter",
-            "role": "headline"
+            "role": "headline",
+            "weights": [
+              600
+            ]
           }
         ],
         "s6.mood.words": [
@@ -455,8 +458,8 @@
         "s4.offers"
       ],
       "learned_rules": [],
-      "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f",
-      "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380"
+      "content_hash": "b8ee552bb7087848d8a959acd90c815a87d9e124495bcb29b195fd664a5cc499",
+      "snapshot_id": "9b51c6de-344e-5b8b-b319-b4899f9369c1"
     }
   }
 }

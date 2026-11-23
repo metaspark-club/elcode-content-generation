@@ -1,5 +1,6 @@
 """Shared design shape and service invariants for editable layer lists."""
 
+import json
 from collections.abc import Mapping
 
 from content_gen.contracts import ContractViolation
@@ -26,7 +27,10 @@ def validate_background_update(before: Mapping[str, object], after: Mapping[str,
     if (
         not original_layers
         or original_layers[0]["id"] != updated_layers[0]["id"]
-        or {**after, "layers": [original_layers[0], *updated_layers[1:]]} != before
+        or json.dumps(
+            {**after, "layers": [original_layers[0], *updated_layers[1:]]}, sort_keys=True
+        )
+        != json.dumps(before, sort_keys=True)
     ):
         raise ContractViolation(
             "content-regenerate-background-output",

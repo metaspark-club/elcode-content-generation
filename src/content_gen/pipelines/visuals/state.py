@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Literal, Protocol, Self, cast
 
 from content_gen.operations.models import ErrorCode
 from content_gen.operations.provenance import RecordingModelPort, RecordingVisionModelPort
@@ -23,6 +23,7 @@ from content_gen.ports.model import (
 from content_gen.ports.object_store import ObjectStorePort
 from content_gen.ports.ocr import OcrPort
 from content_gen.ports.registry import ModelRegistry
+from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
@@ -55,6 +56,21 @@ class VisualDraftRequest:
     background_mode: BackgroundMode
     selected_asset_ids: tuple[str, ...]
     language: str
+
+    @classmethod
+    def from_input(cls, data: Mapping[str, object]) -> Self:
+        caption = mapping(data["approved_caption"])
+        return cls(
+            post_id=str(caption["post_id"]),
+            caption=str(caption["caption"]),
+            fact_ids=tuple(str(row["fact_id"]) for row in records(caption["claims_used"])),
+            brief=mapping(data["brief"]),
+            campaign_id=cast(str | None, data["campaign_id"]),
+            template_preference=cast(str | None, data["template_preference"]),
+            background_mode=cast(BackgroundMode, data["background_mode"]),
+            selected_asset_ids=tuple(strings(data["selected_asset_ids"])),
+            language=str(data["language"]),
+        )
 
 
 @dataclass(frozen=True)

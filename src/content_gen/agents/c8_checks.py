@@ -1,6 +1,6 @@
 """Field-local invariants checked before resolving a model citation."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 from content_gen.prompts.blocks.core import records
 from content_gen.prompts.untrusted import has_hidden_chars as has_hidden_chars
@@ -11,7 +11,7 @@ def _key(text: str) -> str:
 
 
 def field_errors(
-    value: dict[str, object], current_text: str, max_chars: int, aliases: Collection[str]
+    value: Mapping[str, object], current_text: str, max_chars: int, fact_ids: Collection[str]
 ) -> list[str]:
     errors = []
     seen = {_key(current_text)}
@@ -27,6 +27,6 @@ def field_errors(
             errors.append(f"Option {index} must be nonblank and distinct from the other texts")
         seen.add(key)
         for claim in records(option["claims_used"]):
-            if claim["fact_id"] not in aliases or str(claim["text_span"]) not in text:
+            if claim["fact_id"] not in fact_ids or str(claim["text_span"]) not in text:
                 errors.append(f"Option {index} needs a rendered fact alias and verbatim span")
     return errors

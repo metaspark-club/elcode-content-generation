@@ -1,5 +1,6 @@
 """V0-V4 inside one visual draft operation (#78)."""
 
+from collections.abc import Mapping
 from itertools import pairwise
 from typing import TypedDict, cast
 
@@ -61,31 +62,39 @@ def _template(request: VisualDraftRequest) -> PosterTemplate:
     return next((t for t in supported if t.preferred_background_mode == mode), supported[0])
 
 
-def _check_scope(request: VisualDraftRequest, run: VisualRun) -> None:
-    fields = mapping(run.snapshot.get("fields"))
-    for identifier, source in (
-        (request.brief["pillar_id"], "s7.pillars"),
-        (request.brief["segment_id"], "s3.segments"),
-        (request.brief["objective_id"], "s4.objectives"),
-        (request.brief["message_id"], "s4.key_messages"),
-        (request.brief["cta_id"], "s4.ctas"),
-        (request.campaign_id, "s7.campaigns"),
+def draft_scope_violation(
+    request: VisualDraftRequest, snapshot: Mapping[str, object]
+) -> tuple[str, str] | None:
+    fields = mapping(snapshot.get("fields"))
+    for path, identifier, source in (
+        ("$.brief.pillar_id", request.brief["pillar_id"], "s7.pillars"),
+        ("$.brief.segment_id", request.brief["segment_id"], "s3.segments"),
+        ("$.brief.objective_id", request.brief["objective_id"], "s4.objectives"),
+        ("$.brief.message_id", request.brief["message_id"], "s4.key_messages"),
+        ("$.brief.cta_id", request.brief["cta_id"], "s4.ctas"),
+        ("$.campaign_id", request.campaign_id, "s7.campaigns"),
     ):
         if identifier is not None and not any(
             row.get("id") == identifier for row in records(fields.get(source))
         ):
-            raise VisualInputError(f"Selection is outside the snapshot scope for {source}")
-    ledger = records(run.snapshot.get("fact_ledger"))
+            return path, f"Selection is outside the snapshot scope for {source}"
+    ledger = records(snapshot.get("fact_ledger"))
     public_facts = {row["fact_id"] for row in ledger if eligible(row)}
     brief_facts = {
         fact
         for angle in records(request.brief.get("angles"))
         for fact in strings(angle.get("allowed_fact_ids"))
     }
-    if not (set(request.fact_ids) | brief_facts) <= public_facts:
-        raise VisualInputError("Caption or brief cites a fact outside the public snapshot ledger")
-    if not selected_photos_in_scope(run.snapshot, request.selected_asset_ids):
-        raise VisualInputError("Selected assets must be photo candidates in the snapshot")
+    if not set(request.fact_ids) <= public_facts:
+        return (
+            "$.approved_caption.claims_used",
+            "Caption cites a fact outside the public snapshot ledger",
+        )
+    if not brief_facts <= public_facts:
+        return "$.brief.angles", "Brief cites a fact outside the public snapshot ledger"
+    if not selected_photos_in_scope(snapshot, request.selected_asset_ids):
+        return "$.selected_asset_ids", "Selected assets must be photo candidates in the snapshot"
+    return None
 
 
 class _VisualDraft:
@@ -225,7 +234,8 @@ class _VisualDraft:
 
 async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> VisualResult:
     template = _template(request)
-    _check_scope(request, run)
+    if violation := draft_scope_violation(request, run.snapshot):
+        raise VisualInputError(violation[1])
     nodes = _VisualDraft(request, run, template)
     graph: StateGraph[_State, None, _State, _State] = StateGraph(_State)
     graph.add_node("poster_copy_planner", nodes.poster_copy)

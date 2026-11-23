@@ -45,10 +45,12 @@ def run_stub(record: OperationRecord) -> TerminalOutcome:
     return TerminalOutcome(
         "succeeded",
         output=cast(dict[str, object], fixture["output"]),
-        provenance={"pipeline_version": "stub-0", "seeds": fixture["provenance"]["seeds"]},
+        provenance={"pipeline_version": "stub-0"},
     )
 
 
 def with_stub_provenance(record: OperationRecord, outcome: TerminalOutcome) -> TerminalOutcome:
     recorder = ProvenanceRecorder(record.operation_id, record.request, InMemoryProvenanceSink())
-    return replace(outcome, provenance=recorder.result_provenance(outcome.provenance))
+    return replace(
+        outcome, provenance=recorder.result_provenance(outcome.provenance, output=outcome.output)
+    )

@@ -1,20 +1,24 @@
 """Encode and validate the shared wire responses from operation state."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
+from typing import cast
 
+from content_gen.agents.c8_checks import field_errors
+from content_gen.agents.c9_checks import clarification_errors
 from content_gen.agents.r1_checks import PatchError, fallback_routing, resolve_patch, routing_errors
 from content_gen.agents.r1_feedback import FeedbackInput
 from content_gen.agents.v0_checks import source_span_matches
 from content_gen.contracts import ContractViolation, validate_payload
 from content_gen.contracts.shared import operation_schema, validate_shared
 from content_gen.operations.models import OperationRecord, TerminalOutcome
+from content_gen.operations.snapshot import snapshot_provenance
 from content_gen.pipelines.visuals.design import (
     VISUAL_RESULT_SCHEMA,
     validate_background_update,
     validate_design,
 )
-from content_gen.prompts.blocks.core import eligible, mapping, records, strings
+from content_gen.prompts.blocks.core import eligible, mapping, records
 
 STAGE_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
@@ -74,6 +78,11 @@ def result_body(
     validate_shared(operation_schema(record.operation_type, "output"), outcome.output)
     output = mapping(outcome.output)
     data = mapping(record.request["input"])
+    if outcome.provenance.get("snapshot") != snapshot_provenance(mapping(data.get("snapshot"))):
+        raise ContractViolation(
+            "operation-result",
+            [("$.provenance.snapshot", "Snapshot provenance must match the submitted snapshot")],
+        )
     if "design_document" in output:
         design = output["design_document"]
         validate_design(design)
@@ -87,33 +96,43 @@ def result_body(
 def _check_output_semantics(
     operation: str, data: Mapping[str, object], output: Mapping[str, object]
 ) -> None:
-    problem = None
-    if operation == "content.clarify" and output["default"] not in strings(output["options"]):
-        problem = "The clarification default must be one of the options"
+    problems: list[str] = []
+    if operation == "content.clarify":
+        problems.extend(clarification_errors(output))
     elif operation == "content.interpret_feedback":
         _check_feedback_output(data, output)
     elif operation == "content.generate_visual_draft":
         _check_visual_output(data, output)
-    elif operation == "content.rewrite_caption_field" and (
-        [row["option_index"] for row in records(output["lint"])] != [1, 2, 3]
-        or [row["candidate"] for row in records(output["audits"])] != ["1", "2", "3"]
-    ):
-        problem = "Rewrite options must have matching ordered lint and audit results"
     if operation in ("content.generate_captions", "content.rewrite_caption_field"):
-        _check_caption_citations(operation, mapping(data.get("snapshot")), output)
+        snapshot = mapping(data.get("snapshot"))
+        ledger = {
+            str(row["fact_id"]) for row in records(snapshot.get("fact_ledger")) if eligible(row)
+        }
+        _check_caption_citations(operation, ledger, output)
+        if operation == "content.rewrite_caption_field":
+            problems.extend(
+                field_errors(
+                    output, str(data["current_text"]), cast(int, data["max_chars"]), ledger
+                )
+            )
+            if [row["option_index"] for row in records(output["lint"])] != [1, 2, 3] or [
+                row["candidate"] for row in records(output["audits"])
+            ] != ["1", "2", "3"]:
+                problems.append("Rewrite options must have matching ordered lint and audit results")
     if not output["warnings"] and (
         len(records(output.get("candidates"))) == 2
         or output.get("background_fallback_used") is True
     ):
-        problem = "Warnings are required for a reduced caption set or a background fallback"
-    if problem is not None:
-        raise ContractViolation(operation_schema(operation, "output"), [("$", problem)])
+        problems.append("Warnings are required for a reduced caption set or a background fallback")
+    if problems:
+        raise ContractViolation(
+            operation_schema(operation, "output"), [("$", item) for item in problems]
+        )
 
 
 def _check_caption_citations(
-    operation: str, snapshot: Mapping[str, object], output: Mapping[str, object]
+    operation: str, ledger: Set[str], output: Mapping[str, object]
 ) -> None:
-    ledger = {row["fact_id"] for row in records(snapshot.get("fact_ledger")) if eligible(row)}
     proposals = records(output.get("candidates", output.get("options")))
     audits = records(output.get("audits"))
     citations = {

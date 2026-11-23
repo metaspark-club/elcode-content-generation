@@ -61,11 +61,11 @@ class Row:
 
 
 ROWS = (
-    Row("happy-generate", score_count=2, asset_count=3),  # #78 / #27, #28, #142, doc 12 QA.
+    Row("happy-generate", score_count=2, asset_count=3),  # #147: run the shared fixture as-is.
     Row(  # #78 / #31, #142: use V3 advice for exactly one retry.
         "baked-text-retry", reject_rounds=(0,), score_count=4, asset_count=5
     ),
-    Row(  # #78 / #31, #142: preserve scored seeds when falling back to a brand token.
+    Row(  # #147 / #31, #142: preserve scored seeds when falling back to a brand token.
         "critic-gives-up",
         reject_rounds=(0, 1),
         fallback_warning="The background could not be generated; a brand colour was used instead.",
@@ -100,21 +100,23 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     data = cast(dict[str, object], request["input"])
     caption = cast(dict[str, object], data["approved_caption"])
     brief = cast(dict[str, object], data["brief"])
-    data.update(
-        template_preference=NOPE if row.template == NOPE else None,
-        background_mode=row.mode,
-        selected_asset_ids=[row.hero] if row.hero else [],
-    )
-    snapshot = load_snapshot("bloom_bakery_full" if row.bloom else "elcode_full")
+    snapshot = mapping(data["snapshot"])
     headline, logo = HEADLINE, LOGO
-    brief.update(
-        pillar_id="pillar_elcode_p3",
-        segment_id="seg_elcode_a",
-        objective_id="obj_elcode_o1",
-        cta_id="cta_elcode_cta4",
-        message_id="msg_elcode_m1",
-    )
-    pin_snapshot(request, snapshot)
+    if row.name != "happy-generate":
+        data.update(
+            template_preference=NOPE if row.template == NOPE else None,
+            background_mode=row.mode,
+            selected_asset_ids=[row.hero] if row.hero else [],
+        )
+        snapshot = load_snapshot("bloom_bakery_full" if row.bloom else "elcode_full")
+        pin_snapshot(request, snapshot)
+        brief.update(
+            pillar_id="pillar_elcode_p3",
+            segment_id="seg_elcode_a",
+            objective_id="obj_elcode_o1",
+            cta_id="cta_elcode_cta4",
+            message_id="msg_elcode_m1",
+        )
     if row.bloom:
         headline, logo = BLOOM_HEADLINE, BLOOM_LOGO
         caption.update(
@@ -137,7 +139,8 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         if row.template == NOPE
         else {
             V0: [poster_reply(headline)],
-            V1: [direction_reply(row.template, bloom=row.bloom)] * (2 if row.reject_rounds else 1),
+            V1: [direction_reply(row.template, snapshot, bloom=row.bloom)]
+            * (2 if row.reject_rounds else 1),
             V2: [assets_reply(snapshot, logo, row.hero)],
         }
     )
@@ -180,6 +183,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     assert len(scores) == row.score_count
     assert len(assets) == row.asset_count
     assert [entry["asset_id"] for entry in scores] == [a["asset_id"] for a in assets[: len(scores)]]
+    assert mapping(result["provenance"])["seeds"] == list(dict.fromkeys(a["seed"] for a in assets))
     assert_generated_assets(assets, worker)
     if row.asset_count > row.score_count:
         assert_generated_background(assets[-1], first, worker)
@@ -209,9 +213,12 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             assert advice in user
             assert all(mapping(entry["score"])["pass"] is True for entry in scores[2:])
 
+    nodes = records(mapping(result["provenance"])["calls"])
+    prompts = {str(node["prompt"]).partition("@")[0] for node in nodes}
+    if row.name == "photo-mode":
+        assert V2 in prompts
     if row.name == "happy-generate":
-        nodes = records(mapping(result["provenance"])["calls"])
-        assert {V0, V1, V2, V3, V4} <= {str(node["prompt"]).partition("@")[0] for node in nodes}
+        assert {V0, V1, V3, V4} <= prompts
         assert any(node["node"] == "image" for node in nodes)
         assert (
             next(mapping(layer["props"])["text"] for layer in layers if layer["role"] == "headline")

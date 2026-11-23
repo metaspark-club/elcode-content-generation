@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from content_gen.api.auth import require_service_auth
 from content_gen.api.errors import APIError
 from content_gen.contracts import ContractViolation
-from content_gen.contracts.shared import UnsupportedLanguageError
+from content_gen.contracts.shared import UnsupportedLanguageError, find_nul
 from content_gen.operations.executor import Executor, ExecutorFactory
 from content_gen.operations.models import ErrorCode, OperationRecord
 from content_gen.operations.requests import parse_content_request
@@ -39,24 +39,6 @@ async def require_operation(store: OperationStore, operation_id: str) -> Operati
     return record
 
 
-def _find_nul(value: object, path: str = "$") -> str | None:
-    if isinstance(value, str):
-        return path if "\u0000" in value else None
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if "\u0000" in key:
-                return f"{path}.<key>"
-            found = _find_nul(item, f"{path}.{key}")
-            if found is not None:
-                return found
-    elif isinstance(value, list):
-        for index, item in enumerate(value):
-            found = _find_nul(item, f"{path}[{index}]")
-            if found is not None:
-                return found
-    return None
-
-
 @v1_router.post("/operations", status_code=202)
 async def submit_operation(
     payload: Annotated[object, Body()],
@@ -64,7 +46,7 @@ async def submit_operation(
     store: StoreDependency,
     executor: Annotated[Executor, Depends(get_executor)],
 ) -> dict[str, object]:
-    nul_path = _find_nul(payload)
+    nul_path = find_nul(payload)
     if nul_path is not None:
         raise APIError(ErrorCode.INVALID_REQUEST, f"Request contains a NUL character at {nul_path}")
     if isinstance(payload, dict) and contains_hidden_chars(payload.get("input")):

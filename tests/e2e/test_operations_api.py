@@ -231,6 +231,14 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
             routing["remember"] = False
     elif defect == "unresolved-patch":
         outcome.output["property_patch"] = {"layer_id": "layer_headline", "set": {"font_size": 65}}
+    elif defect == "nul-result":
+        outcome.output["question"] = str(outcome.output["question"]).replace("?", "\x00?")
+    elif defect == "background-numeric-representation":
+        design = cast(dict[str, object], outcome.output["design_document"])
+        layers = cast(list[dict[str, object]], design["layers"])
+        headline = next(layer for layer in layers if layer["role"] == "headline")
+        props = cast(dict[str, object], headline["props"])
+        props["font_size"] = float(cast(int, props["font_size"]))
     return outcome
 
 
@@ -270,6 +278,12 @@ SCENARIOS = (
     pytest.param("stub-needs-input", id="147-fixture-scenario-and-citation-guard"),
     pytest.param("invalid-visual", id="147-final-poster-and-vision-guards"),
     pytest.param("invalid-route", id="147-final-routing-and-patch-guards"),
+    pytest.param("caption-fact", id="147-unsubmitted-visual-fact"),
+    pytest.param("rewrite-text", id="147-missing-rewrite-text"),
+    pytest.param("feedback-comment", id="147-blank-feedback"),
+    pytest.param("design-revision", id="147-contradictory-design-revision"),
+    pytest.param("nul-result", id="147-reject-NUL-in-terminal-output"),
+    pytest.param("background-numeric-representation", id="147-preserve-json-number-type"),
 )
 
 
@@ -303,6 +317,11 @@ def test_operations_scenario(scenario: str) -> None:
         "stub-needs-input": lambda: request_fixture("generate_captions", "needs_input"),
         "invalid-visual": lambda: request_fixture("generate_visual_draft"),
         "invalid-route": lambda: request_fixture("interpret_feedback"),
+        "caption-fact": lambda: request_fixture("generate_visual_draft"),
+        "rewrite-text": lambda: request_fixture("rewrite_caption_field"),
+        "feedback-comment": lambda: request_fixture("interpret_feedback"),
+        "design-revision": lambda: request_fixture("regenerate_background"),
+        "background-numeric-representation": lambda: request_fixture("regenerate_background"),
     }.get(scenario, request_fixture)()
     headers = (
         {"Authorization": f"Bearer {SERVICE_SECRET}"}
@@ -353,6 +372,10 @@ def test_operations_scenario(scenario: str) -> None:
             "snapshot-id-mismatch",
             "brand-mismatch-snapshot",
             "system-echo-rejected",
+            "caption-fact",
+            "rewrite-text",
+            "feedback-comment",
+            "design-revision",
         ):
             if scenario in ("context_brand", "snapshot-id-mismatch", "brand-mismatch-snapshot"):
                 payload = request_fixture("generate_captions", "low_voice_confidence")
@@ -367,6 +390,21 @@ def test_operations_scenario(scenario: str) -> None:
                 )
             elif scenario == "trailing_newline":
                 payload["request_id"] = f"{payload['request_id']}\n"
+            elif scenario == "caption-fact":
+                data = cast(dict[str, object], payload["input"])
+                caption = cast(dict[str, object], data["approved_caption"])
+                cast(list[dict[str, object]], caption["claims_used"])[0]["fact_id"] = "absent_fact"
+            elif scenario == "rewrite-text":
+                cast(dict[str, object], payload["input"])["current_text"] = (
+                    "Absent from the caption"
+                )
+            elif scenario == "feedback-comment":
+                cast(dict[str, object], payload["input"])["comment"] = " \n "
+            elif scenario == "design-revision":
+                pins = cast(list[dict[str, object]], payload["depends_on"])
+                next(pin for pin in pins if pin["record_type"] == "design_revision")["revision"] = (
+                    19
+                )
             else:
                 context = cast(
                     dict[str, object], cast(dict[str, object], payload["input"])["snapshot"]
@@ -388,6 +426,8 @@ def test_operations_scenario(scenario: str) -> None:
             "invalid-visual": ("poster-review", "poster-source", "passing-baked-text"),
             "invalid-route": ("low-confidence", "remember-mismatch", "unresolved-patch"),
             "stub-needs-input": ("", "unscoped-citation"),
+            "nul-result": ("nul-result",),
+            "background-numeric-representation": ("background-numeric-representation",),
         }
         if scenario in invalid_proposals:
             for defect in invalid_proposals[scenario]:

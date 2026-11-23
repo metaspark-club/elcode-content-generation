@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 
 from content_gen import __version__
 from content_gen.operations.models import utc_now
+from content_gen.operations.snapshot import snapshot_provenance
 from content_gen.ports.model import (
     ChatMessage,
     ImageInput,
@@ -25,7 +26,7 @@ from content_gen.ports.model import (
     ModelResponse,
     VisionModelPort,
 )
-from content_gen.prompts.blocks.core import mapping
+from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
 logger = logging.getLogger(__name__)
@@ -84,7 +85,6 @@ class _ImageNode:
     node: str
     prompt_ref: str
     model_name: str
-    seed: int
 
 
 class ProvenanceRecorder:
@@ -176,14 +176,22 @@ class ProvenanceRecorder:
             or not model
         ):
             raise ValueError("Invalid image node provenance")
-        self._calls.append(_ImageNode(node, prompt_ref, model, seed))
+        self._calls.append(_ImageNode(node, prompt_ref, model))
 
-    def result_provenance(self, supplied: Mapping[str, object] | None = None) -> dict[str, object]:
+    def result_provenance(
+        self,
+        supplied: Mapping[str, object] | None = None,
+        *,
+        output: Mapping[str, object] | None = None,
+    ) -> dict[str, object]:
         supplied = supplied or {}
         calls = self._calls
         last = calls[-1] if calls else None
+        assets = records(mapping(output).get("generated_assets"))
         image_seeds = list(
-            dict.fromkeys(call.seed for call in calls if isinstance(call, _ImageNode))
+            dict.fromkeys(
+                seed for asset in assets if isinstance(seed := asset.get("seed"), (int, float))
+            )
         )
         provenance: dict[str, object] = {
             "pipeline_version": supplied.get("pipeline_version", __version__),
@@ -201,13 +209,10 @@ class ProvenanceRecorder:
                 }
                 for call in calls
             ],
-            "seeds": image_seeds or supplied.get("seeds", []),
+            "seeds": image_seeds,
         }
-        if self._snapshot:
-            provenance["snapshot"] = {
-                "package_version": self._snapshot.get("package_version"),
-                "content_hash": f"sha256:{self._snapshot.get('content_hash')}",
-            }
+        if (snapshot := snapshot_provenance(self._snapshot)) is not None:
+            provenance["snapshot"] = snapshot
         return provenance
 
     async def flush(self) -> None:

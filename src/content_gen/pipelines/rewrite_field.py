@@ -191,13 +191,6 @@ def _ready(
 async def _checked_rewrite(
     inp: FieldRewriteInput, snapshot: Mapping[str, object], deps: RewriteDeps, ctx: StageContext
 ) -> RewriteResult:
-    if inp.target_kind == "caption" and (
-        inp.current_text not in inp.caption
-        or inp.caption.find(inp.current_text) != inp.caption.rfind(inp.current_text)
-    ):
-        return failure(
-            "invalid_request", "The original field must occur exactly once in the caption"
-        )
     prefix, _, suffix = (
         inp.caption.partition(inp.current_text) if inp.target_kind == "caption" else ("", "", "")
     )

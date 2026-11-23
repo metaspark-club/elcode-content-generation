@@ -37,8 +37,17 @@ def _validators() -> dict[str, Draft202012Validator]:
     }
     # Add the scalar constraints omitted by 0.3.0 before registering nested references.
     schemas["content-date"]["format"] = "date"
-    schemas["content-hash"]["maxLength"] = 64
-    schemas["input-hash"]["maxLength"] = len("sha256:") + 64
+    for name in (
+        "uuid",
+        "operation-id",
+        "content-id",
+        "content-fact-id",
+        "content-asset-id",
+        "content-hash",
+        "input-hash",
+    ):
+        # Python's $ also matches just before a trailing newline.
+        schemas[name]["pattern"] = str(schemas[name]["pattern"]).removesuffix("$") + r"\Z"
     formats = FormatChecker()
     registry = Registry[Schema]().with_resources(
         (f"{name}.json", Resource.from_contents(schema)) for name, schema in schemas.items()
@@ -49,12 +58,30 @@ def _validators() -> dict[str, Draft202012Validator]:
     }
 
 
+def find_nul(value: object, path: str = "$") -> str | None:
+    if isinstance(value, str):
+        return path if "\x00" in value else None
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str) and "\x00" in key:
+                return f"{path}.<key>"
+            if (found := find_nul(item, f"{path}.{key}")) is not None:
+                return found
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            if (found := find_nul(item, f"{path}[{index}]")) is not None:
+                return found
+    return None
+
+
 def validate_shared(schema: str, payload: object) -> None:
     """Validate against a shared schema by filename stem, with local references only."""
     try:
         json.dumps(payload, allow_nan=False, ensure_ascii=False).encode("utf-8")
     except (TypeError, ValueError, RecursionError) as exc:
         raise ContractViolation(schema, [("$", "Expected valid UTF-8 JSON data")]) from exc
+    if (path := find_nul(payload)) is not None:
+        raise ContractViolation(schema, [(path, "JSON must not contain NUL characters")])
     errors = [
         (error.json_path, error.message)
         for error in islice(_validators()[schema].iter_errors(payload), 10)

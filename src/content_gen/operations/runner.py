@@ -296,7 +296,10 @@ class OperationRunner:
         if not isinstance(outcome, TerminalOutcome):
             outcome = failed(ErrorCode.INVALID_OUTPUT, "Pipeline returned an invalid outcome")
         if recorder is not None:
-            outcome = replace(outcome, provenance=recorder.result_provenance(outcome.provenance))
+            outcome = replace(
+                outcome,
+                provenance=recorder.result_provenance(outcome.provenance, output=outcome.output),
+            )
         finalize(record, outcome)
 
     async def _run_pipeline(self, record: OperationRecord) -> None:
