@@ -1,33 +1,7 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_cancelled",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "brief_revision_id": "brief_elcode_r7",
-  "input_hash": "6d4fd46680f688b97a20029b5a6b63a54981511a39babdacfe956b4622b85661",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "operation_id": "op_elcode_generate_captions_cancelled",
-  "status": "cancelled",
-  "stage": "queued",
-  "progress": {
-    "done": 0,
-    "total": 0
-  },
-  "warnings": [],
-  "needs_input": [],
-  "provenance": {
-    "pipeline_version": "0.1.0",
-    "nodes": [],
-    "models": [],
-    "seeds": [],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
-  },
-  "error": {
-    "code": "cancelled",
-    "message": "Cancelled before model work started.",
-    "retryable": false
-  }
+  "schema_version": 2,
+  "operation_id": "40a0eace-7164-53a5-98a3-ca02ef5e4760",
+  "request_id": "bf8c0335-0d11-5006-80f7-4668176355c6",
+  "state": "cancelled",
+  "stage": "queued"
 }

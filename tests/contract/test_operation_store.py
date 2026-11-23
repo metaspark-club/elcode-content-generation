@@ -18,7 +18,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, text
 
-from content_gen.operations.models import OperationRecord, Progress, utc_now
+from content_gen.operations.models import OperationRecord, Progress, TerminalOutcome, utc_now
 from content_gen.operations.store import IdempotencyConflict, InMemoryOperationStore, OperationStore
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.tables import metadata
@@ -92,7 +92,7 @@ RID, HASH, BRAND = str(REQ["request_id"]), str(REQ["input_hash"]), str(REQ["bran
 async def _create(
     store: OperationStore, *, input_hash: str = HASH, brand: str = BRAND
 ) -> tuple[OperationRecord, bool]:
-    return await store.create_or_get(RID, input_hash, "generate_captions", brand, REQ)
+    return await store.create_or_get(RID, input_hash, "content.generate_captions", brand, REQ)
 
 
 async def _run(store: OperationStore, record: OperationRecord) -> OperationRecord:
@@ -110,8 +110,9 @@ async def _succeed(store: OperationStore, record: OperationRecord) -> None:
     record.status = "succeeded"
     record.stage = "done"
     record.progress = Progress(done=4, total=4)
-    record.result = {"status": "succeeded", "captions": [{"text": "héllo ✓"}]}
-    record.warnings = ["thin_voice"]
+    record.outcome = TerminalOutcome(
+        "succeeded", output={"captions": [{"text": "héllo ✓"}], "warnings": ["thin_voice"]}
+    )
     record.completed_at = utc_now()
     await store.update(record)
 
@@ -137,7 +138,7 @@ async def conflicting_submit(h: Harness) -> None:
     with pytest.raises(IdempotencyConflict):
         await _create(store, brand="other-brand")
     with pytest.raises(IdempotencyConflict):
-        await store.create_or_get(RID, HASH, "clarify", BRAND, REQ)
+        await store.create_or_get(RID, HASH, "content.clarify", BRAND, REQ)
 
 
 async def concurrent_duplicate_submits(h: Harness) -> None:
@@ -157,8 +158,7 @@ async def cancel_queued(h: Harness) -> None:
     assert cancelled is not None
     assert cancelled.status == "cancelled"
     assert cancelled.completed_at is not None
-    assert cancelled.error is not None
-    assert cancelled.error["code"] == "cancelled"
+    assert cancelled.error is None
     _, accepted_again = await store.request_cancel(record.operation_id)
     assert not accepted_again
 
@@ -177,8 +177,7 @@ async def cancel_mid_run(h: Harness) -> None:
     final = await store.get(record.operation_id)
     assert final is not None
     assert final.status == "cancelled"
-    assert final.error is not None
-    assert final.error["code"] == "cancelled"
+    assert final.error is None
 
 
 async def stale_progress_after_cancel(h: Harness) -> None:

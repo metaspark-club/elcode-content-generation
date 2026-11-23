@@ -1,4 +1,4 @@
-"""Validate JSON Schema before constructing the generated typed view."""
+"""Offline JSON Schema validation for the service-owned agent shapes."""
 
 import json
 from functools import cache
@@ -6,41 +6,8 @@ from itertools import islice
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
-from pydantic import BaseModel
 from referencing import Registry, Resource
 from referencing.jsonschema import Schema
-
-from .generated.context_snapshot_schema import StructuredContentContextSnapshot
-from .generated.design_document_schema import DesignDocument
-from .generated.operations.clarify_request_schema import ClarifyRequest
-from .generated.operations.clarify_result_schema import ClarifyResult
-from .generated.operations.generate_captions_request_schema import GenerateCaptionsRequest
-from .generated.operations.generate_captions_result_schema import GenerateCaptionsResult
-from .generated.operations.generate_visual_draft_request_schema import GenerateVisualDraftRequest
-from .generated.operations.generate_visual_draft_result_schema import GenerateVisualDraftResult
-from .generated.operations.interpret_feedback_request_schema import InterpretFeedbackRequest
-from .generated.operations.interpret_feedback_result_schema import InterpretFeedbackResult
-from .generated.operations.regenerate_background_request_schema import RegenerateBackgroundRequest
-from .generated.operations.regenerate_background_result_schema import RegenerateBackgroundResult
-from .generated.operations.rewrite_caption_field_request_schema import RewriteCaptionFieldRequest
-from .generated.operations.rewrite_caption_field_result_schema import RewriteCaptionFieldResult
-
-MODEL_SCHEMAS: dict[type[BaseModel], str] = {
-    StructuredContentContextSnapshot: "schemas/context_snapshot.schema.json",
-    DesignDocument: "schemas/design_document.schema.json",
-    ClarifyRequest: "schemas/operations/clarify.request.schema.json",
-    ClarifyResult: "schemas/operations/clarify.result.schema.json",
-    GenerateCaptionsRequest: "schemas/operations/generate_captions.request.schema.json",
-    GenerateCaptionsResult: "schemas/operations/generate_captions.result.schema.json",
-    GenerateVisualDraftRequest: "schemas/operations/generate_visual_draft.request.schema.json",
-    GenerateVisualDraftResult: "schemas/operations/generate_visual_draft.result.schema.json",
-    InterpretFeedbackRequest: "schemas/operations/interpret_feedback.request.schema.json",
-    InterpretFeedbackResult: "schemas/operations/interpret_feedback.result.schema.json",
-    RegenerateBackgroundRequest: "schemas/operations/regenerate_background.request.schema.json",
-    RegenerateBackgroundResult: "schemas/operations/regenerate_background.result.schema.json",
-    RewriteCaptionFieldRequest: "schemas/operations/rewrite_caption_field.request.schema.json",
-    RewriteCaptionFieldResult: "schemas/operations/rewrite_caption_field.result.schema.json",
-}
 
 
 # The public exception name is fixed by the contracts boundary API.
@@ -94,11 +61,3 @@ def validate_payload(schema: str, payload: object) -> None:
     ]
     if errors:
         raise ContractViolation(schema, errors)
-
-
-def parse[M: BaseModel](model: type[M], payload: object) -> M:
-    """Return a typed view only after authoritative JSON Schema validation."""
-    if model not in MODEL_SCHEMAS:
-        raise KeyError(f"Unsupported contract model {model.__module__}.{model.__qualname__}")
-    validate_payload(MODEL_SCHEMAS[model], payload)
-    return model.model_validate(payload)

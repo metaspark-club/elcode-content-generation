@@ -1,36 +1,18 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_needs_input",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v1",
-  "brief_revision_id": "brief_elcode_r10",
-  "input_hash": "b959fbbe38c272ecb6aa3f29fb241a04d2552bf8d1ce174e512fe01d70788668",
-  "snapshot_content_hash": "e7a8e18e3491ddc60c76e440eb9b521fe4a5b963c1369cb91d1c77b738fea7e9",
-  "operation_id": "op_elcode_generate_captions_needs_input",
-  "status": "failed",
+  "schema_version": 2,
+  "operation_id": "a44a01d9-8374-5b30-aa01-df9accf9744a",
+  "request_id": "3d3d52eb-a702-5f9f-819c-e7ed541ce3d8",
+  "state": "failed",
   "stage": "eligibility",
-  "progress": {
-    "done": 0,
-    "total": 0
-  },
-  "warnings": [],
-  "needs_input": [
-    "s3.segments",
-    "p.facts"
-  ],
-  "provenance": {
-    "pipeline_version": "0.1.0",
-    "nodes": [],
-    "models": [],
-    "seeds": [],
-    "bundle_version": 1,
-    "content_hash": "e7a8e18e3491ddc60c76e440eb9b521fe4a5b963c1369cb91d1c77b738fea7e9"
-  },
   "error": {
     "code": "needs_input",
     "message": "Confirm an audience and public facts before generating captions.",
-    "retryable": false
+    "retryable": false,
+    "details": {
+      "needs_input": [
+        "s3.segments",
+        "p.facts"
+      ]
+    }
   }
 }

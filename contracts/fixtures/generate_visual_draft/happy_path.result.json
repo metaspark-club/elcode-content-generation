@@ -1,21 +1,11 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_visual_draft_happy_path",
-  "operation_type": "generate_visual_draft",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "brief_revision_id": "brief_elcode_r7",
-  "caption_revision_id": "cap_elcode_r7",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "2bf5b5f0c076ba1742c396aaab12eabfdfc91e8b855f1b3481a0fc26525fa7fa",
-  "operation_id": "op_elcode_generate_visual_draft_happy_path",
-  "status": "succeeded",
-  "stage": "alt_text_writer",
-  "progress": {
-    "done": 5,
-    "total": 5
-  },
+  "schema_version": 2,
+  "operation_id": "472c5f18-cec1-52fc-9d50-3c18cdbce710",
+  "request_id": "3aeb3f63-9caf-59f2-a697-3ba395b1e35c",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.generate_visual_draft",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:2bf5b5f0c076ba1742c396aaab12eabfdfc91e8b855f1b3481a0fc26525fa7fa",
   "output": {
     "poster_copy": {
       "slots": {
@@ -42,7 +32,7 @@
     },
     "rationale": "Keep the headline high and use a simple network diagram to illustrate collaboration.",
     "design_document": {
-      "schema_version": "0.1.0",
+      "schema_version": 1,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -206,59 +196,65 @@
         "width": 1080,
         "height": 1350
       }
-    ]
+    ],
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "V0",
+        "node": "v0",
         "prompt": "generate_visual_draft.v0@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V1",
+        "node": "v1",
         "prompt": "generate_visual_draft.v1@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V2",
+        "node": "v2",
         "prompt": "generate_visual_draft.v2@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
         "node": "image",
         "prompt": "generate_visual_draft.v1@0.1.0",
         "model": "fixture-image",
-        "seed": 41
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V3",
+        "node": "v3",
         "prompt": "generate_visual_draft.v3@0.1.0",
         "model": "fixture-vision",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V4",
+        "node": "v4",
         "prompt": "generate_visual_draft.v4@0.1.0",
         "model": "fixture-vision",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text",
-      "fixture-image",
-      "fixture-vision"
-    ],
+    "prompt_version": "generate_visual_draft.v4@0.1.0",
+    "model": "fixture-vision",
     "seeds": [
       41
     ],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

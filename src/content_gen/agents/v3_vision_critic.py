@@ -79,7 +79,9 @@ class V3Result:
 
 class V3Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "output_invalid", "invalid_input"], message: str
+        self,
+        code: Literal["unsupported_language", "invalid_output", "invalid_request"],
+        message: str,
     ) -> None:
         self.code = code
         super().__init__(message)
@@ -108,7 +110,7 @@ def _layout(direction: Mapping[str, object]) -> tuple[list[Region], str]:
         plan = V1ArtDirection.model_validate(direction)
         template = default_catalogue().get(plan.template_id)
     except (ValidationError, TemplateNotFound) as exc:
-        raise V3Error("invalid_input", "Invalid V1 art direction.") from exc
+        raise V3Error("invalid_request", "Invalid V1 art direction.") from exc
     layout = plan.layout_intent
     regions: list[Region] = [
         (f"calm {i}", r.bbox.model_dump()) for i, r in enumerate(layout.calm_regions, start=1)
@@ -156,7 +158,7 @@ async def critique_backgrounds(
     if inp.language != "en":
         raise V3Error("unsupported_language", "Vision critique requires English.")
     if not inp.outputs:
-        raise V3Error("invalid_input", "Vision critique requires at least one background.")
+        raise V3Error("invalid_request", "Vision critique requires at least one background.")
     regions, layout = _layout(inp.art_direction)
     brand = brand_visual(snapshot)
     palette = tuple(code for _, code in brand.colours)
@@ -171,7 +173,7 @@ async def critique_backgrounds(
         try:
             signals = compute_signals(png, palette_hexes=palette, regions=regions, ocr_text=text)
         except SignalError as exc:
-            raise V3Error("invalid_input", "Background is not a decodable PNG.") from exc
+            raise V3Error("invalid_request", "Background is not a decodable PNG.") from exc
         judged_by: Literal["code", "vlm"]
         if (
             signals.ocr_chars_found >= BAKED_TEXT_MIN_CHARS
@@ -190,7 +192,7 @@ async def critique_backgrounds(
                     guided=models.endpoint(call.model_alias).supports_guided_json,
                 )
             except StructuredOutputError as exc:
-                raise V3Error("output_invalid", "Invalid vision judgement after repair.") from exc
+                raise V3Error("invalid_output", "Invalid vision judgement after repair.") from exc
             score = apply_auto_fails(result.value, signals, brand)
             judged_by = "vlm"
         _CONTRACT.validate(score)

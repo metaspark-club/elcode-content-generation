@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
@@ -12,7 +12,7 @@ class SharedContentContractDefinitions(RootModel[Any]):
     root: Annotated[
         Any,
         Field(
-            description="PROVISIONAL — Reusable scalars, provenance, claims and errors.",
+            description="Shared definitions for the service's internal agent outputs.",
             title="Shared content contract definitions",
         ),
     ]
@@ -22,29 +22,19 @@ class Id(RootModel[str]):
     root: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
 
 
-class BrandId(RootModel[str]):
-    root: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
 class FactId(RootModel[str]):
     root: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
 
 
 class AssetId(RootModel[str]):
-    model_config = ConfigDict(
-        regex_engine="python-re",
-    )
     root: Annotated[
         str,
         Field(
-            description="Opaque asset registry ID; URLs are not asset IDs.",
-            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
+            description="Opaque asset registry ID: asset_ followed by lowercase letters, digits, underscores or hyphens, for example asset_ plus the app's UUID, or asset_gen_ plus a hash for a generated image. URLs are not asset IDs.",
+            pattern="^asset_[a-z0-9][a-z0-9_-]*$",
+            title="ContentAssetId",
         ),
     ]
-
-
-class Language(RootModel[Literal["en"]]):
-    root: Literal["en"]
 
 
 class Warning(RootModel[str]):
@@ -63,86 +53,6 @@ class NeedsInputItem(RootModel[str]):
 
 class HexColour(RootModel[str]):
     root: Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
-
-
-class Platform(RootModel[Literal["linkedin", "instagram"]]):
-    root: Literal["linkedin", "instagram"]
-
-
-class Error(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    code: Literal[
-        "invalid_input",
-        "unsupported_language",
-        "needs_input",
-        "cancelled",
-        "model_unavailable",
-        "output_invalid",
-        "timeout",
-        "idempotency_conflict",
-    ]
-    message: Annotated[str, Field(min_length=1)]
-    retryable: bool
-
-
-class Progress(BaseModel):
-    """
-    Unstarted work may report 0/0. Producers enforce done <= total.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    done: Annotated[int, Field(ge=0)]
-    total: Annotated[int, Field(ge=0)]
-
-
-class Seed(RootModel[int]):
-    root: Annotated[int, Field(ge=0)]
-
-
-class NodeProvenance(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    node: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    prompt: Annotated[
-        str,
-        Field(
-            description="Prompt registry identifier as prompt_id@semver.",
-            pattern="^\\S+@\\d+\\.\\d+\\.\\d+(?:[-+][\\w.+-]+)?$",
-        ),
-    ]
-    model: Annotated[str, Field(min_length=1)]
-    seed: Seed | None
-
-
-class Model(RootModel[str]):
-    root: Annotated[str, Field(min_length=1)]
-
-
-class Provenance(BaseModel):
-    """
-    Nodes, models and seeds are empty when the operation ended before any model work.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    pipeline_version: Annotated[str, Field(min_length=1)]
-    nodes: list[NodeProvenance]
-    models: list[Model]
-    seeds: list[Seed]
-    bundle_version: Annotated[int, Field(ge=1)]
-    content_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
 
 
 class ClaimUsed(BaseModel):

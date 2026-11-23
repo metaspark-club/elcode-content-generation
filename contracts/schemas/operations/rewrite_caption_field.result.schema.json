@@ -2,16 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/operations/rewrite_caption_field.result.schema.json",
   "title": "rewrite_caption_field result",
-  "description": "PROVISIONAL — Three C8 options with C4 lint and C6 audit per option.",
-  "allOf": [
-    {
-      "$ref": "../common/envelope.result.schema.json"
-    }
-  ],
+  "description": "Internal pipeline shapes retained for agent model validation.",
+  "type": "object",
   "properties": {
-    "operation_type": {
-      "const": "rewrite_caption_field"
-    },
     "output": {
       "type": "object",
       "properties": {
@@ -32,9 +25,30 @@
         "lint": {
           "type": "array",
           "prefixItems": [
-            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 1 } } },
-            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 2 } } },
-            { "$ref": "#/$defs/lint", "properties": { "option_index": { "const": 3 } } }
+            {
+              "$ref": "#/$defs/lint",
+              "properties": {
+                "option_index": {
+                  "const": 1
+                }
+              }
+            },
+            {
+              "$ref": "#/$defs/lint",
+              "properties": {
+                "option_index": {
+                  "const": 2
+                }
+              }
+            },
+            {
+              "$ref": "#/$defs/lint",
+              "properties": {
+                "option_index": {
+                  "const": 3
+                }
+              }
+            }
           ],
           "items": false,
           "minItems": 3
@@ -44,15 +58,27 @@
           "prefixItems": [
             {
               "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
-              "properties": { "candidate": { "const": "1" } }
+              "properties": {
+                "candidate": {
+                  "const": "1"
+                }
+              }
             },
             {
               "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
-              "properties": { "candidate": { "const": "2" } }
+              "properties": {
+                "candidate": {
+                  "const": "2"
+                }
+              }
             },
             {
               "$ref": "generate_captions.result.schema.json#/$defs/passing_audit",
-              "properties": { "candidate": { "const": "3" } }
+              "properties": {
+                "candidate": {
+                  "const": "3"
+                }
+              }
             }
           ],
           "items": false,
@@ -69,8 +95,7 @@
     }
   },
   "required": [
-    "package_version_id",
-    "caption_revision_id"
+    "output"
   ],
   "$defs": {
     "option": {

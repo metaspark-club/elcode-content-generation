@@ -3,150 +3,17 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
-from .. import design_document_schema
 from ..common import defs_schema
 
 
-class GenerateVisualDraftResult1(BaseModel):
+class GenerateVisualDraftResult(BaseModel):
     """
-    PROVISIONAL — Echoes request identity and revision pins without copying the input or inline snapshot.
+    Internal pipeline shapes retained for agent model validation.
     """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    language: Literal["en"]
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[
-        str,
-        Field(
-            description="Echo of the request's snapshot_id when supplied.",
-            min_length=1,
-            pattern="^\\S+$",
-        ),
-    ]
-    snapshot_content_hash: Annotated[
-        str | None,
-        Field(
-            description="Echo of the request's inline context.content_hash when no snapshot_id was supplied.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ] = None
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    operation_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
-    stage: Annotated[
-        str,
-        Field(
-            description="Current or last pipeline step, such as strategist, copywriter, generating_backgrounds or composing.",
-            pattern="^[a-z][a-z0-9_]*$",
-        ),
-    ]
-    progress: defs_schema.Progress
-    output: dict[str, Any] | None = None
-    injection_suspected: Annotated[
-        bool | None,
-        Field(
-            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
-        ),
-    ] = None
-    warnings: list[defs_schema.Warning]
-    needs_input: list[defs_schema.NeedsInputItem]
-    provenance: defs_schema.Provenance
-    error: defs_schema.Error | None = None
-
-
-class GenerateVisualDraftResult2(BaseModel):
-    """
-    PROVISIONAL — Echoes request identity and revision pins without copying the input or inline snapshot.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    language: Literal["en"]
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[
-        str | None,
-        Field(
-            description="Echo of the request's snapshot_id when supplied.",
-            min_length=1,
-            pattern="^\\S+$",
-        ),
-    ] = None
-    snapshot_content_hash: Annotated[
-        str,
-        Field(
-            description="Echo of the request's inline context.content_hash when no snapshot_id was supplied.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    operation_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    status: Literal["queued", "running", "succeeded", "failed", "cancelled"]
-    stage: Annotated[
-        str,
-        Field(
-            description="Current or last pipeline step, such as strategist, copywriter, generating_backgrounds or composing.",
-            pattern="^[a-z][a-z0-9_]*$",
-        ),
-    ]
-    progress: defs_schema.Progress
-    output: dict[str, Any] | None = None
-    injection_suspected: Annotated[
-        bool | None,
-        Field(
-            description="True when untrusted input (evidence, comments, notes) contained instructions that were ignored (doc 12 §3.4). The quoted line is reported in warnings. Omitted means false."
-        ),
-    ] = None
-    warnings: list[defs_schema.Warning]
-    needs_input: list[defs_schema.NeedsInputItem]
-    provenance: defs_schema.Provenance
-    error: defs_schema.Error | None = None
 
 
 class Headline(BaseModel):
@@ -314,13 +181,13 @@ class V1ArtDirection(BaseModel):
 class RankedItem(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
-        regex_engine="python-re",
     )
     id: Annotated[
         str,
         Field(
-            description="Opaque asset registry ID; URLs are not asset IDs.",
-            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
+            description="Opaque asset registry ID: asset_ followed by lowercase letters, digits, underscores or hyphens, for example asset_ plus the app's UUID, or asset_gen_ plus a hash for a generated image. URLs are not asset IDs.",
+            pattern="^asset_[a-z0-9][a-z0-9_-]*$",
+            title="ContentAssetId",
         ),
     ]
     use: Literal["hero", "supporting", "cutout", "reject"]
@@ -331,14 +198,14 @@ class RankedItem(BaseModel):
 class V2AssetSelection(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
-        regex_engine="python-re",
     )
     ranked: list[RankedItem]
     logo_choice: Annotated[
         str,
         Field(
-            description="Opaque asset registry ID; URLs are not asset IDs.",
-            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
+            description="Opaque asset registry ID: asset_ followed by lowercase letters, digits, underscores or hyphens, for example asset_ plus the app's UUID, or asset_gen_ plus a hash for a generated image. URLs are not asset IDs.",
+            pattern="^asset_[a-z0-9][a-z0-9_-]*$",
+            title="ContentAssetId",
         ),
     ]
 
@@ -429,13 +296,13 @@ class GeneratedAsset(BaseModel):
 
     model_config = ConfigDict(
         extra="forbid",
-        regex_engine="python-re",
     )
     asset_id: Annotated[
         str,
         Field(
-            description="Opaque asset registry ID; URLs are not asset IDs.",
-            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
+            description="Opaque asset registry ID: asset_ followed by lowercase letters, digits, underscores or hyphens, for example asset_ plus the app's UUID, or asset_gen_ plus a hash for a generated image. URLs are not asset IDs.",
+            pattern="^asset_[a-z0-9][a-z0-9_-]*$",
+            title="ContentAssetId",
         ),
     ]
     s3_key: Annotated[str, Field(min_length=1)]
@@ -451,107 +318,3 @@ class V4AltText(BaseModel):
         extra="forbid",
     )
     alt_text: Annotated[str, Field(max_length=125, min_length=1)]
-
-
-class VisionScore(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-        regex_engine="python-re",
-    )
-    asset_id: Annotated[
-        str,
-        Field(
-            description="Opaque asset registry ID; URLs are not asset IDs.",
-            pattern="^asset_[a-z0-9_]+(?![\\s\\S])",
-        ),
-    ]
-    score: V3VisionScore
-
-
-class Output(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    poster_copy: V0PosterCopy
-    rationale: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,39}\\s*$")]
-    design_document: design_document_schema.DesignDocument
-    vision_scores: list[VisionScore]
-    alt_text: Annotated[str, Field(max_length=125, min_length=1)]
-    background_fallback_used: bool
-    generated_assets: list[GeneratedAsset]
-
-
-class GenerateVisualDraftResult3(BaseModel):
-    """
-    PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.
-    """
-
-    operation_type: Literal["generate_visual_draft"] | None = None
-    output: Output | None = None
-    package_version_id: Any
-    brief_revision_id: Any
-    caption_revision_id: Any
-
-
-class Output10(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    poster_copy: V0PosterCopy
-    rationale: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,39}\\s*$")]
-    design_document: design_document_schema.DesignDocument
-    vision_scores: list[VisionScore]
-    alt_text: Annotated[str, Field(max_length=125, min_length=1)]
-    background_fallback_used: bool
-    generated_assets: list[GeneratedAsset]
-
-
-class GenerateVisualDraftResult4(GenerateVisualDraftResult1, GenerateVisualDraftResult3):
-    """
-    PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.
-    """
-
-    operation_type: Literal["generate_visual_draft"]
-    output: Output10 | None = None
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    brief_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    caption_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class Output11(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    poster_copy: V0PosterCopy
-    rationale: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,39}\\s*$")]
-    design_document: design_document_schema.DesignDocument
-    vision_scores: list[VisionScore]
-    alt_text: Annotated[str, Field(max_length=125, min_length=1)]
-    background_fallback_used: bool
-    generated_assets: list[GeneratedAsset]
-
-
-class GenerateVisualDraftResult5(GenerateVisualDraftResult2, GenerateVisualDraftResult3):
-    """
-    PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.
-    """
-
-    operation_type: Literal["generate_visual_draft"]
-    output: Output11 | None = None
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    brief_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    caption_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class GenerateVisualDraftResult(RootModel[GenerateVisualDraftResult4 | GenerateVisualDraftResult5]):
-    """
-    PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.
-    """
-
-    root: Annotated[
-        GenerateVisualDraftResult4 | GenerateVisualDraftResult5,
-        Field(
-            description="PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.",
-            title="generate_visual_draft result",
-        ),
-    ]

@@ -8,11 +8,11 @@ from typing import cast
 
 import pytest
 
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import validate_shared
 from content_gen.fixtures.candidates import generate_candidates
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA = "schemas/context_snapshot.schema.json"
+SCHEMA = "context-snapshot"
 CASES = [
     "elcode_full/modular_software",
     "elcode_full/join_the_network",
@@ -70,7 +70,7 @@ def test_committed_candidates(case: str) -> None:
 
     embedded = deepcopy(snapshot)
     embedded["retrieval_candidates"] = result
-    validate_payload(SCHEMA, embedded)
+    validate_shared(SCHEMA, embedded)
     originals = cast(Candidates, snapshot["retrieval_candidates"])
     ledger = cast(list[dict[str, object]], snapshot["fact_ledger"])
     assert all(fact in ledger for fact in result["facts"])

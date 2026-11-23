@@ -7,6 +7,7 @@ from hashlib import sha256
 from io import BytesIO
 from time import monotonic
 from typing import cast
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,12 +19,11 @@ from content_gen.adapters.fakes import (
     FakeLLM,
     FakeOcr,
     FakeVisionLLM,
-    FixtureContextPort,
     Reply,
 )
 from content_gen.adapters.fakes.image import FakeImageWorker, ImageKnobs
 from content_gen.config import Settings
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import operation_schema, validate_shared
 from content_gen.main import create_app
 from content_gen.operations.visual_operations import (
     make_generate_visual_draft_pipeline,
@@ -37,7 +37,7 @@ from content_gen.prompts.registry import PromptRegistry
 from tests.unit.agents.test_v1_art_director import draft
 from tests.unit.agents.test_v3_vision_critic import score
 
-from .caption_scripts import FIXTURES
+from .caption_scripts import FIXTURES, load_snapshot, pin_snapshot
 
 TEMPLATE = "template_headline_top_v1"
 PHOTO_TEMPLATE = "template_photo_hero_v1"
@@ -55,12 +55,13 @@ V3 = "visual.vision_critic"
 V4 = "visual.alt_text_writer"
 
 
-def fixture_request(operation: str, row: str) -> dict[str, object]:
+def fixture_request(operation: str) -> dict[str, object]:
     request = cast(
         dict[str, object],
         json.loads((FIXTURES / operation / "happy_path.request.json").read_bytes()),
     )
-    request.update(request_id=f"req_{operation}_{row}", snapshot_id="snapshot_elcode_full")
+    request["request_id"] = str(uuid4())
+    pin_snapshot(request, load_snapshot("elcode_full"))
     return request
 
 
@@ -164,11 +165,12 @@ class VisualHarness:
         registries: tuple[PromptRegistry, ModelRegistry],
         *,
         cancel: bool = False,
+        expected_progress: tuple[str, int] | None = None,
     ) -> dict[str, object]:
         operation = str(request["operation_type"])
         make_pipeline = {
-            "generate_visual_draft": make_generate_visual_draft_pipeline,
-            "regenerate_background": make_regenerate_background_pipeline,
+            "content.generate_visual_draft": make_generate_visual_draft_pipeline,
+            "content.regenerate_background": make_regenerate_background_pipeline,
         }[operation]
         deps = VisualGraphDeps(
             model=self.model,
@@ -179,7 +181,6 @@ class VisualHarness:
             metrics=ApproxFontMetrics(),
             prompts=registries[0],
             models=registries[1],
-            context=FixtureContextPort(),
             sleep=no_wait,
         )
         app = create_app(
@@ -208,16 +209,30 @@ class VisualHarness:
                     break
             else:
                 pytest.fail(f"{operation} {operation_id} did not finish within three seconds")
-            assert result.status_code == 200, result.text
+            assert result.status_code in (200, 409), result.text
+            if expected_progress is not None:
+                status = client.get(f"/v1/operations/{operation_id}")
+                assert status.status_code == 200
+                validate_shared("operation-status", status.json())
+                assert (status.json()["stage"], status.json()["progress_percent"]) == (
+                    expected_progress
+                )
         body = cast(dict[str, object], result.json())
-        validate_payload(f"schemas/operations/{operation}.result.schema.json", body)
+        if result.status_code == 200:
+            validate_shared("operation-result", body)
+            validate_shared(operation_schema(operation, "output"), body["output"])
+        else:
+            validate_shared("operation-status", body)
         assert body["operation_id"] == operation_id
         return body
 
 
 def assert_error(result: Mapping[str, object], code: str, *, status: str = "failed") -> None:
-    assert result["status"] == status, result
-    assert mapping(result["error"])["code"] == code
+    assert result["state"] == status, result
+    if status == "cancelled":
+        assert "error" not in result
+    else:
+        assert mapping(result["error"])["code"] == code
     assert "output" not in result
 
 

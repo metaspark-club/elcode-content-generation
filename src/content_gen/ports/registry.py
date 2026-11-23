@@ -159,4 +159,5 @@ class ModelRegistry:
             else sampling.max_tokens,
             seed=sampling.seed,
             reasoning=reasoning and endpoint.supports_reasoning,
+            output_schema=prompt.output_schema_ref,
         )

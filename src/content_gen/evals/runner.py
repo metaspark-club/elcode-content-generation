@@ -33,6 +33,9 @@ def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> CaseResult
     request["request_id"] = str(uuid4())
     started = monotonic()
     submitted = client.post("/v1/operations", json=request)
+    if submitted.status_code == 422:
+        error = JSON_OBJECT.validate_json(submitted.content, strict=True)
+        return CaseResult("failed", {"error": error}, (monotonic() - started) * 1000)
     submitted.raise_for_status()
     body = JSON_OBJECT.validate_json(submitted.content, strict=True)
     operation_id = body.get("operation_id")
@@ -43,20 +46,24 @@ def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> CaseResult
         if monotonic() - started >= timeout_s:
             client.post(f"{path}/cancel").raise_for_status()
             return CaseResult(
-                {"status": "failed", "error": {"code": "TIMEOUT"}, "warnings": []},
+                "failed",
+                {"error": {"code": "timeout"}},
                 (monotonic() - started) * 1000,
             )
         response = client.get(path)
         response.raise_for_status()
         body = JSON_OBJECT.validate_json(response.content, strict=True)
-        if body.get("status") in TERMINAL_STATUSES:
+        state = body.get("state")
+        if isinstance(state, str) and state in TERMINAL_STATUSES:
             break
     response = client.get(f"{path}/result")
-    response.raise_for_status()
-    if response.status_code != 200:
-        raise ValueError("Terminal operation did not return a result")
+    expected_status = 200 if state == "succeeded" else 409
+    if response.status_code != expected_status:
+        raise ValueError("Unexpected terminal operation response")
     return CaseResult(
-        JSON_OBJECT.validate_json(response.content, strict=True), (monotonic() - started) * 1000
+        state,
+        JSON_OBJECT.validate_json(response.content, strict=True),
+        (monotonic() - started) * 1000,
     )
 
 
@@ -80,7 +87,7 @@ def run_set(eval_set: EvalSet, *, backend: str = "fake", timeout_s: float = 30.0
     )
     app = create_app(settings, store=InMemoryOperationStore())
     runs: list[CaseRun] = []
-    with TestClient(app, headers={"Authorization": f"Bearer {secret}"}) as client:
+    with TestClient(app, headers={"X-Service-Secret": secret}) as client:
         for case in eval_set.cases:
             result = _execute(client, case, timeout_s)
             rows = score(case, result)
@@ -88,7 +95,7 @@ def run_set(eval_set: EvalSet, *, backend: str = "fake", timeout_s: float = 30.0
                 CaseRun(
                     id=case.id,
                     operation_type=case.operation_type,
-                    status=str(result.payload.get("status")),
+                    status=result.state,
                     metrics=rows,
                     passed=all(row.passed is not False for row in rows),
                 )

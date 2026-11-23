@@ -34,6 +34,7 @@ class ModelCall:
     max_tokens: int
     seed: int | None
     reasoning: bool
+    output_schema: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

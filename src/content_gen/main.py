@@ -23,23 +23,21 @@ from content_gen.api.errors import register_exception_handlers
 from content_gen.api.health import router as health_router
 from content_gen.api.operations import v1_router
 from content_gen.config import Settings, get_settings
+from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.logging import configure_logging
 from content_gen.operations.executor import Executor, ExecutorFactory
-from content_gen.operations.models import OperationRecord
+from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceSink
 from content_gen.operations.runner import OperationRunner, Pipeline, RunnerConfig, StageContext
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
-from content_gen.operations.stubs import STUB_PIPELINES, StubError, failure_result, run_stub
+from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.provenance import PostgresProvenanceSink
 
 
-async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> dict[str, object]:
-    await ctx.stage("stub", 0, 0)
-    try:
-        return await asyncio.to_thread(run_stub, record)
-    except StubError as exc:
-        return failure_result(record, exc.code, "Stub pipeline rejected the operation")
+async def _stub_pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
+    await ctx.stage("stub", 1, 1)
+    return await asyncio.to_thread(run_stub, record)
 
 
 def create_app(
@@ -100,7 +98,7 @@ def create_app(
                 else:
                     sink = InMemoryProvenanceSink()
                 runner_pipelines: dict[str, Pipeline] = dict.fromkeys(
-                    STUB_PIPELINES, _stub_pipeline
+                    CONTENT_OPERATIONS, _stub_pipeline
                 )
                 if pipelines is not None:
                     runner_pipelines.update(pipelines)

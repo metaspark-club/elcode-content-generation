@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0",
-  "brand_id": "brand_bloom_bakery",
+  "schema_version": 1,
+  "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b",
   "language": "en",
   "package_version": 1,
   "fields": {
@@ -678,7 +678,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_002",
@@ -687,7 +688,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_003",
@@ -696,7 +698,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_004",
@@ -705,7 +708,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_005",
@@ -714,7 +718,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_006",
@@ -723,7 +728,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_007",
@@ -732,7 +738,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_008",
@@ -741,7 +748,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_009",
@@ -750,7 +758,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     },
     {
       "fact_id": "fact_bloom_010",
@@ -759,7 +768,8 @@
       "source": "user_statement",
       "status": "confirmed",
       "public_use": "yes",
-      "support_level": "stated"
+      "support_level": "stated",
+      "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
     }
   ],
   "retrieval_candidates": {
@@ -771,7 +781,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_002",
@@ -780,7 +791,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_003",
@@ -789,7 +801,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_004",
@@ -798,7 +811,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_005",
@@ -807,7 +821,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_006",
@@ -816,7 +831,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_007",
@@ -825,7 +841,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_008",
@@ -834,7 +851,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_009",
@@ -843,7 +861,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "fact_id": "fact_bloom_010",
@@ -852,7 +871,8 @@
         "source": "user_statement",
         "status": "confirmed",
         "public_use": "yes",
-        "support_level": "stated"
+        "support_level": "stated",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       }
     ],
     "passages": [
@@ -868,7 +888,8 @@
         "evidence_ids": [
           "ev_bloom_01"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_02",
@@ -882,7 +903,8 @@
         "evidence_ids": [
           "ev_bloom_02"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_03",
@@ -896,7 +918,8 @@
         "evidence_ids": [
           "ev_bloom_03"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_04",
@@ -910,7 +933,8 @@
         "evidence_ids": [
           "ev_bloom_04"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_05",
@@ -924,7 +948,8 @@
         "evidence_ids": [
           "ev_bloom_05"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_06",
@@ -938,7 +963,8 @@
         "evidence_ids": [
           "ev_bloom_06"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_07",
@@ -952,7 +978,8 @@
         "evidence_ids": [
           "ev_bloom_07"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_08",
@@ -966,7 +993,8 @@
         "evidence_ids": [
           "ev_bloom_08"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_09",
@@ -980,7 +1008,8 @@
         "evidence_ids": [
           "ev_bloom_09"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_10",
@@ -994,7 +1023,8 @@
         "evidence_ids": [
           "ev_bloom_10"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_11",
@@ -1008,7 +1038,8 @@
         "evidence_ids": [
           "ev_bloom_11"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_12",
@@ -1022,7 +1053,8 @@
         "evidence_ids": [
           "ev_bloom_12"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_13",
@@ -1036,7 +1068,8 @@
         "evidence_ids": [
           "ev_bloom_13"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_14",
@@ -1050,7 +1083,8 @@
         "evidence_ids": [
           "ev_bloom_14"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_15",
@@ -1064,7 +1098,8 @@
         "evidence_ids": [
           "ev_bloom_15"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_16",
@@ -1078,7 +1113,8 @@
         "evidence_ids": [
           "ev_bloom_16"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_17",
@@ -1092,7 +1128,8 @@
         "evidence_ids": [
           "ev_bloom_17"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_18",
@@ -1106,7 +1143,8 @@
         "evidence_ids": [
           "ev_bloom_18"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_19",
@@ -1120,7 +1158,8 @@
         "evidence_ids": [
           "ev_bloom_19"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "passage_id": "passage_bloom_20",
@@ -1134,7 +1173,8 @@
         "evidence_ids": [
           "ev_bloom_20"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       }
     ],
     "photos": [
@@ -1150,7 +1190,8 @@
           "sourdough"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_02",
@@ -1164,7 +1205,8 @@
           "croissants"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_03",
@@ -1178,7 +1220,8 @@
           "saturday box"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_04",
@@ -1194,7 +1237,8 @@
         "flags": [
           "people"
         ],
-        "people_consent": "yes"
+        "people_consent": "yes",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_05",
@@ -1208,7 +1252,8 @@
           "shop"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_06",
@@ -1222,7 +1267,8 @@
           "rye"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_07",
@@ -1236,7 +1282,8 @@
           "lamination"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_08",
@@ -1250,7 +1297,8 @@
           "background"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_09",
@@ -1264,7 +1312,8 @@
           "sourdough"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_10",
@@ -1278,7 +1327,8 @@
           "proofing"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_11",
@@ -1292,7 +1342,8 @@
           "equipment"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_12",
@@ -1306,7 +1357,8 @@
           "croissants"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_13",
@@ -1320,7 +1372,8 @@
           "saturday box"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_14",
@@ -1334,7 +1387,8 @@
           "background"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_15",
@@ -1350,7 +1404,8 @@
         "flags": [
           "people"
         ],
-        "people_consent": "yes"
+        "people_consent": "yes",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_16",
@@ -1364,7 +1419,8 @@
           "rye"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_17",
@@ -1378,7 +1434,8 @@
           "toast"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_18",
@@ -1392,7 +1449,8 @@
           "prep"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_19",
@@ -1406,7 +1464,8 @@
           "process"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_photo_20",
@@ -1420,7 +1479,8 @@
           "takeaway"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       }
     ],
     "logos": [
@@ -1430,7 +1490,8 @@
         "source_revision_id": "src_bloom_logo_wordmark_rye_r1",
         "description": "Wide Bloom Bakery wordmark. Dark Rye on Oat Milk for light surfaces.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_logo_stack_oat",
@@ -1438,7 +1499,8 @@
         "source_revision_id": "src_bloom_logo_stack_oat_r1",
         "description": "Stacked Bloom Bakery lettering with wheat sprig. Oat Milk for dark surfaces.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_logo_badge_jam",
@@ -1446,7 +1508,8 @@
         "source_revision_id": "src_bloom_logo_badge_jam_r1",
         "description": "Round Bloom Bakery counter badge. Blackberry Jam for weekend packaging.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       },
       {
         "asset_id": "asset_bloom_logo_sprig_ink",
@@ -1454,7 +1517,8 @@
         "source_revision_id": "src_bloom_logo_sprig_ink_r1",
         "description": "Wheat sprig without lettering. One-colour ink stamp for uncoated paper.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "cfac51a2-b391-5d97-a412-59f021cb217b"
       }
     ]
   },
@@ -1618,5 +1682,6 @@
       "visual_description": "Close crop of the underside of a baked loaf."
     }
   ],
-  "content_hash": "1ce416f2dda153da9590bbeda3fc866bf948c5a42bd09be95c1ebab24a8d7d93"
+  "content_hash": "1ce416f2dda153da9590bbeda3fc866bf948c5a42bd09be95c1ebab24a8d7d93",
+  "snapshot_id": "03837369-e158-5610-9683-22bd89b76333"
 }

@@ -16,6 +16,8 @@ from content_gen.operations.models import (
     OperationRecord,
     OperationStatus,
     Progress,
+    TerminalOutcome,
+    TerminalStatus,
     utc_now,
 )
 from content_gen.operations.store import IdempotencyConflict, finalize_cancellation
@@ -24,6 +26,7 @@ from content_gen.persistence.tables import operation_results, operations
 _RECORDS = select(operations, operation_results.c.result, operation_results.c.error).select_from(
     operations.outerjoin(operation_results)
 )
+_CURRENT_REQUEST = operations.c.request.contains({"schema_version": 2})
 
 
 def _parse_operation_id(value: str) -> UUID | None:
@@ -40,8 +43,8 @@ def _state_values(record: OperationRecord) -> dict[str, object]:
         "stage": record.stage,
         "progress_done": record.progress.done,
         "progress_total": record.progress.total,
-        "warnings": record.warnings,
-        "needs_input": record.needs_input,
+        "warnings": [],
+        "needs_input": [],
         "cancel_requested": record.cancel_requested,
         "updated_at": record.updated_at,
         "started_at": record.started_at,
@@ -51,6 +54,16 @@ def _state_values(record: OperationRecord) -> dict[str, object]:
 
 
 def _to_record(row: RowMapping) -> OperationRecord:
+    status = cast(OperationStatus, row["status"])
+    stored = cast(dict[str, object] | None, row["result"]) or {}
+    outcome = None
+    if status in TERMINAL_STATUSES:
+        outcome = TerminalOutcome(
+            cast(TerminalStatus, status),
+            output=cast(dict[str, object] | None, stored.get("output")),
+            error=cast(dict[str, object] | None, row["error"]),
+            provenance=cast(dict[str, object], stored.get("provenance", {})),
+        )
     return OperationRecord(
         operation_id=str(row["operation_id"]),
         request_id=cast(str, row["request_id"]),
@@ -58,15 +71,12 @@ def _to_record(row: RowMapping) -> OperationRecord:
         operation_type=cast(str, row["operation_type"]),
         brand_id=cast(str, row["brand_id"]),
         request=cast(dict[str, object], row["request"]),
-        status=cast(OperationStatus, row["status"]),
+        status=status,
         stage=cast(str, row["stage"]),
         progress=Progress(
             done=cast(int, row["progress_done"]), total=cast(int, row["progress_total"])
         ),
-        result=cast(dict[str, object] | None, row["result"]),
-        error=cast(dict[str, object] | None, row["error"]),
-        warnings=cast(list[str], row["warnings"]),
-        needs_input=cast(list[str], row["needs_input"]),
+        outcome=outcome,
         cancel_requested=cast(bool, row["cancel_requested"]),
         created_at=cast(datetime, row["created_at"]),
         updated_at=cast(datetime, row["updated_at"]),
@@ -98,13 +108,16 @@ def _write(conn: Connection, operation_id: UUID, record: OperationRecord) -> Non
         .where(operations.c.operation_id == operation_id)
         .values(_state_values(record))
     )
-    if record.result is None and record.error is None:
+    outcome = record.outcome
+    if outcome is None:
         conn.execute(
             operation_results.delete().where(operation_results.c.operation_id == operation_id)
         )
     else:
         stmt = insert(operation_results).values(
-            operation_id=operation_id, result=record.result, error=record.error
+            operation_id=operation_id,
+            result={"output": outcome.output, "provenance": outcome.provenance},
+            error=outcome.error,
         )
         conn.execute(
             stmt.on_conflict_do_update(
@@ -190,6 +203,7 @@ class PostgresOperationStore:
                 existing.input_hash != input_hash
                 or existing.brand_id != brand_id
                 or existing.operation_type != operation_type
+                or existing.request.get("schema_version") != request.get("schema_version")
             ):
                 raise IdempotencyConflict("Request ID already used with different input or scope")
             return existing, False
@@ -202,15 +216,15 @@ class PostgresOperationStore:
 
     def _get(self, operation_id: UUID) -> OperationRecord | None:
         with self._engine.connect() as conn:
-            return _read(conn, operations.c.operation_id == operation_id)
+            return _read(conn, (operations.c.operation_id == operation_id) & _CURRENT_REQUEST)
 
     async def list_unfinished(self) -> list[OperationRecord]:
         return await asyncio.to_thread(self._list_unfinished)
 
     def _list_unfinished(self) -> list[OperationRecord]:
-        statement = _RECORDS.where(operations.c.status.in_(("queued", "running"))).order_by(
-            operations.c.created_at, operations.c.operation_id
-        )
+        statement = _RECORDS.where(
+            _CURRENT_REQUEST, operations.c.status.in_(("queued", "running"))
+        ).order_by(operations.c.created_at, operations.c.operation_id)
         with self._engine.connect() as conn:
             return [_to_record(row) for row in conn.execute(statement).mappings()]
 
@@ -222,14 +236,16 @@ class PostgresOperationStore:
         if operation_id is None:
             raise KeyError(record.operation_id)
         with self._engine.begin() as conn:
-            existing = _read(conn, operations.c.operation_id == operation_id, lock=True)
+            existing = _read(
+                conn, (operations.c.operation_id == operation_id) & _CURRENT_REQUEST, lock=True
+            )
             if existing is None:
                 raise KeyError(record.operation_id)
             if existing.status == "cancelled" or (
                 existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
             ):
                 return
-            # Use the locked submission identity for cancellation result validation.
+            # Keep the original submission identity.
             updated = replace(
                 deepcopy(record),
                 request_id=existing.request_id,
@@ -241,7 +257,7 @@ class PostgresOperationStore:
                 cancel_requested=record.cancel_requested or existing.cancel_requested,
             )
             if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                finalize_cancellation(updated, existing)
+                finalize_cancellation(updated)
             _write(conn, operation_id, updated)
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
@@ -252,11 +268,13 @@ class PostgresOperationStore:
 
     def _request_cancel(self, operation_id: UUID) -> tuple[OperationRecord | None, bool]:
         with self._engine.begin() as conn:
-            record = _read(conn, operations.c.operation_id == operation_id, lock=True)
+            record = _read(
+                conn, (operations.c.operation_id == operation_id) & _CURRENT_REQUEST, lock=True
+            )
             if record is None or record.status in TERMINAL_STATUSES:
                 return record, False
             record.cancel_requested = True
             if record.status == "queued":
-                finalize_cancellation(record, record)
+                finalize_cancellation(record)
             _write(conn, operation_id, record)
             return record, True

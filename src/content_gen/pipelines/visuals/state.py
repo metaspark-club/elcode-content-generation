@@ -6,11 +6,10 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-from content_gen.api.errors import ErrorCode
+from content_gen.operations.models import ErrorCode
 from content_gen.operations.provenance import RecordingModelPort, RecordingVisionModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import StageContext
-from content_gen.ports.context import ContextPort
 from content_gen.ports.font_metrics import FontMetricsPort
 from content_gen.ports.image import ImagePort
 from content_gen.ports.model import (
@@ -40,7 +39,6 @@ class VisualGraphDeps:
     metrics: FontMetricsPort
     prompts: PromptRegistry
     models: ModelRegistry
-    context: ContextPort
     image_timeout_s: float = 120.0
     poll_interval_s: float = 1.0
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
@@ -75,11 +73,11 @@ class VisualResult:
 
 
 class VisualInputError(ValueError):
-    code = ErrorCode.INVALID_INPUT
+    code = ErrorCode.INVALID_REQUEST
 
 
 class VisualOutputError(ValueError):
-    code = ErrorCode.OUTPUT_INVALID
+    code = ErrorCode.INVALID_OUTPUT
 
 
 class _Validated(Protocol):

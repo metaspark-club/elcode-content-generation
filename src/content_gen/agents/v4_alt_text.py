@@ -58,7 +58,7 @@ class V4Result:
 
 class V4Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "invalid_input"], message: str
+        self, code: Literal["unsupported_language", "invalid_request"], message: str
     ) -> None:
         self.code = code
         self.message = message
@@ -88,7 +88,7 @@ def _poster_slots(poster_copy: Mapping[str, object]) -> dict[str, str]:
             continue
         text = mapping(slot).get("text")
         if not isinstance(text, str) or not text.strip():
-            raise V4Error("invalid_input", f"Poster {role} requires nonblank text.")
+            raise V4Error("invalid_request", f"Poster {role} requires nonblank text.")
         filled[role] = text
     return filled
 
@@ -124,7 +124,7 @@ async def write_alt_text(
     slots = _poster_slots(inp.poster_copy)
     draft = inp.art_direction.get("alt_text_draft")
     if not isinstance(draft, str) or not draft.strip():
-        raise V4Error("invalid_input", "Art direction requires an alt text draft.")
+        raise V4Error("invalid_request", "Art direction requires an alt text draft.")
 
     prompt = prompts.resolve("visual.alt_text_writer@1.0.0")
     task = (

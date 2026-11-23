@@ -1,314 +1,327 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_needs_input",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "package_version_id": "pkg_elcode_v1",
-  "brief_revision_id": "brief_elcode_r10",
-  "input_hash": "b959fbbe38c272ecb6aa3f29fb241a04d2552bf8d1ce174e512fe01d70788668",
+  "schema_version": 2,
+  "request_id": "3d3d52eb-a702-5f9f-819c-e7ed541ce3d8",
+  "operation_type": "content.generate_captions",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "snapshot_id": "3d3d52eb-a702-5f9f-819c-e7ed541ce3d8",
+  "input_hash": "sha256:b959fbbe38c272ecb6aa3f29fb241a04d2552bf8d1ce174e512fe01d70788668",
+  "depends_on": [
+    {
+      "record_type": "package_version",
+      "record_id": "57388090-f440-57b3-8a99-ce70b7f60b36",
+      "revision": 1
+    },
+    {
+      "record_type": "brief_revision",
+      "record_id": "ced632bb-4c63-5f9b-ba2c-d0946bfa7a40",
+      "revision": 10
+    }
+  ],
   "input": {
     "language": "en",
-    "user_request": "Write an Instagram post about our network."
-  },
-  "context": {
-    "schema_version": "0.1.0",
-    "brand_id": "brand_elcode",
-    "language": "en",
-    "package_version": 1,
-    "fields": {
-      "p.name.display": "ElCode",
-      "p.name.variants": [
-        {
-          "spelling": "ELCODE",
-          "allowed": false
-        }
-      ],
-      "p.name.glossary": [
-        {
-          "name": "Elco",
-          "definition": "A spider character and the project-lead role."
-        },
-        {
-          "name": "EL-OS",
-          "definition": "Custom software designed around client needs."
-        }
-      ],
-      "p.offer.oneliner": "A collaborative network connecting people, skills and technology.",
-      "p.languages": [
-        "en"
-      ],
-      "p.constraints.legal": {
-        "forbidden_claims": [
-          "Do not promise software ownership without confirmed terms."
+    "user_request": "Write an Instagram post about our network.",
+    "snapshot": {
+      "schema_version": 1,
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+      "language": "en",
+      "package_version": 1,
+      "fields": {
+        "p.name.display": "ElCode",
+        "p.name.variants": [
+          {
+            "spelling": "ELCODE",
+            "allowed": false
+          }
         ],
-        "disclaimers": []
-      },
-      "p.channels": [
-        {
-          "platform": "linkedin",
-          "language": "en"
-        },
-        {
-          "platform": "instagram",
-          "language": "en"
-        }
-      ],
-      "s4.objectives": [
-        {
-          "id": "O1",
-          "statement": "Attract small businesses interested in custom digital solutions."
-        }
-      ],
-      "s4.key_messages": [
-        {
-          "id": "M1",
-          "message": "Connection creates possibilities."
-        },
-        {
-          "id": "M3",
-          "message": "People should own what they build."
-        }
-      ],
-      "s4.value_prop": "Access the capabilities of a multidisciplinary team without having to build one yourself.",
-      "s4.ctas": [
-        {
-          "id": "CTA4",
-          "wording": "Tell us what you're trying to build.",
-          "priority": "primary"
-        }
-      ],
-      "s5.voice.summary": "Curious, collaborative, independent and optimistic. Explain complex ideas simply.",
-      "s5.tone.dials": {
-        "humor": 25,
-        "formality": 55,
-        "respect": 65,
-        "enthusiasm": 60
-      },
-      "s5.pov": {
-        "speaker": "we",
-        "reader": "you"
-      },
-      "s5.vocab.signature": [
-        "Build alternatives.",
-        "Connect people. Create possibilities.",
-        "A network, not just an agency."
-      ],
-      "s5.length.per_channel": [
-        {
-          "platform": "linkedin",
-          "min_chars": 600,
-          "max_chars": 1300
-        },
-        {
-          "platform": "instagram",
-          "max_chars": 500
-        }
-      ],
-      "s5.style.emoji": {
-        "allowed": [],
-        "max_per_post": 0
-      },
-      "s5.hashtags": {
-        "min": 0,
-        "max": 3
-      },
-      "s5.language.variety": "UK",
-      "s6.logos": [
-        {
-          "asset_id": "asset_elcode_logo",
-          "variant": "primary"
-        }
-      ],
-      "s6.colours": [
-        {
-          "name": "Warm grey",
-          "hex": "#D9D9D9",
-          "role": "background"
-        },
-        {
-          "name": "Black",
-          "hex": "#161616",
-          "role": "text"
-        },
-        {
-          "name": "Orange",
-          "hex": "#F26A1B",
-          "role": "accent"
-        }
-      ],
-      "s6.fonts": [
-        {
-          "family": "Inter",
-          "role": "headline"
-        }
-      ],
-      "s6.mood.words": [
-        "Curious",
-        "Precise",
-        "Quietly optimistic"
-      ],
-      "s6.mood.anti": [
-        "Cluttered"
-      ],
-      "s6.imagery.style": [
-        "diagram"
-      ],
-      "s6.layout.hierarchy": {
-        "guidance": "Headline first, logo below.",
-        "max_words": 16
-      },
-      "s6.formats": [
-        {
-          "platform": "instagram",
-          "aspect": "4:5",
-          "width": 1080,
-          "height": 1350
-        }
-      ],
-      "s6.ai.forbidden_motifs": [
-        "Circuit board clichés",
-        "Baked lettering"
-      ],
-      "s6.ai.people_generation": "no",
-      "s6.ai.text_in_image": "none",
-      "s7.pillars": [
-        {
-          "id": "p1",
-          "name": "Technology that fits the work",
-          "purpose": "Show why tools should adapt to the people who use them.",
-          "topics": [
-            "Human-centred software"
-          ]
-        },
-        {
-          "id": "p3",
-          "name": "The Network and Collaboration",
-          "purpose": "Show what skills brought together can make possible.",
-          "topics": [
-            "Collaboration"
+        "p.name.glossary": [
+          {
+            "name": "Elco",
+            "definition": "A spider character and the project-lead role."
+          },
+          {
+            "name": "EL-OS",
+            "definition": "Custom software designed around client needs."
+          }
+        ],
+        "p.offer.oneliner": "A collaborative network connecting people, skills and technology.",
+        "p.languages": [
+          "en"
+        ],
+        "p.constraints.legal": {
+          "forbidden_claims": [
+            "Do not promise software ownership without confirmed terms."
           ],
-          "visual_treatment": "Sparse linework showing connections.",
-          "ctas": [
-            "CTA4"
-          ]
-        }
-      ],
-      "s7.campaigns": [],
-      "s5.samples.golden": [
+          "disclaimers": []
+        },
+        "p.channels": [
+          {
+            "platform": "linkedin",
+            "language": "en"
+          },
+          {
+            "platform": "instagram",
+            "language": "en"
+          }
+        ],
+        "s4.objectives": [
+          {
+            "id": "O1",
+            "statement": "Attract small businesses interested in custom digital solutions."
+          }
+        ],
+        "s4.key_messages": [
+          {
+            "id": "M1",
+            "message": "Connection creates possibilities."
+          },
+          {
+            "id": "M3",
+            "message": "People should own what they build."
+          }
+        ],
+        "s4.value_prop": "Access the capabilities of a multidisciplinary team without having to build one yourself.",
+        "s4.ctas": [
+          {
+            "id": "CTA4",
+            "wording": "Tell us what you're trying to build.",
+            "priority": "primary"
+          }
+        ],
+        "s5.voice.summary": "Curious, collaborative, independent and optimistic. Explain complex ideas simply.",
+        "s5.tone.dials": {
+          "humor": 25,
+          "formality": 55,
+          "respect": 65,
+          "enthusiasm": 60
+        },
+        "s5.pov": {
+          "speaker": "we",
+          "reader": "you"
+        },
+        "s5.vocab.signature": [
+          "Build alternatives.",
+          "Connect people. Create possibilities.",
+          "A network, not just an agency."
+        ],
+        "s5.length.per_channel": [
+          {
+            "platform": "linkedin",
+            "min_chars": 600,
+            "max_chars": 1300
+          },
+          {
+            "platform": "instagram",
+            "max_chars": 500
+          }
+        ],
+        "s5.style.emoji": {
+          "allowed": [],
+          "max_per_post": 0
+        },
+        "s5.hashtags": {
+          "min": 0,
+          "max": 3
+        },
+        "s5.language.variety": "UK",
+        "s6.logos": [
+          {
+            "asset_id": "asset_elcode_logo",
+            "variant": "primary"
+          }
+        ],
+        "s6.colours": [
+          {
+            "name": "Warm grey",
+            "hex": "#D9D9D9",
+            "role": "background"
+          },
+          {
+            "name": "Black",
+            "hex": "#161616",
+            "role": "text"
+          },
+          {
+            "name": "Orange",
+            "hex": "#F26A1B",
+            "role": "accent"
+          }
+        ],
+        "s6.fonts": [
+          {
+            "family": "Inter",
+            "role": "headline"
+          }
+        ],
+        "s6.mood.words": [
+          "Curious",
+          "Precise",
+          "Quietly optimistic"
+        ],
+        "s6.mood.anti": [
+          "Cluttered"
+        ],
+        "s6.imagery.style": [
+          "diagram"
+        ],
+        "s6.layout.hierarchy": {
+          "guidance": "Headline first, logo below.",
+          "max_words": 16
+        },
+        "s6.formats": [
+          {
+            "platform": "instagram",
+            "aspect": "4:5",
+            "width": 1080,
+            "height": 1350
+          }
+        ],
+        "s6.ai.forbidden_motifs": [
+          "Circuit board clichés",
+          "Baked lettering"
+        ],
+        "s6.ai.people_generation": "no",
+        "s6.ai.text_in_image": "none",
+        "s7.pillars": [
+          {
+            "id": "p1",
+            "name": "Technology that fits the work",
+            "purpose": "Show why tools should adapt to the people who use them.",
+            "topics": [
+              "Human-centred software"
+            ]
+          },
+          {
+            "id": "p3",
+            "name": "The Network and Collaboration",
+            "purpose": "Show what skills brought together can make possible.",
+            "topics": [
+              "Collaboration"
+            ],
+            "visual_treatment": "Sparse linework showing connections.",
+            "ctas": [
+              "CTA4"
+            ]
+          }
+        ],
+        "s7.campaigns": [],
+        "s5.samples.golden": [
+          {
+            "sample_id": "sample_elcode_1",
+            "platform": "instagram",
+            "text": "The tool should fit the work, not the other way round.",
+            "reason": "Simple contrast without making a promise."
+          },
+          {
+            "sample_id": "sample_elcode_2",
+            "platform": "instagram",
+            "text": "Start with the problem, then ask what skills it takes to solve it.",
+            "reason": "A direct, collaborative starting point."
+          }
+        ],
+        "s5.samples.offbrand": [
+          {
+            "sample_id": "sample_elcode_3",
+            "platform": "instagram",
+            "text": "Unlock unmatched synergy for your digital transformation.",
+            "reason": "Generic and inflated; structure only, not a claim to reuse."
+          }
+        ]
+      },
+      "fact_ledger": [],
+      "retrieval_candidates": {
+        "facts": [],
+        "passages": [],
+        "photos": [],
+        "logos": [
+          {
+            "asset_id": "asset_elcode_logo",
+            "kind": "logo",
+            "source_revision_id": "src_elcode_logo_r1",
+            "description": "Black ElCode wordmark.",
+            "flags": [],
+            "people_consent": "not_applicable",
+            "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
+          }
+        ]
+      },
+      "exemplars": [
         {
-          "sample_id": "sample_elcode_1",
+          "post_id": "post_elcode_sample_1",
+          "caption_revision_id": "cap_elcode_sample_1_r1",
           "platform": "instagram",
-          "text": "The tool should fit the work, not the other way round.",
-          "reason": "Simple contrast without making a promise."
+          "language": "en",
+          "caption": "The tool should fit the work, not the other way round.",
+          "polarity": "+",
+          "reason": "Simple contrast without making a promise.",
+          "pillar_id": "p1"
         },
         {
-          "sample_id": "sample_elcode_2",
-          "platform": "instagram",
-          "text": "Start with the problem, then ask what skills it takes to solve it.",
-          "reason": "A direct, collaborative starting point."
-        }
-      ],
-      "s5.samples.offbrand": [
-        {
-          "sample_id": "sample_elcode_3",
-          "platform": "instagram",
-          "text": "Unlock unmatched synergy for your digital transformation.",
-          "reason": "Generic and inflated; structure only, not a claim to reuse."
-        }
-      ]
-    },
-    "fact_ledger": [],
-    "retrieval_candidates": {
-      "facts": [],
-      "passages": [],
-      "photos": [],
-      "logos": [
-        {
-          "asset_id": "asset_elcode_logo",
-          "kind": "logo",
-          "source_revision_id": "src_elcode_logo_r1",
-          "description": "Black ElCode wordmark.",
-          "flags": [],
-          "people_consent": "not_applicable"
-        }
-      ]
-    },
-    "exemplars": [
-      {
-        "post_id": "post_elcode_sample_1",
-        "caption_revision_id": "cap_elcode_sample_1_r1",
-        "platform": "instagram",
-        "language": "en",
-        "caption": "The tool should fit the work, not the other way round.",
-        "polarity": "+",
-        "reason": "Simple contrast without making a promise.",
-        "pillar_id": "p1"
-      },
-      {
-        "post_id": "post_elcode_sample_2",
-        "caption_revision_id": "cap_elcode_sample_2_r1",
-        "platform": "instagram",
-        "language": "en",
-        "caption": "Start with the problem, then ask what skills it takes to solve it.",
-        "polarity": "+",
-        "reason": "A direct, collaborative starting point.",
-        "pillar_id": "p3"
-      },
-      {
-        "post_id": "post_elcode_sample_3",
-        "caption_revision_id": "cap_elcode_sample_3_r1",
-        "platform": "instagram",
-        "language": "en",
-        "caption": "Unlock unmatched synergy for your digital transformation.",
-        "polarity": "-",
-        "reason": "Generic and inflated; structure only, not a claim to reuse."
-      }
-    ],
-    "recent_posts": [
-      {
-        "post_id": "post_elcode_recent_1",
-        "date": "2026-11-17",
-        "platform": "linkedin",
-        "pillar_id": "p1",
-        "hook_style": "direct",
-        "first_line": "Start from the work people actually do."
-      }
-    ],
-    "voice_anchors": {
-      "golden": [
-        {
-          "sample_id": "sample_elcode_1",
+          "post_id": "post_elcode_sample_2",
+          "caption_revision_id": "cap_elcode_sample_2_r1",
           "platform": "instagram",
           "language": "en",
-          "text": "The tool should fit the work, not the other way round.",
-          "reason": "Simple contrast without making a promise."
+          "caption": "Start with the problem, then ask what skills it takes to solve it.",
+          "polarity": "+",
+          "reason": "A direct, collaborative starting point.",
+          "pillar_id": "p3"
         },
         {
-          "sample_id": "sample_elcode_2",
+          "post_id": "post_elcode_sample_3",
+          "caption_revision_id": "cap_elcode_sample_3_r1",
           "platform": "instagram",
           "language": "en",
-          "text": "Start with the problem, then ask what skills it takes to solve it.",
-          "reason": "A direct, collaborative starting point."
-        }
-      ],
-      "off_brand": [
-        {
-          "sample_id": "sample_elcode_3",
-          "platform": "instagram",
-          "language": "en",
-          "text": "Unlock unmatched synergy for your digital transformation.",
+          "caption": "Unlock unmatched synergy for your digital transformation.",
+          "polarity": "-",
           "reason": "Generic and inflated; structure only, not a claim to reuse."
         }
-      ]
-    },
-    "template_catalogue_version": "templates_elcode_v1",
-    "missing_context": [
-      "s5.vocab.banned",
-      "s4.offers",
-      "s3.segments",
-      "p.facts"
-    ],
-    "learned_rules": [],
-    "content_hash": "e7a8e18e3491ddc60c76e440eb9b521fe4a5b963c1369cb91d1c77b738fea7e9"
+      ],
+      "recent_posts": [
+        {
+          "post_id": "post_elcode_recent_1",
+          "date": "2026-11-17",
+          "platform": "linkedin",
+          "pillar_id": "p1",
+          "hook_style": "direct",
+          "first_line": "Start from the work people actually do."
+        }
+      ],
+      "voice_anchors": {
+        "golden": [
+          {
+            "sample_id": "sample_elcode_1",
+            "platform": "instagram",
+            "language": "en",
+            "text": "The tool should fit the work, not the other way round.",
+            "reason": "Simple contrast without making a promise."
+          },
+          {
+            "sample_id": "sample_elcode_2",
+            "platform": "instagram",
+            "language": "en",
+            "text": "Start with the problem, then ask what skills it takes to solve it.",
+            "reason": "A direct, collaborative starting point."
+          }
+        ],
+        "off_brand": [
+          {
+            "sample_id": "sample_elcode_3",
+            "platform": "instagram",
+            "language": "en",
+            "text": "Unlock unmatched synergy for your digital transformation.",
+            "reason": "Generic and inflated; structure only, not a claim to reuse."
+          }
+        ]
+      },
+      "template_catalogue_version": "templates_elcode_v1",
+      "missing_context": [
+        "s5.vocab.banned",
+        "s4.offers",
+        "s3.segments",
+        "p.facts"
+      ],
+      "learned_rules": [],
+      "content_hash": "e7a8e18e3491ddc60c76e440eb9b521fe4a5b963c1369cb91d1c77b738fea7e9",
+      "snapshot_id": "3d3d52eb-a702-5f9f-819c-e7ed541ce3d8"
+    }
   }
 }

@@ -3,13 +3,17 @@
 import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import replace
 from typing import Protocol
 from uuid import uuid4
 
-from content_gen.api.errors import ErrorCode
-from content_gen.contracts import ContractViolation, validate_payload
-from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, utc_now
-from content_gen.operations.stubs import failure_result, finalize_result, result_schema
+from content_gen.operations.models import (
+    TERMINAL_STATUSES,
+    OperationRecord,
+    TerminalOutcome,
+    utc_now,
+)
+from content_gen.operations.outcome import finalize
 
 
 # The public exception name is required by the OperationStore interface (#37).
@@ -44,21 +48,14 @@ class OperationStore(Protocol):
         ...
 
 
-def finalize_cancellation(record: OperationRecord, existing: OperationRecord) -> None:
-    """Preserve valid incoming provenance when the stored cancel flag wins a commit."""
-    result = failure_result(
-        existing, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
+def finalize_cancellation(record: OperationRecord) -> None:
+    """Preserve incoming provenance when the stored cancel flag wins a commit."""
+    finalize(
+        record,
+        TerminalOutcome(
+            "cancelled", provenance=record.outcome.provenance if record.outcome else {}
+        ),
     )
-    provenance = record.result.get("provenance") if record.result is not None else None
-    if provenance is not None:
-        candidate = {**result, "provenance": provenance}
-        try:
-            validate_payload(result_schema(record.operation_type), candidate)
-        except ContractViolation:
-            pass  # Invalid incoming metadata cannot override a cancellation.
-        else:
-            result = candidate
-    finalize_result(record, result)
 
 
 class InMemoryOperationStore:
@@ -82,6 +79,7 @@ class InMemoryOperationStore:
                     existing.input_hash != input_hash
                     or existing.brand_id != brand_id
                     or existing.operation_type != operation_type
+                    or existing.request.get("schema_version") != request.get("schema_version")
                 ):
                     raise IdempotencyConflict(
                         "Request ID already used with different input or scope"
@@ -101,7 +99,10 @@ class InMemoryOperationStore:
 
     async def get(self, operation_id: str) -> OperationRecord | None:
         async with self._lock:
-            return deepcopy(self._records.get(operation_id))
+            record = self._records.get(operation_id)
+            if record is None or record.request.get("schema_version") != 2:
+                return None
+            return deepcopy(record)
 
     async def list_unfinished(self) -> list[OperationRecord]:
         async with self._lock:
@@ -110,6 +111,7 @@ class InMemoryOperationStore:
                     record
                     for record in self._records.values()
                     if record.status in ("queued", "running")
+                    and record.request.get("schema_version") == 2
                 ),
                 key=lambda record: (record.created_at, record.operation_id),
             )
@@ -122,20 +124,30 @@ class InMemoryOperationStore:
                 existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
             ):
                 return
-            updated = deepcopy(record)
-            updated.cancel_requested |= existing.cancel_requested
+            updated = replace(
+                deepcopy(record),
+                request_id=existing.request_id,
+                input_hash=existing.input_hash,
+                operation_type=existing.operation_type,
+                brand_id=existing.brand_id,
+                request=existing.request,
+                created_at=existing.created_at,
+                cancel_requested=record.cancel_requested or existing.cancel_requested,
+            )
             if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                finalize_cancellation(updated, existing)
+                finalize_cancellation(updated)
             updated.updated_at = utc_now()
             self._records[record.operation_id] = updated
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         async with self._lock:
             record = self._records.get(operation_id)
-            if record is None or record.status in TERMINAL_STATUSES:
+            if record is None or record.request.get("schema_version") != 2:
+                return None, False
+            if record.status in TERMINAL_STATUSES:
                 return deepcopy(record), False
             record.cancel_requested = True
             if record.status == "queued":
-                finalize_cancellation(record, record)
+                finalize_cancellation(record)
             record.updated_at = utc_now()
             return deepcopy(record), True

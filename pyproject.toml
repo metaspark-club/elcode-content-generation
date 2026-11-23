@@ -56,6 +56,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N", "ASYNC", "PT"]
 
 [tool.mypy]
 python_version = "3.12"
+mypy_path = ["vendor/elcode-contracts/python"]
 strict = true
 files = ["src", "tests"]
 plugins = ["pydantic.mypy"]

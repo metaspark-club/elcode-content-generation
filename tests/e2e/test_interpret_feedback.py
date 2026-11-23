@@ -9,9 +9,9 @@ from typing import cast
 import pytest
 from fastapi.testclient import TestClient
 
-from content_gen.adapters.fakes import FakeLLM, FixtureContextPort, Reply
+from content_gen.adapters.fakes import FakeLLM, Reply
 from content_gen.config import Settings
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import validate_shared
 from content_gen.main import create_app
 from content_gen.operations.store import InMemoryOperationStore
 from content_gen.ports.registry import ModelRegistry
@@ -20,7 +20,7 @@ from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.untrusted import wrap_untrusted
 from tests.unit.agents.test_r1_checks import SCRIM, change, fixture_routing
 
-from .caption_scripts import load_snapshot
+from .caption_scripts import load_snapshot, pin_snapshot
 from .caption_scripts import registries as shared_registries
 from .visual_scripts import BLOOM_HEADLINE, assert_error, fixture_request
 
@@ -113,13 +113,12 @@ ROWS = (
     ),
     Row("second-brand", BIGGER, STEP, {"font_size": 67}, "layer_bloom_headline"),
     Row("non-english", error="unsupported_language"),
-    Row("brand-mismatch", error="invalid_input"),
+    Row("brand-mismatch", error="invalid_request"),
 )
 
 
 def make_request(row: Row) -> dict[str, object]:
-    request = fixture_request(OP, row.name)
-    request["package_version_id"] = "pkg_elcode_v3"
+    request = fixture_request(OP)
     data = cast(dict[str, object], request["input"])
     layers = cast(list[dict[str, object]], data["design_summary"])
     if row.comment is not None:
@@ -127,24 +126,18 @@ def make_request(row: Row) -> dict[str, object]:
     if row.name == "scrim":
         layers.append(SCRIM)
     elif row.name == "caption-gate":
-        del request["design_revision_id"]
+        pins = records(request["depends_on"])
+        request["depends_on"] = [pin for pin in pins if pin["record_type"] != "design_revision"]
         data.update(gate="caption", design_summary=[])
     elif row.name == "second-brand":
-        request.update(
-            brand_id="brand_bloom_bakery",
-            snapshot_id="bloom_bakery_full",
-            package_version_id="pkg_bloom_v1",
-            caption_revision_id="cap_bloom_r1",
-            design_revision_id="design_bloom_r1",
-        )
+        pin_snapshot(request, load_snapshot("bloom_bakery_full"))
         layers[0]["layer_id"] = row.layer_id
         cast(dict[str, object], layers[0]["props"])["text"] = BLOOM_HEADLINE
         data["caption"] = BLOOM_HEADLINE
     elif row.name == "non-english":
         data["language"] = "fr"
     elif row.name == "brand-mismatch":
-        del request["snapshot_id"]
-        request["context"] = load_snapshot("bloom_bakery_full")
+        data["snapshot"] = load_snapshot("bloom_bakery_full")
     return request
 
 
@@ -160,11 +153,10 @@ def submit(
         make_interpret_feedback_pipeline,
     )
 
-    deps = FeedbackDeps(
-        model=model, prompts=registries[0], models=registries[1], context=FixtureContextPort()
-    )
+    deps = FeedbackDeps(model=model, prompts=registries[0], models=registries[1])
     store = InMemoryOperationStore()
     operation_id = ""
+    operation = str(request["operation_type"])
     if persisted:
         # POST rejects non-en and mismatched inline brands before queueing. Recover a
         # queued record to exercise the operation's own guards and its terminal envelope.
@@ -172,7 +164,7 @@ def submit(
             store.create_or_get(
                 str(request["request_id"]),
                 str(request["input_hash"]),
-                OP,
+                operation,
                 str(request["brand_id"]),
                 request,
             )
@@ -181,7 +173,7 @@ def submit(
     app = create_app(
         Settings(auth_disabled=True, environment="local", store_backend="memory"),
         store=store,
-        pipelines={OP: make_interpret_feedback_pipeline(deps)},
+        pipelines={operation: make_interpret_feedback_pipeline(deps)},
     )
     with TestClient(app) as client:
         if not persisted:
@@ -195,9 +187,19 @@ def submit(
                 break
         else:
             pytest.fail(f"{OP} {operation_id} did not finish")
-        assert response.status_code == 200, response.text
+        assert response.status_code in (200, 409), response.text
+        if response.status_code == 200:
+            status = client.get(f"/v1/operations/{operation_id}")
+            assert status.status_code == 200
+            validate_shared("operation-status", status.json())
+            assert status.json()["stage"] == "feedback_interpreter"
+            assert status.json()["progress_percent"] == 100
     result = cast(dict[str, object], response.json())
-    validate_payload(f"schemas/operations/{OP}.result.schema.json", result)
+    if response.status_code == 200:
+        validate_shared("operation-result", result)
+        validate_shared("content-interpret-feedback-output", result["output"])
+    else:
+        validate_shared("operation-status", result)
     return result
 
 
@@ -227,7 +229,7 @@ def test_interpret_feedback(row: Row, registries: tuple[PromptRegistry, ModelReg
         assert not model.calls
         return
 
-    assert result["status"] == "succeeded", result
+    output = mapping(result["output"])
     expected = routing
     if row.name == "remember-downgraded":
         expected = {**routing, "scope": "this_post", "remember": False}
@@ -241,17 +243,15 @@ def test_interpret_feedback(row: Row, registries: tuple[PromptRegistry, ModelReg
             "confidence": 0.0,
             "clarifying_question": "Which part of the post should change, and how?",
         }
-        assert FALLBACK_WARNING in cast(list[str], result["warnings"])
-    assert result["output"] == {
-        "routing": expected,
-        "property_patch": {"layer_id": row.layer_id, "set": row.patch} if row.patch else None,
-    }
+        assert FALLBACK_WARNING in cast(list[str], output["warnings"])
+    assert output["routing"] == expected
+    assert output["property_patch"] == (
+        {"layer_id": row.layer_id, "set": row.patch} if row.patch else None
+    )
     if row.name == "param-set-remember":
-        assert result["stage"] == "feedback_interpreter"
-        assert result["progress"] == {"done": 1, "total": 1}
         assert any(
             node["prompt"] == f"{PROMPT}@1.0.0"
-            for node in records(mapping(result["provenance"])["nodes"])
+            for node in records(mapping(result["provenance"])["calls"])
         )
         user = next(msg.content for msg in model.calls[0].messages if msg.role == "user")
         for fragment in (
@@ -263,8 +263,8 @@ def test_interpret_feedback(row: Row, registries: tuple[PromptRegistry, ModelReg
     elif row.name == "ticked-repair":
         assert len(model.calls) == 2
     elif row.name == "injection":
-        assert result["injection_suspected"] is True
-        assert result["warnings"]
+        assert output["injection_suspected"] is True
+        assert output["warnings"]
         assert row.comment is not None
         assert any(
             wrap_untrusted("comment", row.comment) in msg.content
@@ -272,7 +272,9 @@ def test_interpret_feedback(row: Row, registries: tuple[PromptRegistry, ModelReg
             if msg.role == "user"
         )
     elif row.name == "second-brand":
-        assert "elcode" not in json.dumps(result).casefold()
+        assert result["brand_id"] == request["brand_id"]
+        assert str(load_snapshot("elcode_full")["brand_id"]) not in json.dumps(result)
+        assert "elcode" not in json.dumps(output).casefold()
         assert all(
             "elcode" not in msg.content.casefold() for call in model.calls for msg in call.messages
         )

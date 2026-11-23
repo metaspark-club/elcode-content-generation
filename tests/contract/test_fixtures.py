@@ -2,70 +2,53 @@
 
 import json
 from pathlib import Path
-from typing import TypedDict
 
 import pytest
-from pydantic import BaseModel
 
-from content_gen.contracts import (
-    ContextSnapshot,
-    ContractViolation,
-    GenerateCaptionsRequest,
-    GenerateCaptionsResult,
-    GenerateVisualDraftResult,
-    RewriteCaptionFieldRequest,
-    parse,
-    validate_payload,
+from content_gen.contracts import ContractViolation
+from content_gen.contracts.shared import (
+    CONTENT_OPERATIONS,
+    SHARED_CONTRACTS,
+    operation_schema,
+    validate_shared,
 )
-from content_gen.contracts.boundary import MODEL_SCHEMAS
+from content_gen.operations.requests import parse_content_request
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
-SCHEMA_MODELS = {schema: model for model, schema in MODEL_SCHEMAS.items()}
-
-
-class FixtureEntry(TypedDict):
-    fixture: str
-    schema: str
-
-
-INDEX: list[FixtureEntry] = json.loads(
-    (CONTRACTS / "fixtures/index.json").read_text(encoding="utf-8")
-)
-
-
-@pytest.mark.parametrize("entry", INDEX, ids=[entry["fixture"] for entry in INDEX])
-def test_indexed_fixture(entry: FixtureEntry) -> None:
-    """Protect testing-standard layer 3; decision #10 (generated models); #43 fixtures."""
-    payload = json.loads((CONTRACTS / entry["fixture"]).read_text(encoding="utf-8"))
-    model = parse(SCHEMA_MODELS[entry["schema"]], payload)
-    dumped = model.model_dump(mode="json", exclude_unset=True, by_alias=True)
-    validate_payload(entry["schema"], dumped)  # Finding 12: serialization preserves the contract.
-    assert _canonical(dumped) == _canonical(payload)
-
-
-def _canonical(value: object) -> str:
-    """JSON text with one number type (80 == 80.0, as in JSON) but bools kept distinct.
-
-    Codegen types JSON `number` as float, so integral numbers dump as 80.0; that is not a
-    contract change. Booleans are never folded into numbers (Finding 12: false must not become 0).
-    """
-
-    def norm(v: object) -> object:
-        if isinstance(v, bool):
-            return v
-        if isinstance(v, float) and v.is_integer():
-            return int(v)
-        if isinstance(v, dict):
-            return {k: norm(x) for k, x in v.items()}
-        if isinstance(v, list):
-            return [norm(x) for x in v]
-        return v
-
-    return json.dumps(norm(value), sort_keys=True)
+SHARED_SCHEMAS = {
+    "operation-request",
+    "operation-submission",
+    "operation-status",
+    "operation-result",
+    "error",
+    "context-snapshot",
+    *(operation_schema(name, "input") for name in CONTENT_OPERATIONS),
+    *(operation_schema(name, "output") for name in CONTENT_OPERATIONS),
+}
+SHARED_FIXTURES = SHARED_CONTRACTS / "fixtures"
 
 
 @pytest.mark.parametrize(
-    ("fixture", "pointer", "value", "remove", "model"),
+    "fixture",
+    [
+        pytest.param(path, id=path.relative_to(SHARED_FIXTURES).as_posix())
+        for schema in sorted(SHARED_SCHEMAS)
+        for path in sorted((SHARED_FIXTURES / schema).glob("*/*.json"))
+    ],
+)
+def test_shared_fixture(fixture: Path) -> None:
+    """Protect #147: shared fixture acceptance and rejection at the service boundary."""
+    schema, disposition, _ = fixture.relative_to(SHARED_FIXTURES).parts
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    if disposition == "valid":
+        validate_shared(schema, payload)
+    else:
+        with pytest.raises(ContractViolation):
+            validate_shared(schema, payload)
+
+
+@pytest.mark.parametrize(
+    ("fixture", "pointer", "value", "remove", "schema"),
     [
         # AGENTS.md rule 2: request envelope additionalProperties: false.
         pytest.param(
@@ -73,7 +56,7 @@ def _canonical(value: object) -> str:
             "/unexpected",
             True,
             False,
-            GenerateCaptionsRequest,
+            "operation-request",
             id="extra-top-level-field",
         ),
         # AGENTS.md rule 4: request envelope requires brand_id.
@@ -82,16 +65,16 @@ def _canonical(value: object) -> str:
             "/brand_id",
             None,
             True,
-            GenerateCaptionsRequest,
+            "operation-request",
             id="missing-brand-id",
         ),
         # Operation schema narrows operation_type with const.
         pytest.param(
             "generate_captions/happy_path.request.json",
             "/operation_type",
-            "clarify",
+            "content.clarify",
             False,
-            GenerateCaptionsRequest,
+            "operation-request",
             id="wrong-operation-type",
         ),
         # Finding 1, decision #27: layer props are closed according to layer type.
@@ -100,7 +83,7 @@ def _canonical(value: object) -> str:
             "/output/design_document/layers/0/props/unexpected",
             True,
             False,
-            GenerateVisualDraftResult,
+            "operation-result",
             id="closed-layer-props",
         ),
         # Finding 3, AGENTS.md rule 3: a passing audit cannot contain unsupported claims.
@@ -109,7 +92,7 @@ def _canonical(value: object) -> str:
             "/output/audits/0/claims/0/verdict",
             "unsupported",
             False,
-            GenerateCaptionsResult,
+            "operation-result",
             id="unsupported-passing-claim",
         ),
         # Finding 4: caption input oneOf permits brief or user_request, never both.
@@ -118,7 +101,7 @@ def _canonical(value: object) -> str:
             "/input/user_request",
             "Write a caption.",
             False,
-            GenerateCaptionsRequest,
+            "operation-request",
             id="exclusive-caption-input",
         ),
         # Finding 5, architecture section 7: succeeded results require output.
@@ -127,7 +110,7 @@ def _canonical(value: object) -> str:
             "/output",
             None,
             True,
-            GenerateCaptionsResult,
+            "operation-result",
             id="succeeded-without-output",
         ),
         # Finding 6: intent-only clarification requires a non-null question.
@@ -136,7 +119,7 @@ def _canonical(value: object) -> str:
             "/output/intent/clarifying_question",
             None,
             False,
-            GenerateCaptionsResult,
+            "operation-result",
             id="clarification-without-question",
         ),
         # Finding 8: conditional public facts require a condition (if/then).
@@ -145,22 +128,22 @@ def _canonical(value: object) -> str:
             "/fact_ledger/0/public_use",
             "conditional",
             False,
-            ContextSnapshot,
+            "context-snapshot",
             id="conditional-fact-without-condition",
         ),
-        # Finding 9: layer rewrites require layer_id and design_revision_id.
+        # Finding 9: layer rewrites require layer_id and a design_revision pin.
         pytest.param(
             "rewrite_caption_field/happy_path.request.json",
             "/input/target_kind",
             "layer",
             False,
-            RewriteCaptionFieldRequest,
+            "operation-request",
             id="layer-rewrite-without-pins",
         ),
     ],
 )
 def test_boundary_rejection(
-    fixture: str, pointer: str, value: object, *, remove: bool, model: type[BaseModel]
+    fixture: str, pointer: str, value: object, *, remove: bool, schema: str
 ) -> None:
     """Protect the schema rule cited by each boundary-rejection row."""
     payload = json.loads((CONTRACTS / "fixtures" / fixture).read_text(encoding="utf-8"))
@@ -173,4 +156,15 @@ def test_boundary_rejection(
     else:
         parent[segments[-1]] = value
     with pytest.raises(ContractViolation):
-        parse(model, payload)
+        _validate_fixture(schema, payload)
+
+
+def _validate_fixture(schema: str, payload: dict[str, object]) -> None:
+    if schema == "operation-request":
+        parse_content_request(payload)
+        return
+    validate_shared(schema, payload)
+    if schema == "operation-result":
+        validate_shared(
+            operation_schema(str(payload["operation_type"]), "output"), payload["output"]
+        )

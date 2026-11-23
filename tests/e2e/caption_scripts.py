@@ -5,11 +5,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
+from uuid import UUID, uuid5
 
 import pytest
 
 from content_gen.adapters.fakes import Reply
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
+from content_gen.fixtures.candidates import FIXTURE_BRANDS
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import (
     DEFAULT_LIBRARY_DIR,
@@ -318,7 +320,7 @@ def caption_script(
     brand: ScriptBrand | None = None,
 ) -> dict[str, list[Reply]]:
     if brand is None:
-        brand = {"brand_elcode": ELCODE, "brand_bloom_bakery": BLOOM}[str(snapshot["brand_id"])]
+        brand = {"elcode": ELCODE, "bloom": BLOOM}[FIXTURE_BRANDS[str(snapshot["brand_id"])]]
     alias = brand.fact_alias
     script = {} if button else {"caption.intent_parser": [_intent(brand, clarify=clarify)]}
     if clarify:
@@ -409,3 +411,18 @@ def registries() -> tuple[PromptRegistry, ModelRegistry]:
         PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH),
         ModelRegistry.from_toml(ROOT / "config/models.example.toml"),
     )
+
+
+def pin_snapshot(request: dict[str, object], snapshot: dict[str, object]) -> None:
+    from typing import cast
+
+    request.update(snapshot_id=snapshot["snapshot_id"], brand_id=snapshot["brand_id"])
+    data = cast(dict[str, object], request["input"])
+    if request["operation_type"] != "content.clarify":
+        data["snapshot"] = snapshot
+    snapshot_id = UUID(str(snapshot["snapshot_id"]))
+    pins = cast(list[dict[str, object]], request["depends_on"])
+    for pin in pins:
+        pin["record_id"] = str(uuid5(snapshot_id, str(pin["record_type"])))
+        if pin["record_type"] == "package_version":
+            pin["revision"] = snapshot["package_version"]

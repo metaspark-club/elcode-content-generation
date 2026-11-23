@@ -2,20 +2,28 @@
 
 import asyncio
 import json
-from dataclasses import asdict
+from dataclasses import replace
 from typing import cast
+from uuid import uuid4
 
 import pytest
 
-from content_gen.adapters.fakes import FakeLLM, FixtureContextPort, HashEmbedder, Reply
+from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
 from content_gen.operations.generate_captions import (
     CaptionOperationDeps,
     make_generate_captions_pipeline,
 )
-from content_gen.pipelines.clarify import ClarifyDeps, run_clarify
-from content_gen.pipelines.rewrite_field import RewriteDeps, run_rewrite_caption_field
-from tests.e2e.caption_scripts import caption_script, load_snapshot
-from tests.e2e.test_clarify import load_fixture, registries, running_operation, validate_output
+from content_gen.operations.serialization import result_body
+from content_gen.pipelines.clarify import ClarifyDeps, make_clarify_pipeline
+from content_gen.pipelines.rewrite_field import RewriteDeps, make_rewrite_caption_field_pipeline
+from tests.e2e.caption_scripts import caption_script, load_snapshot, pin_snapshot
+from tests.e2e.test_clarify import (
+    clarify_model_reply,
+    load_fixture,
+    registries,
+    running_operation,
+    validate_output,
+)
 from tests.e2e.test_rewrite_caption_field import BLOOM_TEXTS, C6, C8, TEXTS, audit, draft
 
 
@@ -45,22 +53,8 @@ def test_brand_isolation(operation: str, brand: str) -> None:
     assert forbidden
     assert forbidden.isdisjoint(snapshot_ids(snapshot))
     bloom = brand == "bloom_bakery_full"
-    slug = "bloom" if bloom else "elcode"
     request = load_fixture(f"{operation}/happy_path.request.json")
-    request.update(
-        brand_id=snapshot["brand_id"],
-        request_id=f"req_{slug}_{operation}_isolation",
-        package_version_id=f"pkg_{slug}_v1" if bloom else "pkg_elcode_v3",
-        context=snapshot,
-    )
-    for field, prefix in (
-        ("caption_revision_id", "cap"),
-        ("design_revision_id", "design"),
-        ("brief_revision_id", "brief"),
-    ):
-        if field in request:
-            request[field] = f"{prefix}_{slug}_r1"
-    del request["snapshot_id"]
+    request["request_id"] = str(uuid4())
     inp = cast(dict[str, object], request["input"])
     if operation == "generate_captions":
         request["input"] = {
@@ -80,8 +74,9 @@ def test_brand_isolation(operation: str, brand: str) -> None:
         )
         script = {C8: [draft("good", texts)], C6: [audit("pass", texts)]}
     else:
-        valid = load_fixture("clarify/happy_path.result.json")["output"]
+        valid = clarify_model_reply()
         script = {"caption.clarifier": [Reply.json(valid)]}
+    pin_snapshot(request, snapshot)
     model = FakeLLM(script)
     prompts, models = registries()
 
@@ -94,30 +89,20 @@ def test_brand_isolation(operation: str, brand: str) -> None:
                     prompts=prompts,
                     models=models,
                     embedder=HashEmbedder(),
-                    context=FixtureContextPort(),
                 )
             )
-            result = await pipeline(record, ctx)
-            assert result["status"] == "succeeded"
-            assert result["brand_id"] == snapshot["brand_id"]
-            validate_output(operation, result["output"])
-            return result
-        outcome = (
-            await run_rewrite_caption_field(
-                request,
-                snapshot,
-                RewriteDeps(model=model, prompts=prompts, models=models, embedder=HashEmbedder()),
-                ctx,
+        elif operation == "rewrite_caption_field":
+            pipeline = make_rewrite_caption_field_pipeline(
+                RewriteDeps(model=model, prompts=prompts, models=models, embedder=HashEmbedder())
             )
-            if operation == "rewrite_caption_field"
-            else await run_clarify(
-                request, ClarifyDeps(model=model, prompts=prompts, models=models), ctx
+        else:
+            pipeline = make_clarify_pipeline(
+                ClarifyDeps(model=model, prompts=prompts, models=models)
             )
-        )
-        assert outcome.status == "ready", outcome
-        assert outcome.output is not None
+        outcome = await pipeline(record, ctx)
+        assert outcome.state == "succeeded", outcome
         validate_output(operation, outcome.output)
-        return asdict(outcome)
+        return result_body(record, replace(outcome, provenance=ctx.provenance.result_provenance()))
 
     serialized = json.dumps(asyncio.run(run()))
     model.assert_exhausted()

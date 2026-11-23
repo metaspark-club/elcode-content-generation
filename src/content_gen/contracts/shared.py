@@ -1,0 +1,75 @@
+"""Offline JSON Schema boundary for the shared operation protocol."""
+
+import json
+from functools import cache
+from itertools import islice
+from pathlib import Path
+from typing import Literal, get_args
+
+from elcode_contracts import OperationRequest
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+from referencing.jsonschema import Schema
+
+from .boundary import ContractViolation
+
+SHARED_CONTRACTS = Path(__file__).resolve().parents[3] / "vendor/elcode-contracts"
+ContentOperation = Literal[
+    "content.generate_captions",
+    "content.rewrite_caption_field",
+    "content.clarify",
+    "content.generate_visual_draft",
+    "content.regenerate_background",
+    "content.interpret_feedback",
+]
+CONTENT_OPERATIONS: frozenset[str] = frozenset(get_args(ContentOperation))
+
+
+class UnsupportedLanguageError(ValueError):
+    """The content input explicitly requests a language other than English."""
+
+
+@cache
+def _validators() -> dict[str, Draft202012Validator]:
+    schemas: dict[str, Schema] = {
+        path.stem: json.loads(path.read_text(encoding="utf-8"))
+        for path in sorted((SHARED_CONTRACTS / "schemas").glob("*.json"))
+    }
+    registry = Registry[Schema]().with_resources(
+        (f"{name}.json", Resource.from_contents(schema)) for name, schema in schemas.items()
+    )
+    return {
+        name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()
+    }
+
+
+def validate_shared(schema: str, payload: object) -> None:
+    """Validate against a shared schema by filename stem, with local references only."""
+    try:
+        json.dumps(payload, allow_nan=False, ensure_ascii=False).encode("utf-8")
+    except (TypeError, ValueError, RecursionError) as exc:
+        raise ContractViolation(schema, [("$", "Expected valid UTF-8 JSON data")]) from exc
+    errors = [
+        (error.json_path, error.message)
+        for error in islice(_validators()[schema].iter_errors(payload), 10)
+    ]
+    if errors:
+        raise ContractViolation(schema, errors)
+
+
+def operation_schema(operation_type: str, direction: Literal["input", "output"]) -> str:
+    return operation_type.replace(".", "-").replace("_", "-") + f"-{direction}"
+
+
+def parse_request(payload: object) -> OperationRequest:
+    """Validate both the envelope and its dispatched content input."""
+    validate_shared("operation-request", payload)
+    request = OperationRequest.model_validate(payload)
+    if request.operation_type not in CONTENT_OPERATIONS:
+        raise ContractViolation(
+            "operation-request", [("$.operation_type", "Operation is not served here")]
+        )
+    if isinstance(request.input.get("language"), str) and request.input["language"] != "en":
+        raise UnsupportedLanguageError("Only English is supported")
+    validate_shared(operation_schema(request.operation_type, "input"), request.input)
+    return request

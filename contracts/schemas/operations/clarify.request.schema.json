@@ -2,16 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/operations/clarify.request.schema.json",
   "title": "clarify request",
-  "description": "PROVISIONAL — Ask one focused clarification about the supplied request or design.",
-  "allOf": [
-    {
-      "$ref": "../common/envelope.request.schema.json"
-    }
-  ],
+  "description": "Internal pipeline shapes retained for agent model validation.",
+  "type": "object",
   "properties": {
-    "operation_type": {
-      "const": "clarify"
-    },
     "input": {
       "type": "object",
       "properties": {
@@ -66,5 +59,8 @@
       ],
       "additionalProperties": false
     }
-  }
+  },
+  "required": [
+    "input"
+  ]
 }

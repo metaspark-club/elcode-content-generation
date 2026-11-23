@@ -11,6 +11,7 @@ from content_gen.evals.sets import EvalCase
 
 @dataclass(frozen=True)
 class CaseResult:
+    state: str
     payload: dict[str, JsonValue]
     latency_ms: float
 
@@ -43,10 +44,10 @@ def register(name: str, scorer: Scorer) -> None:
 
 
 def status_match(case: EvalCase, result: CaseResult) -> ScoreRow:
-    actual = result.payload.get("status")
-    passed = actual == case.expect.status
+    actual = result.state
+    passed = actual == case.expect.state
     return ScoreRow(
-        "status_match", float(passed), passed, f"expected {case.expect.status}; got {actual}"
+        "status_match", float(passed), passed, f"expected {case.expect.state}; got {actual}"
     )
 
 
@@ -67,7 +68,8 @@ def error_code_match(case: EvalCase, result: CaseResult) -> ScoreRow | None:
 def warnings_include(case: EvalCase, result: CaseResult) -> ScoreRow | None:
     if case.expect.warnings_include is None:
         return None
-    actual = result.payload.get("warnings", [])
+    output = result.payload.get("output")
+    actual = output.get("warnings", []) if isinstance(output, dict) else []
     missing = [
         warning
         for warning in case.expect.warnings_include

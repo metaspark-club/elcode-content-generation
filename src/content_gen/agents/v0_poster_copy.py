@@ -45,7 +45,7 @@ class V0Result:
 
 
 class V0Error(Exception):
-    def __init__(self, code: Literal["unsupported_language", "output_invalid"], message: str):
+    def __init__(self, code: Literal["unsupported_language", "invalid_output"], message: str):
         self.code = code
         self.message = message
         super().__init__(message)
@@ -113,7 +113,7 @@ async def plan_poster_copy(
             ),
         )
     except StructuredOutputError as exc:
-        raise V0Error("output_invalid", "; ".join(exc.errors)) from exc
+        raise V0Error("invalid_output", "; ".join(exc.errors)) from exc
 
     draft = V0ModelOutput.model_validate(result.value)
     output = finalize(draft, inp.caption)

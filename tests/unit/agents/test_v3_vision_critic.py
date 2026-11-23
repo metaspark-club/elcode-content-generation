@@ -141,7 +141,7 @@ def test_critique_backgrounds(case: str, replies: list[Reply]) -> None:
         with pytest.raises(V3Error) as exc:
             asyncio.run(invoke)
         vision.assert_exhausted()
-        assert exc.value.code == ("unsupported_language" if unsupported else "output_invalid")
+        assert exc.value.code == ("unsupported_language" if unsupported else "invalid_output")
         if unsupported:
             assert not ocr.calls
             assert not vision.calls

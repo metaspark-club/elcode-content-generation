@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-from content_gen.contracts import validate_payload
+from content_gen.contracts.shared import validate_shared
 from content_gen.pipelines.visuals.composer import ComposeInput, GeneratedBackground, compose
 from content_gen.pipelines.visuals.templates import default_catalogue
 
@@ -153,7 +153,7 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
 
     def fix() -> QaFixResult:
         result = auto_fix(doc, template, snapshot, metrics=metrics, image_tones=tones)
-        validate_payload("schemas/design_document.schema.json", result.document)
+        validate_shared("design-document", result.document)
         assert _texts(result.document) == _texts(before)
         assert doc == before
         return result

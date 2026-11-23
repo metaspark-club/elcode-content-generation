@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Literal, Protocol
 
-from content_gen.contracts.generated.context_snapshot_schema import RetrievalCandidates
+from elcode_contracts import ContextSnapshotRetrievalCandidates as RetrievalCandidates
 
 
 class RetrievalPort(Protocol):

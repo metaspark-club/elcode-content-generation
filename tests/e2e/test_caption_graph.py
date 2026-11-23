@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from typing import cast
+from uuid import uuid4
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -22,6 +23,7 @@ from content_gen.pipelines.captions import (
 from content_gen.ports.model import ChatMessage, ModelCall, ModelResponse
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import PromptRegistry
+from tests.e2e.test_operations_api import request_fixture
 
 from .caption_scripts import (
     BUTTON,
@@ -41,6 +43,7 @@ from .caption_scripts import (
     UNSUPPORTED,
     Round,
     Scenario,
+    pin_snapshot,
 )
 from .caption_scripts import graph_script as _script
 from .caption_scripts import registries as shared_registries
@@ -137,12 +140,17 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
 
     async def run() -> tuple[CaptionGraphResult | None, FakeLLM, str]:
         store = InMemoryOperationStore()
+        submitted = request_fixture("generate_captions")
+        submitted["request_id"] = str(uuid4())
+        if request.request_text is not None:
+            submitted["input"] = {"language": "en", "user_request": request.request_text}
+        pin_snapshot(submitted, snapshot)
         record, _ = await store.create_or_get(
-            f"req_caption_graph_{row.name}",
-            "a" * 64,
-            "generate_captions",
+            str(submitted["request_id"]),
+            str(submitted["input_hash"]),
+            str(submitted["operation_type"]),
             brand_id,
-            {"context": snapshot},
+            submitted,
         )
         record.status = "running"
         await store.update(record)
@@ -203,10 +211,10 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
     if row.status == "failed":
         assert result.output is None
         if row.name == "previous-wrong-brand":
-            assert result.error_code == "invalid_input"
+            assert result.error_code == "invalid_request"
             assert not model.calls
             return
-        assert result.error_code == "output_invalid"
+        assert result.error_code == "invalid_output"
         message = result.error_message or ""
         assert "A2" in message
         assert "A3" in message

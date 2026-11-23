@@ -16,10 +16,10 @@ _DEFAULT_QUESTION = "Which part of the post should change, and how?"
 class NextStep:
     action: Literal[
         "apply_patch",
-        "rewrite_caption_field",
-        "generate_captions",
-        "regenerate_background",
-        "clarify",
+        "content.rewrite_caption_field",
+        "content.generate_captions",
+        "content.regenerate_background",
+        "content.clarify",
     ]
     input: dict[str, object] | None
     app_fills: tuple[str, ...]
@@ -53,7 +53,7 @@ def _clarify(feedback: FeedbackInput, question: object) -> NextStep:
         "context": context,
         "language": feedback.language,
     }
-    return NextStep("clarify", payload, (), None)
+    return NextStep("content.clarify", payload, (), None)
 
 
 def _rewrite_field(feedback: FeedbackInput, role: object, constraint: object) -> NextStep:
@@ -64,7 +64,12 @@ def _rewrite_field(feedback: FeedbackInput, role: object, constraint: object) ->
     }
     if feedback.gate == "caption":
         payload.update(target_kind="caption", field_role="cta" if role == "cta" else "hook")
-        return NextStep("rewrite_caption_field", payload, ("current_text", "max_chars"), None)
+        return NextStep(
+            "content.rewrite_caption_field",
+            payload,
+            ("current_text", "max_chars", "snapshot"),
+            None,
+        )
 
     if role not in ("headline", "subhead", "cta", "tag"):
         raise RoutingError("The canvas role is not a rewritable text field")
@@ -78,7 +83,7 @@ def _rewrite_field(feedback: FeedbackInput, role: object, constraint: object) ->
         layer_id=row["layer_id"],
         current_text=_layer_text(row),
     )
-    return NextStep("rewrite_caption_field", payload, ("max_chars",), None)
+    return NextStep("content.rewrite_caption_field", payload, ("max_chars", "snapshot"), None)
 
 
 def plan_next_step(
@@ -98,18 +103,18 @@ def plan_next_step(
         return _rewrite_field(feedback, routing["layer_role"], routing["constraint_text"])
     if target == "caption":
         return NextStep(
-            "generate_captions",
+            "content.generate_captions",
             {"revision_instructions": routing["constraint_text"], "language": feedback.language},
-            ("brief", "previous_candidates"),
+            ("brief", "previous_candidates", "snapshot"),
             None,
         )
     if target == "background":
         if feedback.gate != "canvas":
             raise RoutingError("A background route requires the canvas gate")
         return NextStep(
-            "regenerate_background",
+            "content.regenerate_background",
             {"constraint_text": routing["constraint_text"], "language": feedback.language},
-            ("design_document",),
+            ("design_document", "snapshot"),
             None,
         )
     raise RoutingError(f"Unknown routing target: {target!r}")

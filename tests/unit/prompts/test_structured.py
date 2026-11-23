@@ -4,7 +4,6 @@ import asyncio
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import pytest
 
@@ -43,10 +42,15 @@ _NESTED_SCHEMA: dict[str, object] = {
 }
 _DIRTY_DRAFT = Reply.json({"draft": {"text": "Office\u200b hours"}})
 _CLEAN_DRAFT = Reply.json({"draft": {"text": "Office hours"}})
-_CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
-_CLARIFY_SCHEMA: dict[str, object] = json.loads(
-    (_CONTRACTS / "schemas/operations/clarify.result.schema.json").read_text(encoding="utf-8")
-)
+_CLARIFY_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "output": {
+            "$ref": "https://elcode.dev/contracts/content/0.1.0/internal/c9_clarifier.output.schema.json",
+        },
+    },
+    "required": ["output"],
+}
 
 
 @dataclass(frozen=True)
@@ -134,10 +138,15 @@ class Scenario:
         pytest.param(
             Scenario(
                 (
-                    Reply.raw(
-                        (_CONTRACTS / "fixtures/clarify/happy_path.result.json").read_text(
-                            encoding="utf-8"
-                        )
+                    Reply.json(
+                        {
+                            "output": {
+                                "question": "What would you like to lighten?",
+                                "options": ["The background", "The headline text"],
+                                "default": "The background",
+                                "affects": "layout",
+                            }
+                        }
                     ),
                 ),
                 schema=_CLARIFY_SCHEMA,

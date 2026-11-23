@@ -49,7 +49,7 @@ class V2Result:
 class V2Error(Exception):
     def __init__(
         self,
-        code: Literal["unsupported_language", "output_invalid", "needs_input", "invalid_input"],
+        code: Literal["unsupported_language", "invalid_output", "needs_input", "invalid_request"],
         message: str,
     ) -> None:
         self.code = code
@@ -105,7 +105,9 @@ async def select_assets(
     if not logo_ids:
         raise V2Error("needs_input", "s6.logos")
     if any(asset_id not in photos for asset_id in inp.selected_asset_ids):
-        raise V2Error("invalid_input", "Selected assets must be photo candidates in the snapshot.")
+        raise V2Error(
+            "invalid_request", "Selected assets must be photo candidates in the snapshot."
+        )
     if not photos:
         warnings: tuple[str, ...] = (
             ("No approved photos are available; use a generated background.",)
@@ -149,7 +151,7 @@ async def select_assets(
             semantic=check,
         )
     except StructuredOutputError as exc:
-        raise V2Error("output_invalid", "; ".join(exc.errors)) from exc
+        raise V2Error("invalid_output", "; ".join(exc.errors)) from exc
     output, warnings = finalize(
         V2ModelOutput.model_validate(result.value),
         photos,

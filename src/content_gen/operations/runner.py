@@ -5,38 +5,45 @@ The in-process queue does not coordinate claims between service instances.
 
 import asyncio
 import logging
-import re
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import isfinite
 from types import MappingProxyType
 
-from content_gen.api.errors import ErrorCode
-from content_gen.operations.models import TERMINAL_STATUSES, OperationRecord, Progress, utc_now
+from content_gen.contracts import ContractViolation
+from content_gen.operations.models import (
+    TERMINAL_STATUSES,
+    ErrorCode,
+    OperationRecord,
+    Progress,
+    TerminalOutcome,
+    failed,
+    utc_now,
+)
+from content_gen.operations.outcome import finalize
 from content_gen.operations.provenance import (
     InMemoryProvenanceSink,
     InvalidModelSeedError,
     ProvenanceRecorder,
     ProvenanceSink,
 )
+from content_gen.operations.serialization import STAGE_NAME
 from content_gen.operations.store import OperationStore
-from content_gen.operations.stubs import failure_result, finalize_result
 from content_gen.ports.model import ModelError
+from content_gen.prompts.structured import StructuredOutputError
 
 logger = logging.getLogger(__name__)
 
-# contracts/schemas/common/defs.schema.json#/$defs/stage
-_STAGE_NAME = re.compile(r"[a-z][a-z0-9_]*")
 _TERMINAL_WRITE_MAX_DELAY_S = 2.0
 
 DEFAULT_TIMEOUTS: Mapping[str, float] = MappingProxyType(
     {
-        "generate_captions": 90.0,
-        "rewrite_caption_field": 30.0,
-        "clarify": 30.0,
-        "generate_visual_draft": 300.0,
-        "regenerate_background": 300.0,
-        "interpret_feedback": 30.0,
+        "content.generate_captions": 90.0,
+        "content.rewrite_caption_field": 30.0,
+        "content.clarify": 30.0,
+        "content.generate_visual_draft": 300.0,
+        "content.regenerate_background": 300.0,
+        "content.interpret_feedback": 30.0,
     }
 )
 
@@ -86,7 +93,7 @@ class StageContext:
     async def stage(self, name: str, done: int, total: int) -> None:
         """Persist a stage boundary and check cancellation on both sides of the write."""
         await self.checkpoint()
-        if _STAGE_NAME.fullmatch(name) is None:
+        if STAGE_NAME.fullmatch(name) is None:
             raise _InvalidStageNameError("Stage name does not match the operation contract")
         progress = Progress(done=done, total=total)
         self._record.stage = name
@@ -106,7 +113,7 @@ class StageContext:
             raise OperationCancelled
 
 
-Pipeline = Callable[[OperationRecord, StageContext], Awaitable[dict[str, object]]]
+Pipeline = Callable[[OperationRecord, StageContext], Awaitable[TerminalOutcome]]
 
 
 class OperationRunner:
@@ -179,7 +186,7 @@ class OperationRunner:
             requeue = running and not exhausted
             if requeue:
                 record.status = "queued"
-            if requeue or _STAGE_NAME.fullmatch(record.stage) is None:
+            if requeue or STAGE_NAME.fullmatch(record.stage) is None:
                 # Repair the stored stage too: the store uses it when a cancel wins a write.
                 record.stage = "requeued"
                 await self._store.update(record)
@@ -192,8 +199,7 @@ class OperationRunner:
         return report
 
     async def _fail_interrupted(self, record: OperationRecord) -> None:
-        result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "interrupted repeatedly")
-        finalize_result(record, result)
+        finalize(record, failed(ErrorCode.UNAVAILABLE, "interrupted repeatedly"))
         await asyncio.shield(self._start_terminal_write(record))
 
     def _start_terminal_write(
@@ -261,7 +267,7 @@ class OperationRunner:
     def _finish_pipeline(
         self,
         record: OperationRecord,
-        child: asyncio.Task[dict[str, object]] | None,
+        child: asyncio.Task[TerminalOutcome] | None,
         recorder: ProvenanceRecorder | None = None,
     ) -> None:
         try:
@@ -269,44 +275,29 @@ class OperationRunner:
                 raise OperationCancelled
             if child is None:
                 raise TimeoutError
-            result = child.result()
+            outcome = child.result()
         except OperationCancelled:
-            result = failure_result(
-                record, ErrorCode.CANCELLED, "Operation was cancelled", status="cancelled"
-            )
+            outcome = TerminalOutcome("cancelled")
         except TimeoutError:
-            result = failure_result(record, ErrorCode.TIMEOUT, "Operation exceeded its timeout")
+            outcome = failed(ErrorCode.TIMEOUT, "Operation exceeded its timeout")
         except ModelError:
-            result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "Model unavailable")
+            outcome = failed(ErrorCode.UNAVAILABLE, "Model unavailable")
         except _InvalidStageNameError:
-            result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid pipeline stage")
+            outcome = failed(ErrorCode.INVALID_OUTPUT, "Invalid pipeline stage")
         except InvalidModelSeedError:
-            result = failure_result(record, ErrorCode.OUTPUT_INVALID, "Invalid model seed")
+            outcome = failed(ErrorCode.INVALID_OUTPUT, "Invalid model seed")
+        except (ContractViolation, StructuredOutputError):
+            outcome = failed(ErrorCode.INVALID_OUTPUT, "Pipeline produced invalid output")
         except (Exception, asyncio.CancelledError):
             # Pipeline exceptions can include raw model output in validation diagnostics.
             logger.error("Internal pipeline error", extra={"operation_id": record.operation_id})
-            result = failure_result(record, ErrorCode.MODEL_UNAVAILABLE, "internal pipeline error")
+            outcome = failed(ErrorCode.INTERNAL, "internal pipeline error")
 
-        if recorder is None:
-            finalize_result(record, result)
-            return
-
-        def with_provenance(result: dict[str, object] | None) -> dict[str, object] | None:
-            provenance = result.get("provenance") if isinstance(result, dict) else None
-            if result is None or not isinstance(provenance, dict):
-                return result
-            return {
-                **result,
-                "provenance": {
-                    **provenance,
-                    **recorder.snapshot_provenance(),
-                    **recorder.result_provenance(),
-                },
-            }
-
-        if finalize_result(record, with_provenance(result)):
-            # Keep validated call data when the pipeline's output used an invalid envelope.
-            finalize_result(record, with_provenance(record.result))
+        if not isinstance(outcome, TerminalOutcome):
+            outcome = failed(ErrorCode.INVALID_OUTPUT, "Pipeline returned an invalid outcome")
+        if recorder is not None:
+            outcome = replace(outcome, provenance=recorder.result_provenance(outcome.provenance))
+        finalize(record, outcome)
 
     async def _run_pipeline(self, record: OperationRecord) -> None:
         loop = asyncio.get_running_loop()
@@ -315,7 +306,7 @@ class OperationRunner:
         finished_at = float("inf")
         ctx = StageContext(self._store, record, self._provenance_sink)
 
-        async def invoke() -> dict[str, object]:
+        async def invoke() -> TerminalOutcome:
             nonlocal finished_at
             try:
                 if timeout is None:

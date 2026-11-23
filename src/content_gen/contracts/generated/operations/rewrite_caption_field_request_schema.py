@@ -3,12 +3,9 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
-
-from .. import context_snapshot_schema
-from ..common import defs_schema
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class Input(BaseModel):
@@ -25,120 +22,9 @@ class Input(BaseModel):
     language: Literal["en"]
 
 
-class RewriteCaptionFieldRequest3(BaseModel):
+class RewriteCaptionFieldRequest(BaseModel):
     """
-    PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.
-    """
-
-    operation_type: Literal["rewrite_caption_field"] | None = None
-    input: Input | None = None
-    package_version_id: Any
-    caption_revision_id: Any
-
-
-class RewriteCaptionFieldRequest1(BaseModel):
-    """
-    PROVISIONAL — Exactly one snapshot carrier. Operation schemas narrow input and require relevant revision pins.
+    Internal pipeline shapes retained for agent model validation.
     """
 
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    context: context_snapshot_schema.StructuredContentContextSnapshot | None = None
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    input: dict[str, Any]
-
-
-class RewriteCaptionFieldRequest2(BaseModel):
-    """
-    PROVISIONAL — Exactly one snapshot carrier. Operation schemas narrow input and require relevant revision pins.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    schema_version: Literal["0.1.0"]
-    request_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    operation_type: Literal[
-        "generate_captions",
-        "rewrite_caption_field",
-        "clarify",
-        "generate_visual_draft",
-        "regenerate_background",
-        "interpret_feedback",
-    ]
-    brand_id: defs_schema.BrandId
-    input_hash: Annotated[
-        str,
-        Field(
-            description="Lowercase hexadecimal SHA-256 digest of logical data, excluding transport URLs.",
-            pattern="^[a-f0-9]{64}$",
-        ),
-    ]
-    snapshot_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    context: context_snapshot_schema.StructuredContentContextSnapshot
-    package_version_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    brief_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    caption_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    design_revision_id: Annotated[str | None, Field(min_length=1, pattern="^\\S+$")] = None
-    input: dict[str, Any]
-
-
-class RewriteCaptionFieldRequest4(RewriteCaptionFieldRequest1, RewriteCaptionFieldRequest3):
-    """
-    PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.
-    """
-
-    operation_type: Literal["rewrite_caption_field"]
     input: Input
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    caption_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class RewriteCaptionFieldRequest5(RewriteCaptionFieldRequest2, RewriteCaptionFieldRequest3):
-    """
-    PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.
-    """
-
-    operation_type: Literal["rewrite_caption_field"]
-    input: Input
-    package_version_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-    caption_revision_id: Annotated[str, Field(min_length=1, pattern="^\\S+$")]
-
-
-class RewriteCaptionFieldRequest(
-    RootModel[RewriteCaptionFieldRequest4 | RewriteCaptionFieldRequest5]
-):
-    """
-    PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.
-    """
-
-    root: Annotated[
-        RewriteCaptionFieldRequest4 | RewriteCaptionFieldRequest5,
-        Field(
-            description="PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins.",
-            title="rewrite_caption_field request",
-        ),
-    ]

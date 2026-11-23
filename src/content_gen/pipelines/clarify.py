@@ -2,17 +2,18 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
-from functools import cache
 from typing import Literal, Protocol
 
-from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 from content_gen.agents.c9_clarifier import ClarifyInput, clarify
-from content_gen.contracts.boundary import ContractViolation, contract_registry, validate_payload
+from content_gen.contracts.boundary import ContractViolation
+from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
+from content_gen.operations.outcome import succeeded
 from content_gen.operations.provenance import RecordingModelPort
+from content_gen.operations.requests import parse_content_request
 from content_gen.operations.retry import RetryingModelPort
-from content_gen.operations.runner import StageContext
+from content_gen.operations.runner import Pipeline, StageContext
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping
@@ -59,6 +60,16 @@ class OperationOutput:
     injection_suspected: bool = False
     warnings: tuple[str, ...] = ()
 
+    def to_outcome(self) -> TerminalOutcome:
+        if self.output is None:
+            return failed(
+                ErrorCode(self.error_code or ErrorCode.INVALID_OUTPUT),
+                self.error_message or "Operation output is invalid",
+            )
+        return succeeded(
+            self.output, warnings=self.warnings, injection_suspected=self.injection_suspected
+        )
+
 
 def unsupported_language() -> OperationOutput:
     return OperationOutput(
@@ -72,15 +83,6 @@ def failure(code: str, message: str) -> OperationOutput:
     return OperationOutput("failed", error_code=code, error_message=message)
 
 
-@cache
-def output_validator(operation: str) -> Draft202012Validator:
-    ref = (
-        "https://elcode.dev/contracts/content/0.1.0/operations/"
-        f"{operation}.result.schema.json#/properties/output"
-    )
-    return Draft202012Validator({"$ref": ref}, registry=contract_registry())
-
-
 ClarifyDeps = ModelDeps
 ClarifyResult = OperationOutput
 
@@ -92,15 +94,11 @@ async def run_clarify(
     raw = mapping(request.get("input"))
     if "language" in raw and raw["language"] != "en":
         return unsupported_language()
-    if "context" in request and mapping(request["context"]).get("brand_id") != request.get(
-        "brand_id"
-    ):
-        return failure("invalid_input", "Snapshot brand does not match the request")
     try:
-        validate_payload("schemas/operations/clarify.request.schema.json", request)
+        parse_content_request(request)
         inp = ClarifyInput.model_validate(raw)
     except (ContractViolation, ValidationError):
-        return failure("invalid_input", "Invalid clarification request")
+        return failure("invalid_request", "Invalid clarification request")
     findings = tuple(
         finding.warning()
         for ref, text in (
@@ -118,11 +116,14 @@ async def run_clarify(
             lambda model: clarify(inp, model=model, prompts=deps.prompts, models=deps.models),
         )
     except StructuredOutputError as exc:
-        outcome = failure("output_invalid", str(exc))
+        outcome = failure("invalid_output", str(exc))
     else:
-        outcome = (
-            ClarifyResult("ready", result.value)
-            if output_validator("clarify").is_valid(result.value)
-            else failure("output_invalid", "Invalid clarification output")
-        )
+        outcome = ClarifyResult("ready", result.value)
     return replace(outcome, injection_suspected=bool(findings), warnings=findings)
+
+
+def make_clarify_pipeline(deps: ClarifyDeps) -> Pipeline:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
+        return (await run_clarify(record.request, deps, ctx)).to_outcome()
+
+    return pipeline

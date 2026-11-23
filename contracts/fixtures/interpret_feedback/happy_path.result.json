@@ -1,20 +1,11 @@
 {
-  "language": "en",
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_interpret_feedback_happy_path",
-  "operation_type": "interpret_feedback",
-  "brand_id": "brand_elcode",
-  "caption_revision_id": "cap_elcode_r7",
-  "design_revision_id": "design_elcode_r1",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "ecca7ee5fa9487a09034c085cca60dea30aead99098375587da884cdd053a19f",
-  "operation_id": "op_elcode_interpret_feedback_happy_path",
-  "status": "succeeded",
-  "stage": "feedback_interpreter",
-  "progress": {
-    "done": 1,
-    "total": 1
-  },
+  "schema_version": 2,
+  "operation_id": "93fd9d04-d01a-5eae-9fa3-361f70ffdd2f",
+  "request_id": "aa9e40d1-1f6d-5fec-bd9f-cb611afb6dad",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.interpret_feedback",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:ecca7ee5fa9487a09034c085cca60dea30aead99098375587da884cdd053a19f",
   "output": {
     "routing": {
       "scope": "remember",
@@ -39,25 +30,28 @@
       "set": {
         "font_size": 64
       }
-    }
+    },
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "R1",
+        "node": "r1",
         "prompt": "interpret_feedback.r1@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text"
-    ],
+    "prompt_version": "interpret_feedback.r1@0.1.0",
+    "model": "fixture-text",
     "seeds": [],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

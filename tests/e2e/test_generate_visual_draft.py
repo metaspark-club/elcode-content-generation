@@ -13,7 +13,7 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
 
-from .caption_scripts import BLOOM, load_snapshot
+from .caption_scripts import BLOOM, load_snapshot, pin_snapshot
 from .caption_scripts import registries as shared_registries
 from .visual_scripts import (
     BLOOM_HEADLINE,
@@ -96,7 +96,7 @@ ROWS = (
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#78: test the actual operation result and visible side effects at fake ports."""
-    request = fixture_request("generate_visual_draft", row.name)
+    request = fixture_request("generate_visual_draft")
     data = cast(dict[str, object], request["input"])
     caption = cast(dict[str, object], data["approved_caption"])
     brief = cast(dict[str, object], data["brief"])
@@ -114,19 +114,9 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         cta_id="cta_elcode_cta4",
         message_id="msg_elcode_m1",
     )
-    request["package_version_id"] = "pkg_elcode_v3"
-    if row.mode == "solid":
-        del request["snapshot_id"]
-        request["context"] = snapshot
+    pin_snapshot(request, snapshot)
     if row.bloom:
         headline, logo = BLOOM_HEADLINE, BLOOM_LOGO
-        request.update(
-            brand_id=snapshot["brand_id"],
-            snapshot_id="bloom_bakery_full",
-            package_version_id="pkg_bloom_v1",
-            brief_revision_id="brief_bloom_r1",
-            caption_revision_id="cap_bloom_r1",
-        )
         caption.update(
             post_id="post_bloom_rye",
             caption=headline,
@@ -159,19 +149,23 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         vision_script[V4] = [Reply.json({"alt_text": f'{description} with the text "{headline}"'})]
     vision = FakeVisionLLM(vision_script)
     worker = VisualWorker(reject_rounds=row.reject_rounds, fail=row.fail)
-    result = VisualHarness(model, vision, worker).submit(request, registries, cancel=row.cancel)
+    result = VisualHarness(model, vision, worker).submit(
+        request,
+        registries,
+        cancel=row.cancel,
+        expected_progress=("alt_text_writer", 100) if row.name == "happy-generate" else None,
+    )
 
     if row.cancel:
         assert_error(result, "cancelled", status="cancelled")
         assert worker.cancelled
         return
     if row.template == NOPE:
-        assert_error(result, "invalid_input")
+        assert_error(result, "invalid_request")
         assert not model.calls
         assert not vision.calls
         return
 
-    assert result["status"] == "succeeded", result
     output = mapping(result["output"])
     document = mapping(output["design_document"])
     layers = records(document["layers"])
@@ -196,7 +190,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         assert first["type"] == "shape"
         assert mapping(first["props"])["fill"] == TONE
     if row.fallback_warning:
-        assert row.fallback_warning in cast(list[str], result["warnings"])
+        assert row.fallback_warning in cast(list[str], output["warnings"])
     if row.mode != "generate":
         assert not worker.requests
     if row.name in {"baked-text-retry", "image-failure"}:
@@ -216,9 +210,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             assert all(mapping(entry["score"])["pass"] is True for entry in scores[2:])
 
     if row.name == "happy-generate":
-        assert result["stage"] == "alt_text_writer"
-        assert result["progress"] == {"done": 8, "total": 8}
-        nodes = records(mapping(result["provenance"])["nodes"])
+        nodes = records(mapping(result["provenance"])["calls"])
         assert {V0, V1, V2, V3, V4} <= {str(node["prompt"]).partition("@")[0] for node in nodes}
         assert any(node["node"] == "image" for node in nodes)
         assert (
@@ -233,7 +225,9 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             image_tones={str(first["id"]): TONE},
         ).passed
     if row.bloom:
-        assert "elcode" not in json.dumps(result).casefold()
+        assert result["brand_id"] == snapshot["brand_id"]
+        assert str(load_snapshot("elcode_full")["brand_id"]) not in json.dumps(result)
+        assert "elcode" not in json.dumps(output).casefold()
         assert (
             mapping(next(layer for layer in layers if layer["role"] == "logo")["props"])["asset_id"]
             == BLOOM_LOGO

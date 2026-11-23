@@ -1,20 +1,11 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_rewrite_caption_field_happy_path",
-  "operation_type": "rewrite_caption_field",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "caption_revision_id": "cap_elcode_r7",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "afd528b364b80586a9407a07fb04544c5d20e029d44867518797a54be9b6a3d7",
-  "operation_id": "op_elcode_rewrite_caption_field_happy_path",
-  "status": "succeeded",
-  "stage": "claim_auditor",
-  "progress": {
-    "done": 2,
-    "total": 2
-  },
+  "schema_version": 2,
+  "operation_id": "e11d4069-5fd9-5e3c-808f-0bd5908170db",
+  "request_id": "a5aa8dcc-1c96-5870-8b17-10882aef9cdb",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.rewrite_caption_field",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:afd528b364b80586a9407a07fb04544c5d20e029d44867518797a54be9b6a3d7",
   "output": {
     "options": [
       {
@@ -67,31 +58,34 @@
         "claims": [],
         "pass": true
       }
-    ]
+    ],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "C8",
+        "node": "c8",
         "prompt": "rewrite_caption_field.c8@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "C6",
+        "node": "c6",
         "prompt": "rewrite_caption_field.c6@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text"
-    ],
+    "prompt_version": "rewrite_caption_field.c6@0.1.0",
+    "model": "fixture-text",
     "seeds": [],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

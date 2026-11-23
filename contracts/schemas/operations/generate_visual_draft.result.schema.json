@@ -2,104 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/operations/generate_visual_draft.result.schema.json",
   "title": "generate_visual_draft result",
-  "description": "PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only.",
-  "allOf": [
-    {
-      "$ref": "../common/envelope.result.schema.json"
-    },
-    {
-      "if": {
-        "properties": {
-          "output": {
-            "required": [
-              "background_fallback_used"
-            ],
-            "properties": {
-              "background_fallback_used": {
-                "const": true
-              }
-            }
-          }
-        },
-        "required": [
-          "output"
-        ]
-      },
-      "then": {
-        "properties": {
-          "warnings": {
-            "minItems": 1
-          }
-        }
-      }
-    }
-  ],
-  "properties": {
-    "operation_type": {
-      "const": "generate_visual_draft"
-    },
-    "output": {
-      "type": "object",
-      "properties": {
-        "poster_copy": {
-          "$ref": "#/$defs/v0_poster_copy"
-        },
-        "rationale": {
-          "type": "string",
-          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,39}\\s*$"
-        },
-        "design_document": {
-          "$ref": "../design_document.schema.json"
-        },
-        "vision_scores": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "asset_id": {
-                "$ref": "../common/defs.schema.json#/$defs/asset_id"
-              },
-              "score": {
-                "$ref": "#/$defs/v3_vision_score"
-              }
-            },
-            "required": [
-              "asset_id",
-              "score"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "alt_text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 125
-        },
-        "background_fallback_used": {
-          "type": "boolean"
-        },
-        "generated_assets": {
-          "type": "array",
-          "items": { "$ref": "#/$defs/generated_asset" }
-        }
-      },
-      "required": [
-        "poster_copy",
-        "rationale",
-        "design_document",
-        "vision_scores",
-        "alt_text",
-        "background_fallback_used",
-        "generated_assets"
-      ],
-      "additionalProperties": false
-    }
-  },
-  "required": [
-    "package_version_id",
-    "brief_revision_id",
-    "caption_revision_id"
-  ],
+  "description": "Internal pipeline shapes retained for agent model validation.",
+  "type": "object",
   "$defs": {
     "v0_poster_copy": {
       "type": "object",
@@ -615,10 +519,18 @@
           ],
           "additionalProperties": false,
           "if": {
-            "properties": { "needed": { "const": true } }
+            "properties": {
+              "needed": {
+                "const": true
+              }
+            }
           },
           "then": {
-            "properties": { "asset_id": { "$ref": "../common/defs.schema.json#/$defs/asset_id" } }
+            "properties": {
+              "asset_id": {
+                "$ref": "../common/defs.schema.json#/$defs/asset_id"
+              }
+            }
           }
         },
         "background": {
@@ -927,15 +839,37 @@
       ],
       "additionalProperties": false,
       "if": {
-        "properties": { "pass": { "const": true } }
+        "properties": {
+          "pass": {
+            "const": true
+          }
+        }
       },
       "then": {
         "properties": {
           "checks": {
             "properties": {
-              "baked_text": { "properties": { "found": { "const": false } } },
-              "calm_regions_clear": { "properties": { "clear": { "const": true } } },
-              "forbidden_motif": { "properties": { "found": { "const": false } } }
+              "baked_text": {
+                "properties": {
+                  "found": {
+                    "const": false
+                  }
+                }
+              },
+              "calm_regions_clear": {
+                "properties": {
+                  "clear": {
+                    "const": true
+                  }
+                }
+              },
+              "forbidden_motif": {
+                "properties": {
+                  "found": {
+                    "const": false
+                  }
+                }
+              }
             }
           }
         }
@@ -945,15 +879,43 @@
       "type": "object",
       "description": "PROVISIONAL (decision #142): a generated image this result refers to by asset_id. The app registers asset_id -> s3_key before showing the design. asset_id = 'asset_gen_' + the first 20 hex chars of sha256(s3_key).",
       "properties": {
-        "asset_id": { "$ref": "../common/defs.schema.json#/$defs/asset_id" },
-        "s3_key": { "type": "string", "minLength": 1 },
-        "seed": { "type": "integer", "minimum": 0 },
-        "model": { "type": "string", "minLength": 1 },
-        "model_version": { "type": "string", "minLength": 1 },
-        "width": { "type": "integer", "minimum": 1 },
-        "height": { "type": "integer", "minimum": 1 }
+        "asset_id": {
+          "$ref": "../common/defs.schema.json#/$defs/asset_id"
+        },
+        "s3_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        }
       },
-      "required": ["asset_id", "s3_key", "seed", "model", "model_version", "width", "height"],
+      "required": [
+        "asset_id",
+        "s3_key",
+        "seed",
+        "model",
+        "model_version",
+        "width",
+        "height"
+      ],
       "additionalProperties": false
     },
     "v4_alt_text": {

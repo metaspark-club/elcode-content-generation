@@ -14,14 +14,16 @@ from content_gen.agents.c6_claims import C6Result, assert_displayable, audit_cla
 from content_gen.agents.c8_checks import field_errors, has_hidden_chars
 from content_gen.agents.c8_rewriter import C8Result, FieldRewriteInput, rewrite_field
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet, ClaimUse
-from content_gen.contracts.boundary import ContractViolation, validate_payload
+from content_gen.contracts.boundary import ContractViolation
+from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
+from content_gen.operations.requests import parse_content_request
 from content_gen.operations.retry import QualityBudget, QualityBudgetExceeded
-from content_gen.operations.runner import StageContext
+from content_gen.operations.runner import Pipeline, StageContext
+from content_gen.operations.snapshot import SnapshotInputError, load_pinned_snapshot
 from content_gen.pipelines.clarify import (
     ModelDeps,
     OperationOutput,
     failure,
-    output_validator,
     unsupported_language,
 )
 from content_gen.ports.embedding import EmbeddingPort
@@ -140,7 +142,7 @@ def _ready(
         zip(draft.options, posts.candidates, report.results, audit.audits, strict=True), 1
     ):
         if checked.fixed.caption != post.caption or checked.angle_id != post.angle_id:
-            return failure("output_invalid", f"Option {index} requires a matching lint")
+            return failure("invalid_output", f"Option {index} requires a matching lint")
         assert_displayable(post, receipt)
         # C6 rows have no wire offsets. Use C6's occurrence assignment so an
         # identical claim elsewhere in the body cannot certify the field.
@@ -156,7 +158,7 @@ def _ready(
             for d in option.claims_used
         ):
             return failure(
-                "output_invalid", f"Option {index}: declared citation lacks matching audit support."
+                "invalid_output", f"Option {index}: declared citation lacks matching audit support."
             )
         options.append(
             {
@@ -193,7 +195,9 @@ async def _checked_rewrite(
         inp.current_text not in inp.caption
         or inp.caption.find(inp.current_text) != inp.caption.rfind(inp.current_text)
     ):
-        return failure("invalid_input", "The original field must occur exactly once in the caption")
+        return failure(
+            "invalid_request", "The original field must occur exactly once in the caption"
+        )
     prefix, _, suffix = (
         inp.caption.partition(inp.current_text) if inp.target_kind == "caption" else ("", "", "")
     )
@@ -203,7 +207,7 @@ async def _checked_rewrite(
     if inp.field_role == "cta":
         ctas = records(fields.get("s4.ctas"))
         if not ctas:
-            return failure("invalid_input", "A CTA rewrite requires a snapshot CTA")
+            return failure("invalid_request", "A CTA rewrite requires a snapshot CTA")
         match = next((cta for cta in ctas if cta["wording"] == inp.current_text), None)
         if match is None:
             warnings = ("Original CTA not found; using the first snapshot CTA.",)
@@ -240,7 +244,7 @@ async def _checked_rewrite(
         try:
             draft = await rewrite(revision)
         except ValidationError:
-            return failure("output_invalid", "Invalid field rewrite options")
+            return failure("invalid_output", "Invalid field rewrite options")
         done = max(done, 2)
         await ctx.stage("lint", done, 3)
         posts = _posts(inp, draft, cta_id)
@@ -263,11 +267,11 @@ async def _checked_rewrite(
                 for post in posts.candidates
                 for text in (post.caption, *(c.text_span for c in post.claims_used))
             ):
-                return failure("output_invalid", "Cannot audit withheld text")
+                return failure("invalid_output", "Cannot audit withheld text")
             try:
                 audit = await verify(posts)
             except SchemaValidationError:
-                return failure("output_invalid", "Invalid claim audit")
+                return failure("invalid_output", "Invalid claim audit")
             if all(audit.passed.values()):
                 result = _ready(draft, posts, report, audit, warnings + draft.warnings, len(prefix))
                 if result.output is not None:
@@ -282,7 +286,7 @@ async def _checked_rewrite(
         try:
             budget.spend()
         except QualityBudgetExceeded:
-            return failure("output_invalid", revision or "Invalid field rewrite")
+            return failure("invalid_output", revision or "Invalid field rewrite")
 
 
 async def run_rewrite_caption_field(
@@ -295,14 +299,16 @@ async def run_rewrite_caption_field(
     if "language" in raw and raw["language"] != "en":
         return unsupported_language()
     if not request.get("brand_id") or request["brand_id"] != snapshot.get("brand_id"):
-        return failure("invalid_input", "Snapshot brand does not match the request")
+        return failure("invalid_request", "Snapshot brand does not match the request")
     try:
-        validate_payload("schemas/operations/rewrite_caption_field.request.schema.json", request)
-        inp = FieldRewriteInput.model_validate(raw)
+        parse_content_request(request)
+        inp = FieldRewriteInput.model_validate(
+            {key: value for key, value in raw.items() if key != "snapshot"}
+        )
     except (ContractViolation, ValidationError):
-        return failure("invalid_input", "Invalid field rewrite request")
+        return failure("invalid_request", "Invalid field rewrite request")
     if has_hidden_chars(inp.caption) or has_hidden_chars(inp.current_text):
-        return failure("invalid_input", "Caption and field must not contain hidden characters")
+        return failure("invalid_request", "Caption and field must not contain hidden characters")
     ctx.provenance.pin_snapshot(snapshot.get("package_version"), snapshot.get("content_hash"))
     findings = [
         finding
@@ -316,15 +322,24 @@ async def run_rewrite_caption_field(
     try:
         result = await _checked_rewrite(inp, snapshot, deps, ctx)
     except StructuredOutputError as exc:
-        result = failure("output_invalid", str(exc))
+        result = failure("invalid_output", str(exc))
     flagged = apply_injection_findings({"warnings": list(result.warnings)}, findings)
     warnings = strings(flagged["warnings"])
     output = {**result.output, "warnings": warnings} if result.output is not None else None
-    if output is not None and not output_validator("rewrite_caption_field").is_valid(output):
-        return failure("output_invalid", "Invalid field rewrite output")
     return replace(
         result,
         output=output,
         injection_suspected=flagged.get("injection_suspected") is True,
         warnings=tuple(warnings),
     )
+
+
+def make_rewrite_caption_field_pipeline(deps: RewriteDeps) -> Pipeline:
+    async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
+        try:
+            snapshot = load_pinned_snapshot(record.request)
+        except SnapshotInputError as exc:
+            return failed(ErrorCode.INVALID_REQUEST, str(exc))
+        return (await run_rewrite_caption_field(record.request, snapshot, deps, ctx)).to_outcome()
+
+    return pipeline

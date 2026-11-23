@@ -1,6 +1,6 @@
 {
-  "schema_version": "0.1.0",
-  "brand_id": "brand_elcode",
+  "schema_version": 1,
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
   "language": "en",
   "package_version": 3,
   "fields": {
@@ -891,7 +891,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.offer.oneliner"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_002",
@@ -903,7 +904,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.offer.items"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_005",
@@ -915,7 +917,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.offer.items"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_006",
@@ -927,7 +930,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.name.glossary"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_007",
@@ -939,7 +943,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.name.glossary"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_008",
@@ -951,7 +956,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.channels"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_009",
@@ -963,7 +969,8 @@
       "support_level": "stated",
       "linked_fields": [
         "s4.key_messages"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_011",
@@ -975,7 +982,8 @@
       "support_level": "stated",
       "linked_fields": [
         "s4.key_messages"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_012",
@@ -987,7 +995,8 @@
       "support_level": "stated",
       "linked_fields": [
         "p.name.glossary"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_013",
@@ -999,7 +1008,8 @@
       "support_level": "stated",
       "linked_fields": [
         "s4.ctas"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     },
     {
       "fact_id": "fact_elcode_014",
@@ -1011,7 +1021,8 @@
       "support_level": "stated",
       "linked_fields": [
         "s3.segments"
-      ]
+      ],
+      "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
     }
   ],
   "retrieval_candidates": {
@@ -1026,7 +1037,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.offer.oneliner"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_002",
@@ -1038,7 +1050,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.offer.items"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_005",
@@ -1050,7 +1063,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.offer.items"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_006",
@@ -1062,7 +1076,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.name.glossary"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_007",
@@ -1074,7 +1089,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.name.glossary"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_008",
@@ -1086,7 +1102,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.channels"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_009",
@@ -1098,7 +1115,8 @@
         "support_level": "stated",
         "linked_fields": [
           "s4.key_messages"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_011",
@@ -1110,7 +1128,8 @@
         "support_level": "stated",
         "linked_fields": [
           "s4.key_messages"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_012",
@@ -1122,7 +1141,8 @@
         "support_level": "stated",
         "linked_fields": [
           "p.name.glossary"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_013",
@@ -1134,7 +1154,8 @@
         "support_level": "stated",
         "linked_fields": [
           "s4.ctas"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "fact_id": "fact_elcode_014",
@@ -1146,7 +1167,8 @@
         "support_level": "stated",
         "linked_fields": [
           "s3.segments"
-        ]
+        ],
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ],
     "passages": [
@@ -1162,7 +1184,8 @@
         "evidence_ids": [
           "ev_elcode_01"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_02",
@@ -1176,7 +1199,8 @@
         "evidence_ids": [
           "ev_elcode_02"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_03",
@@ -1190,7 +1214,8 @@
         "evidence_ids": [
           "ev_elcode_03"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_04",
@@ -1204,7 +1229,8 @@
         "evidence_ids": [
           "ev_elcode_04"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_05",
@@ -1218,7 +1244,8 @@
         "evidence_ids": [
           "ev_elcode_05"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_06",
@@ -1232,7 +1259,8 @@
         "evidence_ids": [
           "ev_elcode_06"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_07",
@@ -1246,7 +1274,8 @@
         "evidence_ids": [
           "ev_elcode_07"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_08",
@@ -1260,7 +1289,8 @@
         "evidence_ids": [
           "ev_elcode_08"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_09",
@@ -1274,7 +1304,8 @@
         "evidence_ids": [
           "ev_elcode_09"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_10",
@@ -1288,7 +1319,8 @@
         "evidence_ids": [
           "ev_elcode_10"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_11",
@@ -1302,7 +1334,8 @@
         "evidence_ids": [
           "ev_elcode_11"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_12",
@@ -1316,7 +1349,8 @@
         "evidence_ids": [
           "ev_elcode_12"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_13",
@@ -1330,7 +1364,8 @@
         "evidence_ids": [
           "ev_elcode_13"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_14",
@@ -1344,7 +1379,8 @@
         "evidence_ids": [
           "ev_elcode_14"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_15",
@@ -1358,7 +1394,8 @@
         "evidence_ids": [
           "ev_elcode_15"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_16",
@@ -1372,7 +1409,8 @@
         "evidence_ids": [
           "ev_elcode_16"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_17",
@@ -1386,7 +1424,8 @@
         "evidence_ids": [
           "ev_elcode_17"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_18",
@@ -1400,7 +1439,8 @@
         "evidence_ids": [
           "ev_elcode_18"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_19",
@@ -1414,7 +1454,8 @@
         "evidence_ids": [
           "ev_elcode_19"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "passage_id": "passage_elcode_20",
@@ -1428,7 +1469,8 @@
         "evidence_ids": [
           "ev_elcode_20"
         ],
-        "instruction_like": false
+        "instruction_like": false,
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ],
     "photos": [
@@ -1444,7 +1486,8 @@
           "network"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_02",
@@ -1460,7 +1503,8 @@
         "flags": [
           "people"
         ],
-        "people_consent": "yes"
+        "people_consent": "yes",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_03",
@@ -1474,7 +1518,8 @@
           "modularity"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_04",
@@ -1488,7 +1533,8 @@
           "process"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_05",
@@ -1502,7 +1548,8 @@
           "background"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_06",
@@ -1516,7 +1563,8 @@
           "network"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_07",
@@ -1530,7 +1578,8 @@
           "modularity"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_08",
@@ -1546,7 +1595,8 @@
         "flags": [
           "people"
         ],
-        "people_consent": "yes"
+        "people_consent": "yes",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_09",
@@ -1560,7 +1610,8 @@
           "systems"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_10",
@@ -1574,7 +1625,8 @@
           "texture"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_11",
@@ -1588,7 +1640,8 @@
           "workspace"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_12",
@@ -1602,7 +1655,8 @@
           "workflow"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_13",
@@ -1616,7 +1670,8 @@
           "collaboration"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_14",
@@ -1630,7 +1685,8 @@
           "prototype"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_15",
@@ -1644,7 +1700,8 @@
           "background"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_16",
@@ -1658,7 +1715,8 @@
           "network"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_17",
@@ -1672,7 +1730,8 @@
           "workspace"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_18",
@@ -1686,7 +1745,8 @@
           "iteration"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_19",
@@ -1700,7 +1760,8 @@
           "modularity"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_photo_20",
@@ -1714,7 +1775,8 @@
           "process"
         ],
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ],
     "logos": [
@@ -1724,7 +1786,8 @@
         "source_revision_id": "src_elcode_logo_r1",
         "description": "Black ElCode wordmark with an orange connector.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_logo_reversed",
@@ -1732,7 +1795,8 @@
         "source_revision_id": "src_elcode_logo_reversed_r1",
         "description": "White ElCode wordmark for dark backgrounds.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_logo_elco",
@@ -1740,7 +1804,8 @@
         "source_revision_id": "src_elcode_logo_elco_r1",
         "description": "Elco spider character mark with fine line legs.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       },
       {
         "asset_id": "asset_elcode_logo_el_os",
@@ -1748,7 +1813,8 @@
         "source_revision_id": "src_elcode_logo_el_os_r1",
         "description": "Black EL-OS wordmark with a modular symbol.",
         "flags": [],
-        "people_consent": "not_applicable"
+        "people_consent": "not_applicable",
+        "brand_id": "517eeabd-3929-5086-8666-566a17e00e67"
       }
     ]
   },
@@ -2026,5 +2092,6 @@
     "voice_anchors"
   ],
   "learned_rules": [],
-  "content_hash": "f07b99b6f681ff90c25a153096a785ac0e774c5b392c33458ccfcda16c94ec0d"
+  "content_hash": "f07b99b6f681ff90c25a153096a785ac0e774c5b392c33458ccfcda16c94ec0d",
+  "snapshot_id": "5d60ff01-5c24-5ead-b82f-1ee6b5e8cf3d"
 }

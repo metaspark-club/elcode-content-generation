@@ -1,6 +1,5 @@
 """#78: regenerate a single layer through the HTTP operation without discarding edits."""
 
-import json
 from dataclasses import dataclass
 from typing import cast
 
@@ -77,8 +76,7 @@ def _compose_input() -> dict[str, object]:
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#78: check the replacement, immutable user edits, and failure at the HTTP boundary."""
-    request = fixture_request("regenerate_background", row.name)
-    request["package_version_id"] = "pkg_elcode_v3"
+    request = fixture_request("regenerate_background")
     document = _compose_input()
     layers = cast(list[dict[str, object]], document["layers"])
     headline = next(layer for layer in layers if layer["role"] == "headline")
@@ -95,10 +93,9 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     worker = VisualWorker(fail=row.fail)
     result = VisualHarness(model, vision, worker).submit(request, registries)
     if row.template == NOPE:
-        assert_error(result, "invalid_input")
+        assert_error(result, "invalid_request")
         return
 
-    assert result["status"] == "succeeded", result
     output = mapping(result["output"])
     updated = mapping(output["design_document"])
     assert output["background_fallback_used"] is row.fail
@@ -106,7 +103,7 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
         assert updated == document
         assert output["generated_assets"] == []
         assert "A new background could not be generated; the current background was kept." in cast(
-            list[str], result["warnings"]
+            list[str], output["warnings"]
         )
         return
 
@@ -118,13 +115,7 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     assert len(assets) == 3
     assert_generated_assets(assets, worker)
     assert_generated_background(assets[-1], after[0], worker)
-    for before, current in zip(layers[1:], after[1:], strict=True):
-        if before["type"] == "text" and before["last_changed_by"] != "user":
-            assert current["type"] == "text"
-            assert current["role"] == before["role"]
-            assert mapping(current["props"])["text"] == mapping(before["props"])["text"]
-        else:
-            assert json.dumps(current, sort_keys=True) == json.dumps(before, sort_keys=True)
+    assert after[1:] == layers[1:]
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")
     assert CONSTRAINT in user

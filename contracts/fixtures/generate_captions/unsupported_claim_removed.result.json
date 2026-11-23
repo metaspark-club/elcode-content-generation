@@ -1,75 +1,11 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_unsupported_claim_removed",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "brief_revision_id": "brief_elcode_r9",
-  "input_hash": "b8f2bd318e84d7b586049c90ef237f5490d2861e41e7685b11f98bba2c7c95c9",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "operation_id": "op_elcode_generate_captions_unsupported_claim_removed",
-  "status": "succeeded",
-  "stage": "rank_and_pick",
-  "progress": {
-    "done": 6,
-    "total": 6
-  },
-  "warnings": [
-    "Removed an unsupported delivery guarantee."
-  ],
-  "needs_input": [
-    "Confirmed public delivery terms."
-  ],
-  "provenance": {
-    "pipeline_version": "0.1.0",
-    "nodes": [
-      {
-        "node": "C0",
-        "prompt": "caption.c0@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C1",
-        "prompt": "caption.c1@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C2",
-        "prompt": "caption.c2@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C3",
-        "prompt": "caption.c3@0.1.0",
-        "model": "fixture-text",
-        "seed": 17
-      },
-      {
-        "node": "C5",
-        "prompt": "caption.c5@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C6",
-        "prompt": "caption.c6@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      }
-    ],
-    "models": [
-      "fixture-text"
-    ],
-    "seeds": [
-      17
-    ],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
-  },
+  "schema_version": 2,
+  "operation_id": "b10d6f80-403d-55d2-8cb8-100d456071bd",
+  "request_id": "8442205f-189d-5d1c-8e25-5625fc30b5de",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.generate_captions",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:b8f2bd318e84d7b586049c90ef237f5490d2861e41e7685b11f98bba2c7c95c9",
   "output": {
     "intent": {
       "platform": "instagram",
@@ -411,6 +347,67 @@
         ],
         "pass": false
       }
-    ]
+    ],
+    "warnings": [
+      "Removed an unsupported delivery guarantee."
+    ],
+    "needs_input": [
+      "Confirmed public delivery terms."
+    ],
+    "injection_suspected": false
+  },
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "calls": [
+      {
+        "node": "c0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c1",
+        "prompt": "caption.c1@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c2",
+        "prompt": "caption.c2@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c3",
+        "prompt": "caption.c3@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c5",
+        "prompt": "caption.c5@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c6",
+        "prompt": "caption.c6@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      }
+    ],
+    "prompt_version": "caption.c6@0.1.0",
+    "model": "fixture-text",
+    "seeds": [],
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

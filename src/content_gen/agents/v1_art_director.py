@@ -52,7 +52,9 @@ class V1Result:
 
 class V1Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "output_invalid", "invalid_input"], message: str
+        self,
+        code: Literal["unsupported_language", "invalid_output", "invalid_request"],
+        message: str,
     ):
         self.code = code
         self.message = message
@@ -67,7 +69,7 @@ def _offered(inp: ArtDirectionInput) -> dict[str, PosterTemplate]:
         and (inp.template_preference is None or inp.template_preference == key)
     }
     if not offered:
-        raise V1Error("invalid_input", "No template matches the preference and background mode.")
+        raise V1Error("invalid_request", "No template matches the preference and background mode.")
     return offered
 
 
@@ -205,7 +207,7 @@ async def direct_art(
             semantic=check,
         )
     except StructuredOutputError as exc:
-        raise V1Error("output_invalid", "; ".join(exc.errors)) from exc
+        raise V1Error("invalid_output", "; ".join(exc.errors)) from exc
     draft = V1ModelOutput.model_validate(result.value)
     template = offered[draft.template_id]
     output = _output(draft, template, slots, suspected)

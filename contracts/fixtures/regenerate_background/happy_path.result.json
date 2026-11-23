@@ -1,24 +1,14 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_regenerate_background_happy_path",
-  "operation_type": "regenerate_background",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v2",
-  "caption_revision_id": "cap_elcode_r7",
-  "design_revision_id": "design_elcode_r1",
-  "snapshot_id": "snapshot_elcode_minimal",
-  "input_hash": "53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
-  "operation_id": "op_elcode_regenerate_background_happy_path",
-  "status": "succeeded",
-  "stage": "composing",
-  "progress": {
-    "done": 2,
-    "total": 2
-  },
+  "schema_version": 2,
+  "operation_id": "1485013d-fadf-5c4c-88a3-00f17e595813",
+  "request_id": "0afdcd66-3542-5f5e-8564-bf76151c0357",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.regenerate_background",
+  "snapshot_id": "f2eebdb9-1156-539b-96c2-31271d13e380",
+  "input_hash": "sha256:53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
   "output": {
     "design_document": {
-      "schema_version": "0.1.0",
+      "schema_version": 1,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -147,41 +137,44 @@
         "width": 1080,
         "height": 1350
       }
-    ]
+    ],
+    "warnings": [],
+    "needs_input": [],
+    "injection_suspected": false
   },
-  "warnings": [],
-  "needs_input": [],
   "provenance": {
     "pipeline_version": "0.1.0",
-    "nodes": [
+    "calls": [
       {
-        "node": "V1",
+        "node": "v1",
         "prompt": "regenerate_background.v1@0.1.0",
         "model": "fixture-text",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       },
       {
         "node": "image",
         "prompt": "regenerate_background.v1@0.1.0",
         "model": "fixture-image",
-        "seed": 42
+        "output_schema": null,
+        "attempts": 1
       },
       {
-        "node": "V3",
+        "node": "v3",
         "prompt": "regenerate_background.v3@0.1.0",
         "model": "fixture-vision",
-        "seed": null
+        "output_schema": null,
+        "attempts": 1
       }
     ],
-    "models": [
-      "fixture-text",
-      "fixture-image",
-      "fixture-vision"
-    ],
+    "prompt_version": "regenerate_background.v3@0.1.0",
+    "model": "fixture-vision",
     "seeds": [
       42
     ],
-    "bundle_version": 2,
-    "content_hash": "53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    "snapshot": {
+      "package_version": 2,
+      "content_hash": "sha256:53ee54715a664a43c663b55a9960d2c70ab296400f8e1b9e7de19fa1c08f8e7f"
+    }
   }
 }

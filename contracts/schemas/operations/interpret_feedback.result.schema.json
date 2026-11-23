@@ -2,72 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/operations/interpret_feedback.result.schema.json",
   "title": "interpret_feedback result",
-  "description": "PROVISIONAL — R1 routing and an allowlisted property patch for the app to apply; no design mutation.",
-  "allOf": [
-    {
-      "$ref": "../common/envelope.result.schema.json"
-    }
-  ],
-  "properties": {
-    "operation_type": {
-      "const": "interpret_feedback"
-    },
-    "output": {
-      "type": "object",
-      "properties": {
-        "routing": {
-          "$ref": "#/$defs/routing"
-        },
-        "property_patch": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/property_patch"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "routing",
-        "property_patch"
-      ],
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "routing": {
-                "properties": {
-                  "target": {
-                    "const": "parameter"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "property_patch": {
-                "$ref": "#/$defs/property_patch"
-              }
-            }
-          },
-          "else": {
-            "properties": {
-              "property_patch": {
-                "type": "null"
-              }
-            }
-          }
-        }
-      ]
-    }
-  },
-  "required": [
-    "caption_revision_id"
-  ],
+  "description": "Internal pipeline shapes retained for agent model validation.",
+  "type": "object",
   "$defs": {
     "routing": {
       "type": "object",

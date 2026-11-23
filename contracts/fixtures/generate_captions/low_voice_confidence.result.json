@@ -1,73 +1,11 @@
 {
-  "schema_version": "0.1.0",
-  "request_id": "req_elcode_generate_captions_low_voice_confidence",
-  "operation_type": "generate_captions",
-  "brand_id": "brand_elcode",
-  "language": "en",
-  "package_version_id": "pkg_elcode_v3",
-  "brief_revision_id": "brief_elcode_r7",
-  "input_hash": "06b75808f033c0f07f2e8dec5277f4b22857f68b8a16327ca85296287bfd2293",
-  "snapshot_content_hash": "83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73",
-  "operation_id": "op_elcode_generate_captions_low_voice_confidence",
-  "status": "succeeded",
-  "stage": "rank_and_pick",
-  "progress": {
-    "done": 6,
-    "total": 6
-  },
-  "warnings": [
-    "Voice confidence: low. No approved voice samples were available."
-  ],
-  "needs_input": [],
-  "provenance": {
-    "pipeline_version": "0.1.0",
-    "nodes": [
-      {
-        "node": "C0",
-        "prompt": "caption.c0@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C1",
-        "prompt": "caption.c1@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C2",
-        "prompt": "caption.c2@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C3",
-        "prompt": "caption.c3@0.1.0",
-        "model": "fixture-text",
-        "seed": 17
-      },
-      {
-        "node": "C5",
-        "prompt": "caption.c5@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      },
-      {
-        "node": "C6",
-        "prompt": "caption.c6@0.1.0",
-        "model": "fixture-text",
-        "seed": null
-      }
-    ],
-    "models": [
-      "fixture-text"
-    ],
-    "seeds": [
-      17
-    ],
-    "bundle_version": 3,
-    "content_hash": "83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73"
-  },
+  "schema_version": 2,
+  "operation_id": "650971d6-1a2a-5133-9761-90fb0402307f",
+  "request_id": "c4fc8296-7afd-5770-a4b6-30b2c330d270",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.generate_captions",
+  "snapshot_id": "c4fc8296-7afd-5770-a4b6-30b2c330d270",
+  "input_hash": "sha256:06b75808f033c0f07f2e8dec5277f4b22857f68b8a16327ca85296287bfd2293",
   "output": {
     "intent": {
       "platform": "instagram",
@@ -388,6 +326,65 @@
       "A2",
       "A3"
     ],
-    "recommended": "A1"
+    "recommended": "A1",
+    "warnings": [
+      "Voice confidence: low. No approved voice samples were available."
+    ],
+    "needs_input": [],
+    "injection_suspected": false
+  },
+  "provenance": {
+    "pipeline_version": "0.1.0",
+    "calls": [
+      {
+        "node": "c0",
+        "prompt": "caption.c0@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c1",
+        "prompt": "caption.c1@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c2",
+        "prompt": "caption.c2@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c3",
+        "prompt": "caption.c3@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c5",
+        "prompt": "caption.c5@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      },
+      {
+        "node": "c6",
+        "prompt": "caption.c6@0.1.0",
+        "model": "fixture-text",
+        "output_schema": null,
+        "attempts": 1
+      }
+    ],
+    "prompt_version": "caption.c6@0.1.0",
+    "model": "fixture-text",
+    "seeds": [],
+    "snapshot": {
+      "package_version": 3,
+      "content_hash": "sha256:83479e6cbd1dc8f3102ef72ca3989886bf1d1d18ac1892c3b56b06fffb0bab73"
+    }
   }
 }

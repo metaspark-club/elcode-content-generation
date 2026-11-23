@@ -51,7 +51,7 @@ class R1Result:
 
 class R1Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "invalid_input"], message: str
+        self, code: Literal["unsupported_language", "invalid_request"], message: str
     ) -> None:
         self.code = code
         self.message = message
@@ -83,7 +83,7 @@ async def interpret_feedback(
     if inp.language != "en":
         raise R1Error("unsupported_language", "Only English is supported")
     if not inp.comment.strip():
-        raise R1Error("invalid_input", "Feedback requires a nonblank comment")
+        raise R1Error("invalid_request", "Feedback requires a nonblank comment")
     prompt = prompts.resolve("revision.feedback_interpreter@1.0.0")
     layers = "\n".join(_layer(row) for row in inp.design_summary)
     diff = "\n".join(
@@ -111,7 +111,7 @@ async def interpret_feedback(
             output_schema=_SCHEMA,
         )
     except ContextBudgetError as exc:
-        raise R1Error("invalid_input", "Feedback exceeds the context budget") from exc
+        raise R1Error("invalid_request", "Feedback exceeds the context budget") from exc
 
     def check(value: dict[str, object]) -> list[str]:
         errors = routing_errors(value, inp)
