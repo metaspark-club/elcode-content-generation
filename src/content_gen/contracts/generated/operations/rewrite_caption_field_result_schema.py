@@ -5,10 +5,15 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, RootModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..common import defs_schema
 from .generate_captions_result_schema import Audit as Audit_1
+from .generate_captions_result_schema import (
+    AuditedBriefPrice,
+    AuditedFactClaim,
+    AuditedRejectedPrice,
+)
 
 
 class Finding(BaseModel):
@@ -47,61 +52,57 @@ class LintItem2(BaseModel):
     findings: list[Finding]
 
 
-class SuggestedRewrite(RootModel[str]):
-    root: Annotated[str, Field(pattern="^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$")]
+class Claims(AuditedFactClaim):
+    verdict: Literal["supported", "belief_ok"]
 
 
-class Claim(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    span: Annotated[str, Field(min_length=1)]
-    type: Literal["offer", "number", "ownership", "comparison", "guarantee", "time", "other"]
-    verdict: Literal["supported", "unsupported", "partial", "belief_ok", "supported", "belief_ok"]
-    fact_id: defs_schema.FactId | None
-    fix: Literal["keep", "remove", "rephrase_as_belief", "add_fact"]
-    suggested_rewrite: SuggestedRewrite | None
+class Claims4(AuditedBriefPrice):
+    verdict: Literal["supported"]
+
+
+class Claims5(AuditedRejectedPrice):
+    verdict: Literal["supported", "belief_ok"]
 
 
 class Audit(Audit_1):
     pass_: Annotated[Literal[True], Field(alias="pass")]
-    claims: list[Claim]
+    claims: list[Claims | Claims4 | Claims5]
     candidate: Annotated[Literal["1"], Field(min_length=1, pattern="^\\S+$")]
 
 
-class Claim2(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    span: Annotated[str, Field(min_length=1)]
-    type: Literal["offer", "number", "ownership", "comparison", "guarantee", "time", "other"]
-    verdict: Literal["supported", "unsupported", "partial", "belief_ok", "supported", "belief_ok"]
-    fact_id: defs_schema.FactId | None
-    fix: Literal["keep", "remove", "rephrase_as_belief", "add_fact"]
-    suggested_rewrite: SuggestedRewrite | None
+class Claims6(AuditedFactClaim):
+    verdict: Literal["supported", "belief_ok"]
+
+
+class Claims7(AuditedBriefPrice):
+    verdict: Literal["supported"]
+
+
+class Claims8(AuditedRejectedPrice):
+    verdict: Literal["supported", "belief_ok"]
 
 
 class Audit2(Audit_1):
     pass_: Annotated[Literal[True], Field(alias="pass")]
-    claims: list[Claim2]
+    claims: list[Claims6 | Claims7 | Claims8]
     candidate: Annotated[Literal["2"], Field(min_length=1, pattern="^\\S+$")]
 
 
-class Claim3(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    span: Annotated[str, Field(min_length=1)]
-    type: Literal["offer", "number", "ownership", "comparison", "guarantee", "time", "other"]
-    verdict: Literal["supported", "unsupported", "partial", "belief_ok", "supported", "belief_ok"]
-    fact_id: defs_schema.FactId | None
-    fix: Literal["keep", "remove", "rephrase_as_belief", "add_fact"]
-    suggested_rewrite: SuggestedRewrite | None
+class Claims9(AuditedFactClaim):
+    verdict: Literal["supported", "belief_ok"]
+
+
+class Claims10(AuditedBriefPrice):
+    verdict: Literal["supported"]
+
+
+class Claims11(AuditedRejectedPrice):
+    verdict: Literal["supported", "belief_ok"]
 
 
 class Audit3(Audit_1):
     pass_: Annotated[Literal[True], Field(alias="pass")]
-    claims: list[Claim3]
+    claims: list[Claims9 | Claims10 | Claims11]
     candidate: Annotated[Literal["3"], Field(min_length=1, pattern="^\\S+$")]
 
 

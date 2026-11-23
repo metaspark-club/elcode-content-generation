@@ -7,11 +7,11 @@ from dataclasses import dataclass, replace
 from jsonschema import ValidationError as SchemaValidationError
 from pydantic import ValidationError
 
-from content_gen.agents.c4_checks import _NUMBER, first_sentence, without_urls
+from content_gen.agents.c4_checks import _NUMBER, first_sentence, price_tokens, without_urls
 from content_gen.agents.c4_lint import LintContext, LintReport, lint
 from content_gen.agents.c6_checks import _locate
 from content_gen.agents.c6_claims import C6Result, assert_displayable, audit_claims, revision_lines
-from content_gen.agents.c8_checks import field_errors, has_hidden_chars
+from content_gen.agents.c8_checks import field_errors, has_hidden_chars, rewrite_audit_text
 from content_gen.agents.c8_rewriter import C8Result, FieldRewriteInput, rewrite_field
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet, ClaimUse
 from content_gen.contracts.boundary import ContractViolation
@@ -70,6 +70,8 @@ def _posts(inp: FieldRewriteInput, draft: C8Result, cta_id: str | None) -> Capti
 def _field_number_uncited(
     post: CaptionCandidate, start: int, end: int, ids: frozenset[str]
 ) -> bool:
+    if any(token.start < end and start < token.end for token in price_tokens(post.caption)):
+        return True
     # C4's finding is caption-wide and carries no offsets. Use its own matcher,
     # retaining boundary-crossing measures and masking URLs without shifting spans.
     covered = [
@@ -130,6 +132,7 @@ def _field_lint(
 def _ready(
     draft: C8Result,
     posts: CaptionSet,
+    audited_posts: CaptionSet,
     report: LintReport,
     audit: C6Result,
     warnings: tuple[str, ...],
@@ -138,17 +141,28 @@ def _ready(
     options = []
     lints = []
     audits = []
-    for index, (option, post, checked, receipt) in enumerate(
-        zip(draft.options, posts.candidates, report.results, audit.audits, strict=True), 1
+    for index, (option, post, audited_post, checked, receipt) in enumerate(
+        zip(
+            draft.options,
+            posts.candidates,
+            audited_posts.candidates,
+            report.results,
+            audit.audits,
+            strict=True,
+        ),
+        1,
     ):
         if checked.fixed.caption != post.caption or checked.angle_id != post.angle_id:
             return failure("invalid_output", f"Option {index} requires a matching lint")
-        assert_displayable(post, receipt)
+        assert_displayable(audited_post, receipt)
         # C6 rows have no wire offsets. Use C6's occurrence assignment so an
         # identical claim elsewhere in the body cannot certify the field.
         claims = records(receipt["claims"])
+        locations = _locate(post.caption, claims)
+        if locations != _locate(audited_post.caption, claims):
+            return failure("invalid_output", f"Option {index}: audit must cite verbatim post text.")
         citations = []
-        for claim, bounds in zip(claims, _locate(post.caption, claims), strict=True):
+        for claim, bounds in zip(claims, locations, strict=True):
             if bounds is not None and claim["verdict"] == "supported":
                 a, b = max(start, bounds[0]), min(start + len(option.text), bounds[1])
                 if a < b:
@@ -261,12 +275,32 @@ async def _checked_rewrite(
                 for text in (post.caption, *(c.text_span for c in post.claims_used))
             ):
                 return failure("invalid_output", "Cannot audit withheld text")
+            audited_posts = posts
+            if inp.target_kind == "caption":
+                audited_posts = replace(
+                    posts,
+                    candidates=tuple(
+                        replace(
+                            post,
+                            caption=rewrite_audit_text(inp.caption, inp.current_text, option.text),
+                        )
+                        for post, option in zip(posts.candidates, draft.options, strict=True)
+                    ),
+                )
             try:
-                audit = await verify(posts)
+                audit = await verify(audited_posts)
             except SchemaValidationError:
                 return failure("invalid_output", "Invalid claim audit")
             if all(audit.passed.values()):
-                result = _ready(draft, posts, report, audit, warnings + draft.warnings, len(prefix))
+                result = _ready(
+                    draft,
+                    posts,
+                    audited_posts,
+                    report,
+                    audit,
+                    warnings + draft.warnings,
+                    len(prefix),
+                )
                 if result.output is not None:
                     return result
                 revision = result.error_message

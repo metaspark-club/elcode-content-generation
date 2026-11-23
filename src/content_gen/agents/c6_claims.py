@@ -1,11 +1,13 @@
 """C6 verifies captions against the rendered ledger; C3 retry policy belongs to the graph."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from jsonschema import Draft202012Validator
 
+from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.c6_checks import (
     CaptionAudit,
     DetectedSpan,
@@ -15,9 +17,10 @@ from content_gen.agents.c6_checks import (
     detect_claim_spans,
     failing,
     final_audit,
+    invalid_price_claim,
     remove_failed_claims,
 )
-from content_gen.agents.caption_types import CaptionSet
+from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import contract_registry
 from content_gen.contracts.generated.internal.c6_claim_auditor_output_schema import (
     C6ClaimAuditorModelOutput,
@@ -27,9 +30,10 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, records
+from content_gen.prompts.blocks.prices import render_prices
 from content_gen.prompts.registry import PromptRegistry
-from content_gen.prompts.structured import call_structured
-from content_gen.prompts.untrusted import neutralize, wrap_untrusted
+from content_gen.prompts.structured import StructuredOutputError, call_structured
+from content_gen.prompts.untrusted import contains_hidden_chars, neutralize, wrap_untrusted
 from content_gen.prompts.views import compile_context
 
 __all__ = [
@@ -50,6 +54,7 @@ class C6Result:
     audits: tuple[CaptionAudit, ...]
     passed: Mapping[str, bool]
     attempts: int
+    rejected: frozenset[str] = frozenset()
 
 
 def _task(
@@ -57,6 +62,7 @@ def _task(
     captions: CaptionSet,
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
+    price_block: str,
 ) -> str:
     candidates: list[str] = []
     detections: list[str] = []
@@ -80,8 +86,53 @@ def _task(
     return (
         template.rstrip()
         .removesuffix("\nReturn JSON only.")
-        .format(candidates="\n".join(candidates), detected_spans="\n".join(detections))
+        .format(
+            candidates="\n".join(candidates),
+            detected_spans="\n".join(detections),
+            brief_prices=price_block,
+        )
     )
+
+
+def _recover_price_rejections(
+    raw: str,
+    candidates: Mapping[str, CaptionCandidate],
+    detected: Mapping[str, tuple[DetectedSpan, ...]],
+    aliases: Mapping[str, str],
+    prices: Sequence[BriefPrice],
+) -> tuple[dict[str, object], frozenset[str]] | None:
+    """After repair, drop invalid price audits and validate every remaining model row."""
+    try:
+        parsed: object = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("audits"), list):
+        return None
+    if contains_hidden_chars(parsed):
+        return None
+    rows = cast(list[object], parsed["audits"])
+    audits: list[object] = []
+    rejected: set[str] = set()
+    for row in rows:
+        if not isinstance(row, dict) or not isinstance(angle := row.get("candidate"), str):
+            return None
+        if any(span.type == "price" for span in detected.get(angle, ())) and any(
+            claim.get("type") == "price" and invalid_price_claim(claim, prices)
+            for claim in records(row.get("claims"))
+        ):
+            rejected.add(angle)
+            audits.append({"candidate": angle, "claims": [], "pass": False})
+        else:
+            audits.append(row)
+    value = {**cast(dict[str, object], parsed), "audits": audits}
+    rejected_angles = frozenset(rejected)
+    if (
+        not rejected_angles
+        or not Draft202012Validator(_MODEL_SCHEMA).is_valid(value)
+        or audit_errors(value, candidates, detected, aliases, prices, rejected_angles)
+    ):
+        return None
+    return value, rejected_angles
 
 
 async def audit_claims(
@@ -91,8 +142,9 @@ async def audit_claims(
     model: ModelPort,
     prompts: PromptRegistry,
     models: ModelRegistry,
+    prices: Sequence[BriefPrice] = (),
 ) -> C6Result:
-    prompt = prompts.resolve("caption.claim_auditor@1.0.0")
+    prompt = prompts.resolve("caption.claim_auditor@1.1.0")
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)
     candidates = {c.angle_id: c for c in captions.candidates}
@@ -105,7 +157,8 @@ async def audit_claims(
         raise ValueError("Cannot audit a caption containing withheld text")
     # Budget an upper bound including all citations. Then narrow the task to
     # aliases actually emitted after budget trimming (never add new content).
-    task = _task(prompt.user_template, captions, detected, ctx.fact_ids)
+    price_block = render_prices(prices, ctx)
+    task = _task(prompt.user_template, captions, detected, ctx.fact_ids, price_block)
     context = compile_context(
         "C6", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA
     )
@@ -113,28 +166,61 @@ async def audit_claims(
     displayed = {row.display_id: row.real_id for row in ledger.candidates}
     public = {alias: ledger.aliases[alias] for alias in ledger.selectable_aliases}
     task = _task(
-        prompt.user_template, captions, detected, {real: alias for alias, real in public.items()}
+        prompt.user_template,
+        captions,
+        detected,
+        {real: alias for alias, real in public.items()},
+        price_block,
     )
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)
-    output = await call_structured(
-        model,
-        call,
-        messages,
-        _MODEL_SCHEMA,
-        guided=models.endpoint(call.model_alias).supports_guided_json,
-        semantic=lambda v: audit_errors(v, candidates, detected, displayed),
-    )
-    by_angle = {str(a["candidate"]): a for a in records(output.value["audits"])}
+    rejected: frozenset[str] = frozenset()
+    try:
+        output = await call_structured(
+            model,
+            call,
+            messages,
+            _MODEL_SCHEMA,
+            guided=models.endpoint(call.model_alias).supports_guided_json,
+            semantic=lambda v: audit_errors(v, candidates, detected, displayed, prices),
+        )
+        value, attempts = output.value, output.attempts
+    except StructuredOutputError as exc:
+        recovered = _recover_price_rejections(
+            exc.raw_outputs[-1], candidates, detected, displayed, prices
+        )
+        if recovered is None:
+            raise
+        value, rejected = recovered
+        attempts = exc.attempts
+    by_angle = {str(a["candidate"]): a for a in records(value["audits"])}
     statements = {str(f["fact_id"]): str(f["statement"]) for f in records(snapshot["fact_ledger"])}
     audits = tuple(
-        final_audit(by_angle[angle], c, detected[angle], public, statements)
+        CaptionAudit(
+            c,
+            [
+                {
+                    "span": span.span,
+                    "type": "price",
+                    "verdict": "unsupported",
+                    "fact_id": None,
+                    "fix": "remove",
+                    "suggested_rewrite": None,
+                }
+                for span in detected[angle]
+                if span.type == "price"
+            ],
+        )
+        if angle in rejected
+        else final_audit(by_angle[angle], c, detected[angle], public, statements)
         for angle, c in candidates.items()
     )
     validator = Draft202012Validator({"$ref": _AUDIT_REF}, registry=contract_registry())
     for audit in audits:
         validator.validate(audit)
-    return C6Result(audits, {str(a["candidate"]): bool(a["pass"]) for a in audits}, output.attempts)
+    return C6Result(
+        audits, {str(a["candidate"]): bool(a["pass"]) for a in audits}, attempts, rejected
+    )
 
 
 def revision_lines(result: C6Result) -> dict[str, list[str]]:
@@ -146,5 +232,5 @@ def revision_lines(result: C6Result) -> dict[str, list[str]]:
             if failing(c)
         ]
         for a in result.audits
-        if not a["pass"]
+        if not a["pass"] and a["candidate"] not in result.rejected
     }

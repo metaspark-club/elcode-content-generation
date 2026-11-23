@@ -872,7 +872,7 @@
       ],
       "additionalProperties": false
     },
-    "audited_claim": {
+    "audited_fact_claim": {
       "type": "object",
       "properties": {
         "span": {
@@ -953,6 +953,113 @@
               }
             }
           }
+        }
+      ]
+    },
+    "audited_brief_price": {
+      "type": "object",
+      "properties": {
+        "span": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "price"
+        },
+        "verdict": {
+          "const": "supported"
+        },
+        "price_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fix": {
+          "enum": [
+            "keep",
+            "remove"
+          ]
+        },
+        "suggested_rewrite": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "span",
+        "type",
+        "verdict",
+        "price_index",
+        "fix",
+        "suggested_rewrite"
+      ],
+      "additionalProperties": false
+    },
+    "audited_rejected_price": {
+      "type": "object",
+      "properties": {
+        "span": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "price"
+        },
+        "verdict": {
+          "enum": [
+            "unsupported",
+            "partial"
+          ]
+        },
+        "fact_id": {
+          "type": "null"
+        },
+        "fix": {
+          "enum": [
+            "keep",
+            "remove",
+            "rephrase_as_belief",
+            "add_fact"
+          ]
+        },
+        "suggested_rewrite": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "span",
+        "type",
+        "verdict",
+        "fact_id",
+        "fix",
+        "suggested_rewrite"
+      ],
+      "additionalProperties": false
+    },
+    "audited_claim": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/audited_fact_claim"
+        },
+        {
+          "$ref": "#/$defs/audited_brief_price"
+        },
+        {
+          "$ref": "#/$defs/audited_rejected_price"
         }
       ]
     },

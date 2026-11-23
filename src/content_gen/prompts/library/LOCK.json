@@ -1,7 +1,9 @@
 {
   "caption.claim_auditor@1.0.0": "7f5fea74c714c86db7f8bbc8560fb079d1103d7f934d30ebf3e60ea6fe8c6daf",
+  "caption.claim_auditor@1.1.0": "1a5a2bbaaa6ca8db2ad4ec9496c10c2d6c277433060290e5a43c2c6a693f5498",
   "caption.clarifier@1.0.0": "c8855ec46ce95a224006082a8fae665d7266e7cf9a9e353c649bd17c2884501b",
   "caption.copywriter@1.0.0": "14b6cf4325a1e49761b1b4f5e64db4f78b5ac452d6950cd73dd6ac4ba77929d8",
+  "caption.copywriter@1.1.0": "988d90231fe314183f9ee4d5ccc2e4cd2e6c2dbe5cc9d722a419a2252fef5e10",
   "caption.evidence_selector@1.0.0": "bacd3c900e7cd7b876b689b7028d704f00273daf16aeeddf4abbf2c57e27acc9",
   "caption.field_rewriter@1.0.0": "587a64a070d387b13b50c472826deda832fc9034ba9cda9f6d3bd026bd05fc9a",
   "caption.intent_parser@1.0.0": "ae8766e033fc354467a5601715fcb5678f5885979b168c01294d0eb08dfe87b7",

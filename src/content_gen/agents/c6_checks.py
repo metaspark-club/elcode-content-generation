@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from content_gen.agents.c4_checks import (
@@ -11,8 +11,11 @@ from content_gen.agents.c4_checks import (
     _PERCENT,
     _URL,
     _VALUE,
+    BriefPrice,
     comparison_copy,
+    mask_prices,
     normalize,
+    price_tokens,
     sentence_ranges,
 )
 from content_gen.agents.caption_types import CaptionCandidate
@@ -64,8 +67,11 @@ def _masked(text: str) -> str:
 
 def detect_claim_spans(candidate: CaptionCandidate) -> tuple[DetectedSpan, ...]:
     text = _masked(candidate.caption)
+    prices = price_tokens(text)
+    numbers = mask_prices(text, prices)
     hits = [DetectedSpan(m[0], *m.span(), "time") for m in _TIME.finditer(text)]
-    for match in _NUMBER.finditer(text):
+    hits.extend(DetectedSpan(text[p.start : p.end], p.start, p.end, "price") for p in prices)
+    for match in _NUMBER.finditer(numbers):
         kind = "time" if _DATE.search(match[0]) else "number"
         hits.append(DetectedSpan(match[0], *match.span(), kind))
     for match in _KEYWORDS.finditer(text):
@@ -138,6 +144,8 @@ def audit_errors(
     candidates: Mapping[str, CaptionCandidate],
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
+    prices: Sequence[BriefPrice] = (),
+    rejected: frozenset[str] = frozenset(),
 ) -> list[str]:
     audits = records(value["audits"])
     if sorted(str(a["candidate"]) for a in audits) != sorted(candidates):
@@ -145,12 +153,15 @@ def audit_errors(
     errors = []
     for audit in audits:
         angle = str(audit["candidate"])
+        if angle in rejected:
+            continue
         text = candidates[angle].caption
         sentences = sentence_ranges(text)
         claims = records(audit["claims"])
         located = _locate(text, claims)
         covered: set[DetectedSpan] = set()
         for claim, bounds in zip(claims, located, strict=True):
+            price_hits = []
             if bounds is None:
                 errors.append(f"{angle}: use a verbatim, unused occurrence for each claim.")
             else:
@@ -160,7 +171,22 @@ def audit_errors(
                 ):
                     errors.append(f"{angle}: use one atomic assertion per claim.")
                 covered.update(hits)
+                price_hits = [
+                    s
+                    for s in detected[angle]
+                    if s.type == "price" and bounds[0] < s.end and s.start < bounds[1]
+                ]
+            if claim["type"] == "price":
+                if invalid_price_claim(claim, prices) or (
+                    claim["verdict"] == "supported"
+                    and (bounds is None or not any(_contains(bounds, s) for s in price_hits))
+                ):
+                    errors.append(f"{angle}: use the matching brief price index without a fact ID.")
+                continue
             fact = claim["fact_id"]
+            if price_hits and (fact is not None or claim["verdict"] in ("supported", "belief_ok")):
+                errors.append(f"{angle}: a price requires support from the brief prices.")
+                continue
             if (fact is not None and fact not in aliases) or (
                 fact is None and claim["verdict"] == "supported"
             ):
@@ -168,6 +194,22 @@ def audit_errors(
         if covered != set(detected[angle]):
             errors.append(f"{angle}: include every detected occurrence.")
     return errors
+
+
+def invalid_price_claim(claim: Mapping[str, object], prices: Sequence[BriefPrice]) -> bool:
+    """Price claims may cite a matching brief entry or report missing support."""
+    if claim.get("verdict") in ("unsupported", "partial"):
+        return claim.get("fact_id") is not None or "price_index" in claim
+    index = claim.get("price_index")
+    if (
+        claim.get("verdict") != "supported"
+        or "fact_id" in claim
+        or type(index) is not int
+        or not 0 <= index < len(prices)
+    ):
+        return True
+    tokens = price_tokens(str(claim.get("span", "")))
+    return len(tokens) != 1 or not tokens[0].matches(prices[index])
 
 
 # Keep amount and unit together. In particular a bare '12' in one row
@@ -243,6 +285,8 @@ def final_audit(
     for claim, bounds in zip(claims, _locate(candidate.caption, claims), strict=True):
         if bounds is None:
             raise ValueError("Unlocated claim after semantic validation")
+        if claim["type"] == "price":
+            continue  # The semantic validator already checked the brief-price receipt.
         real_id = public.get(str(claim["fact_id"]))
         claim["fact_id"] = real_id
         if claim["verdict"] == "supported":

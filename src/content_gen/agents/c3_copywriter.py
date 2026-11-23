@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict
 
 from content_gen.agents.c3_checks import caption_errors, map_captions
+from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import ContractViolation, validate_payload
 from content_gen.contracts.generated.internal.c3_copywriter_output_schema import (
@@ -23,6 +24,7 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, Rendered, mapping, records, strings
+from content_gen.prompts.blocks.prices import render_prices
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import neutralize, wrap_untrusted
@@ -170,6 +172,7 @@ async def write_captions(
     revision_instructions: str | None = None,
     previous: Sequence[CaptionCandidate] | CaptionSet | None = None,
     user_request: str | None = None,
+    prices: Sequence[BriefPrice] = (),
 ) -> C3Result:
     plan = Brief.model_validate(brief)
     picks = _Evidence.model_validate(evidence)
@@ -196,7 +199,7 @@ async def write_captions(
     ctx = Context(inp)
     if not any(row.get("id") == plan.objective_id for row in records(ctx.get("s4.objectives"))):
         raise ValueError("Unknown objective_id in snapshot")
-    prompt = prompts.resolve("caption.copywriter@1.0.0")
+    prompt = prompts.resolve("caption.copywriter@1.1.0")
     template = prompt.user_template.rstrip().removesuffix("\nReturn JSON only.")
     # Preserve existing direct C3 callers that pass a complete draft.
     prior_candidates = previous.candidates if isinstance(previous, CaptionSet) else previous
@@ -209,6 +212,7 @@ async def write_captions(
     if not assets.issuperset(picks.asset_ids):
         raise ValueError("Unknown asset_ids in snapshot")
     other_ids = set(picks.passage_ids) | set(picks.asset_ids)
+    price_block = render_prices(prices, ctx)
 
     def task(displays: Mapping[str, str]) -> tuple[str, dict[str, set[str]]]:
         projection, allowed = _brief(plan, ctx, displays)
@@ -223,7 +227,10 @@ async def write_captions(
             reason = "" if _blocked(ctx, pick.reason) else pick.reason
             lines.append(f"{display} | {pick.role} | {wrap_untrusted('note', reason)}")
         return template.format(
-            brief=projection, selected_evidence="\n".join(lines), revision_block=revision
+            brief=projection,
+            brief_prices=price_block,
+            selected_evidence="\n".join(lines),
+            revision_block=revision,
         ), allowed
 
     # Budget the maximal projection. Rendering can remove options, so rebuild the

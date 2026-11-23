@@ -54,6 +54,8 @@ def draft(kind: str, texts: tuple[str, ...] = TEXTS) -> Reply:
         second = first.upper()
     elif kind == "lint":
         second = BANNED
+    elif kind == "new-price":
+        first = "Enroll for EGP 450."
     elif kind == "claim":
         first = CLAIM
     # The number is cited, so C4 accepts the span; F-005 does not support the quantity.
@@ -117,6 +119,9 @@ def user_messages(model: FakeLLM, prompt_id: str) -> list[str]:
         Row("happy-hook"),
         Row("second-brand"),
         Row("body-claim-kept"),
+        # D-23 / #148: an untouched price survives, and copying it into the field fails.
+        Row("body-price-kept"),
+        Row("copied-body-price", ("new-price", "new-price"), (), "invalid_output"),
         Row("happy-layer-headline"),
         Row("over-max-chars", ("long", "good")),
         Row("duplicate-options", ("duplicate", "good")),
@@ -159,13 +164,15 @@ def test_rewrite_caption_field(row: Row) -> None:
         inp["language"] = "fr"
     elif row.name == "injection-comment":
         inp["comment"] = INJECTION
-    bloom = row.name in ("second-brand", "body-claim-kept")
-    body_claim = row.name == "body-claim-kept"
+    body_claim = row.name in ("body-claim-kept", "body-price-kept")
+    bloom = row.name == "second-brand" or body_claim
     expected = BLOOM_TEXTS if bloom else TEXTS
     if bloom:
         snapshot = load_fixture("context_snapshot/bloom_bakery_full.json")
         body = BOX if body_claim else "Bring something to the table."
         inp.update(current_text="Hungry for brunch?", caption="Hungry for brunch?\n\n" + body)
+    if row.name in ("body-price-kept", "copied-body-price"):
+        inp["caption"] = str(inp["caption"]) + " Enroll for EGP 450."
     pin_snapshot(request, snapshot)
     script = {
         C8: [draft(kind, expected) for kind in row.drafts],
@@ -233,6 +240,13 @@ def test_rewrite_caption_field(row: Row) -> None:
         assert records(records(output["audits"])[2]["claims"])[0]["fact_id"] == fact_id
         if row.name == "second-brand":
             assert "elcode" not in json.dumps(output).casefold()
+        if row.name == "body-price-kept":
+            assert "EGP 450" not in user_messages(model, C6)[0]
+            assert all(
+                "price_index" not in claim
+                for receipt in records(output["audits"])
+                for claim in records(receipt["claims"])
+            )
         if body_claim:
             for receipt in records(output["audits"]):
                 assert any(

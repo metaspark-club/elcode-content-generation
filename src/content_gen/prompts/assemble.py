@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from content_gen.ports.model import ChatMessage
 
 from .blocks import Rendered
-from .core_rules import CORE_RULES_V1, FINAL_REMINDER
+from .core_rules import CORE_RULES, FINAL_REMINDER
 from .registry import PromptVersion
 
 # Blocks whose content comes from the brand package or the request (doc 12 §2.2).
@@ -79,7 +79,7 @@ def render_system_message(system_text: str) -> str:
     """Format and validate the system message shared by budgeting and assembly."""
     # Role and agent rules come only from the locked prompt file (never tenant data); CORE_RULES
     # leads so the precedence rule is read first. The scan below is defence in depth.
-    system = f"{CORE_RULES_V1}\n\n{system_text.strip()}".rstrip()
+    system = f"{CORE_RULES}\n\n{system_text.strip()}".rstrip()
     for match in _CLOSING_TAG.finditer(system):
         tag = match.group(1).lower()
         if tag in BRAND_BLOCKS or tag.startswith("untrusted_"):

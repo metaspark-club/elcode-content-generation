@@ -10,6 +10,7 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from decimal import Decimal, InvalidOperation
 from typing import Literal
 
 from content_gen.agents.caption_types import CaptionCandidate
@@ -60,12 +61,31 @@ ISSUE_ORDER: tuple[IssueCode, ...] = (
 
 
 @dataclass(frozen=True)
+class BriefPrice:
+    item: str
+    amount: Decimal
+    currency: str
+
+
+@dataclass(frozen=True)
+class PriceToken:
+    start: int
+    end: int
+    amount: Decimal | None
+    currency: str
+
+    def matches(self, price: BriefPrice) -> bool:
+        return self.amount == price.amount and self.currency == price.currency
+
+
+@dataclass(frozen=True)
 class LintContext:
     fields: Mapping[str, object]
     platform: str
     cta_required: bool
     recent_first_lines: Sequence[str]
     fact_ids: frozenset[str]  # Eligible real IDs, after C3 resolves display aliases.
+    prices: tuple[BriefPrice, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -171,6 +191,90 @@ _NUMBER = re.compile(
     rf"{_VALUE}(?:\s*(?:{_PERCENT}|{_CURRENCY}))?))(?!\w|[.,]\d)",
     re.IGNORECASE,
 )
+
+# ISO 4217 codes and the common shorthand used in English captions.
+_CURRENCY_CODES = (
+    "AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BOV BRL "
+    "BSD BTN BWP BYN BZD CAD CDF CHE CHF CHW CLF CLP CNY COP COU CRC CUP CVE CZK DJF DKK "
+    "DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HTG HUF IDR "
+    "ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD "
+    "LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MXV MYR MZN NAD NGN NIO NOK "
+    "NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD "
+    "SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD "
+    "USN UYI UYU UYW UZS VED VES VND VUV WST XAF XAG XAU XBA XBB XBC XBD XCD XCG XDR XOF "
+    "XPD XPF XPT XSU XTS XUA XXX YER ZAR ZMW ZWG"
+)
+# Spellings commonly used in release-one English copy share the symbol conventions.
+_CURRENCY_ALIASES = {
+    **{
+        spelling: iso
+        for name, iso in (
+            ("DOLLAR", "USD"),
+            ("US DOLLAR", "USD"),
+            ("CANADIAN DOLLAR", "CAD"),
+            ("AUSTRALIAN DOLLAR", "AUD"),
+            ("EGYPTIAN POUND", "EGP"),
+            ("BRITISH POUND", "GBP"),
+            ("EURO", "EUR"),
+        )
+        for spelling in (name, name + "S")
+    },
+    "LE": "EGP",
+    "E£": "EGP",
+    "$": "USD",
+    "US$": "USD",
+    "C$": "CAD",
+    "A$": "AUD",
+    "€": "EUR",
+    "£": "GBP",
+    "¥": "JPY",
+    "₹": "INR",
+    "₽": "RUB",
+    "₩": "KRW",
+}
+# Some codes are also everyday words. Require their uppercase spelling.
+_WORD_CODES = {"ALL", "ANG", "BAM", "BOB", "CUP", "GEL", "MAD", "MOP", "PEN", "TOP", "TRY"}
+_PRICE_CURRENCY = "|".join(
+    re.escape(code) if code in _WORD_CODES else f"(?i:{re.escape(code)})"
+    for code in sorted(
+        (*_CURRENCY_CODES.split(), *_CURRENCY_ALIASES), key=lambda code: (-len(code), code)
+    )
+)
+_PRICE_AMOUNT = rf"[+\-\u2212]?(?:(?i:{_VALUE})|\.\d+)"
+_PRICE = re.compile(
+    rf"(?<![\w.,])(?:(?P<sign>[+\-\u2212]?)(?P<prefix>{_PRICE_CURRENCY})"
+    rf"[^\S\r\n]*(?P<after>{_PRICE_AMOUNT})"
+    rf"|(?P<before>{_PRICE_AMOUNT})[^\S\r\n]*(?P<suffix>{_PRICE_CURRENCY}))(?!\w|[.,]\d)"
+)
+
+
+def price_tokens(text: str) -> tuple[PriceToken, ...]:
+    """Read literal currency amounts while keeping offsets into the original text."""
+    tokens = []
+    for match in _PRICE.finditer(_URL.sub(lambda m: "\x00" * len(m[0]), text)):
+        currency = (match["prefix"] or match["suffix"]).upper()
+        value = (match["sign"] or "") + (match["after"] or match["before"])
+        amount: Decimal | None
+        try:
+            amount = Decimal(value.replace(",", "").replace("\u2212", "-"))
+        except InvalidOperation:
+            # Spelled or abbreviated amounts cannot prove a literal brief price.
+            amount = None
+        tokens.append(
+            PriceToken(
+                match.start(), match.end(), amount, _CURRENCY_ALIASES.get(currency, currency)
+            )
+        )
+    return tuple(tokens)
+
+
+def mask_prices(text: str, prices: Sequence[PriceToken]) -> str:
+    parts: list[str] = []
+    end = 0
+    for price in prices:
+        parts.extend((text[end : price.start], "\x00" * (price.end - price.start)))
+        end = price.end
+    return "".join((*parts, text[end:]))
 
 
 def normalize(text: str) -> str:
@@ -350,7 +454,12 @@ def repeated_opening(caption: str, recent: Sequence[str]) -> bool:
     return bool(opening) and len(opening & recent_grams) / len(opening) >= 0.5
 
 
-def unsupported_numbers(candidate: CaptionCandidate, fact_ids: frozenset[str]) -> bool:
+def unsupported_numbers(
+    candidate: CaptionCandidate, fact_ids: frozenset[str], brief_prices: Sequence[BriefPrice] = ()
+) -> bool:
+    prices = price_tokens(candidate.caption)
+    if any(not any(token.matches(price) for price in brief_prices) for token in prices):
+        return True
     covered: list[tuple[int, int]] = []
     for claim in candidate.claims_used:
         if claim.fact_id in fact_ids and claim.text_span:
@@ -359,7 +468,7 @@ def unsupported_numbers(candidate: CaptionCandidate, fact_ids: frozenset[str]) -
             )
     return any(
         not any(start <= match.start() and match.end() <= end for start, end in covered)
-        for match in _NUMBER.finditer(without_urls(candidate.caption))
+        for match in _NUMBER.finditer(mask_prices(without_urls(candidate.caption), prices))
     )
 
 
@@ -436,14 +545,16 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         )
     if repeated_opening(fixed.caption, ctx.recent_first_lines):
         soft.append(Issue("repeated_opening", "Vary the opening from recent posts."))
-    if unsupported_numbers(candidate, ctx.fact_ids) or unsupported_numbers(fixed, ctx.fact_ids):
+    if any(unsupported_numbers(item, ctx.fact_ids, ctx.prices) for item in (candidate, fixed)):
         hard.append(
             Issue(
                 "unsupported_number",
-                "Cite every number, price or date with an eligible fact alias and verbatim span.",
+                "Use only prices from the brief. Cite other numbers and dates with an eligible "
+                "fact alias and verbatim span.",
             )
         )
-    if any(
+    cited_prices = any(price_tokens(claim.text_span) for claim in candidate.claims_used)
+    if cited_prices or any(
         claim.fact_id not in ctx.fact_ids
         or not claim.text_span.strip()
         or claim.text_span not in text
@@ -453,7 +564,7 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         hard.append(
             Issue(
                 "invalid_citation",
-                "Use a known fact alias and a nonempty verbatim caption span for every citation.",
+                "Cite only facts with a known fact alias and a nonempty verbatim caption span.",
             )
         )
     return CandidateLint(candidate.angle_id, tuple(hard), tuple(soft), fixed)
