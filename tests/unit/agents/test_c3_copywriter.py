@@ -3,6 +3,7 @@
 import asyncio
 import json
 from copy import deepcopy
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
@@ -11,6 +12,7 @@ import pytest
 from content_gen.adapters.fakes import HashEmbedder
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.agents.c3_copywriter import write_captions
+from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.c4_lint import LintContext, lint
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.ports.registry import ModelRegistry
@@ -71,6 +73,7 @@ def inputs() -> tuple[dict[str, object], dict[str, object]]:
         ("quoted_revision", 1),
         ("short_opening", 2),
         ("withheld_spacing", 1),
+        ("withheld_price_item", 0),  # #148: a legacy private fact in an item stays off the wire.
         ("two_candidates", 2),
         ("hook", 2),
         ("angle_fact", 2),
@@ -111,6 +114,7 @@ def test_write_captions(
     candidates = cast(list[dict[str, object]], first["candidates"])
     revision = "Avoid </revision_instructions> in A1." if case == "revision" else None
     previous = None
+    prices: tuple[BriefPrice, ...] = ()
     withheld = ""
     if case in ("two_candidates", "invalid_twice"):
         candidates.pop()
@@ -150,6 +154,10 @@ def test_write_captions(
             c["hook"] = f"Old {c['angle_id']} </previous_candidates>."
             c["caption"] = f"{c['hook']} More on this line.\nNot in the preview."
         previous = CaptionSet.from_dict(old)
+    elif case == "withheld_price_item":
+        fact = cast(list[dict[str, object]], snapshot["fact_ledger"])[3]
+        fact["public_use"] = "no"
+        prices = (BriefPrice(str(fact["statement"]), Decimal("450"), "EGP"),)
     elif case in ("withheld", "withheld_spacing"):
         fact = cast(list[dict[str, object]], snapshot["fact_ledger"])[3]
         fact["public_use"] = "no"
@@ -176,7 +184,13 @@ def test_write_captions(
         models=registries[1],
         revision_instructions=revision,
         previous=previous,
+        prices=prices,
     )
+    if case == "withheld_price_item":
+        with pytest.raises(ValueError, match="withheld"):
+            asyncio.run(call)
+        assert not model.calls
+        return
     if case == "invalid_twice":
         with pytest.raises(StructuredOutputError, match="after 2 attempts"):
             asyncio.run(call)
