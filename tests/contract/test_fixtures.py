@@ -159,6 +159,15 @@ def test_boundary_rejection(
         _validate_fixture(schema, payload)
 
 
+@pytest.mark.parametrize(
+    ("suffix", "schema"), [("request", "operation-request"), ("result", "operation-result")]
+)
+def test_cutout_fixture(suffix: str, schema: str) -> None:
+    """#95: the cut-out fixture pair conforms to the existing app contract."""
+    path = CONTRACTS / "fixtures" / "generate_visual_draft" / f"cutout.{suffix}.json"
+    _validate_fixture(schema, json.loads(path.read_bytes()))
+
+
 def _validate_fixture(schema: str, payload: dict[str, object]) -> None:
     if schema == "operation-request":
         parse_content_request(payload)

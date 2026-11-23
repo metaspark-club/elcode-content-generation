@@ -34,6 +34,7 @@ _ALL_IDS = {
     "template_split_block_v1",
     "template_statement_v1",
     _T6,
+    "template_cutout_hero_v1",
 }
 PROMPT = (
     "A tactile paper sculpture rests on a warm light grey (#D9D9D9) surface. "
@@ -67,6 +68,7 @@ def draft(
             "template_id": template,
             "focal_point": {"x": 0.5, "y": 0.55},
             "subject_box": subject_box,
+            "cutout": {"needed": False, "asset_id": None, "reason": "No hero photo."},
             "background": {
                 "prompt": prompt,
                 "palette": palette,
@@ -142,7 +144,7 @@ class Row:
     ids=lambda row: row.name,
 )
 def test_direct_art(row: Row) -> None:
-    """Doc 12 V1 / #71: checked plan, named colours (#32), template geometry, no cutouts (#95)."""
+    """Doc 12 V1 / #71: checked plan, named colours (#32) and cut-out defaults (#95)."""
     from content_gen.agents.v1_art_director import ArtDirectionInput, V1Error, direct_art
 
     modes: tuple[Literal["asset", "generate"], ...] = (
@@ -218,7 +220,7 @@ def test_direct_art(row: Row) -> None:
             assert output["cutout"] == {
                 "needed": False,
                 "asset_id": None,
-                "reason": "Cut-outs are not available in this release.",
+                "reason": "No hero photo.",
             }
             background = mapping(output["background"])
             assert background["aspect"] == "4:5"
@@ -226,7 +228,9 @@ def test_direct_art(row: Row) -> None:
         elif row.name in ("preference", "mode-filter"):
             offered = user.split("<templates>", 1)[1].split("</templates>", 1)[0]
             assert set(re.findall(r"\btemplate_\w+\b", offered)) == (
-                {_T6} if row.preference else _ALL_IDS
+                {_T6}
+                if row.preference
+                else (_ALL_IDS if mode == "generate" else _ALL_IDS - {"template_cutout_hero_v1"})
             )
         elif row.name == "injection":
             assert output["warnings"] == [

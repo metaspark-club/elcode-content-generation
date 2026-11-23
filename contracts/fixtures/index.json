@@ -88,6 +88,14 @@
     "schema": "operation-result"
   },
   {
+    "fixture": "generate_visual_draft/cutout.request.json",
+    "schema": "operation-request"
+  },
+  {
+    "fixture": "generate_visual_draft/cutout.result.json",
+    "schema": "operation-result"
+  },
+  {
     "fixture": "generate_visual_draft/happy_path.request.json",
     "schema": "operation-request"
   },

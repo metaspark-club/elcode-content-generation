@@ -6,25 +6,34 @@ from typing import Never
 from pydantic import ValidationError
 
 from content_gen.agents.v0_checks import finalize, poster_word_cap, slot_errors
-from content_gen.agents.v2_checks import hard_reject
+from content_gen.agents.v2_checks import cutout_photo, cutout_photo_rejection, hard_reject
 from content_gen.agents.v3_checks import passing_score
 from content_gen.contracts import ContractViolation, validate_payload
+from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
     V0PosterCopyPlannerModelOutput,
 )
 from content_gen.contracts.generated.operations.generate_visual_draft_result_schema import (
     V3VisionScore,
 )
+from content_gen.operations.snapshot import image_asset_conflicts
 from content_gen.pipelines.visuals.design import (
     VISUAL_RESULT_SCHEMA,
     asset_id,
+    cutout_prefix,
     existing_library_assets_in_scope,
     generated_prefix,
+    is_cutout_mask_key,
+    retain_eligible_cutouts,
     validate_background_update,
     validate_design,
 )
-from content_gen.pipelines.visuals.templates import default_catalogue
-from content_gen.prompts.blocks.core import mapping, records
+from content_gen.pipelines.visuals.templates import (
+    boxes_intersect,
+    default_catalogue,
+    supports_background_mode,
+)
+from content_gen.prompts.blocks.core import mapping, records, strings
 
 
 def _reject(path: str, message: str) -> Never:
@@ -36,7 +45,7 @@ def _validate_poster(
     document: Mapping[str, object],
     data: Mapping[str, object],
     snapshot: Mapping[str, object],
-) -> None:
+) -> PosterTemplate:
     validate_payload(VISUAL_RESULT_SCHEMA, poster, definition="v0_poster_copy")
     approved = mapping(data["approved_caption"])
     if document["post_id"] != approved["post_id"]:
@@ -45,6 +54,8 @@ def _validate_poster(
     template = default_catalogue().templates.get(template_id)
     if template is None or data.get("template_preference") not in (None, template_id):
         _reject("design_document.canvas.template", "Design must use a valid submitted template")
+    if not supports_background_mode(template, str(data["background_mode"])):
+        _reject("design_document.canvas.template", "Template must support the requested mode")
 
     slots = mapping(poster["slots"])
     # The published slots add review_required to the V0 shape. Notes can also
@@ -75,6 +86,7 @@ def _validate_poster(
     ]
     if len(actual) != len(expected) or dict(actual) != expected:
         _reject("design_document.layers", "Rendered text must match the checked poster slots")
+    return template
 
 
 def _validate_library_layers(
@@ -90,6 +102,8 @@ def _validate_library_layers(
     }
     for layer in layers:
         props = mapping(layer["props"])
+        if layer["role"] == "cutout":
+            continue
         if layer["type"] == "image":
             pool = logos if layer["role"] == "logo" else photos
             candidate = pool.get(props["asset_id"])
@@ -103,27 +117,90 @@ def _validate_library_layers(
             _reject("design_document.layers", "Font must come from the snapshot")
 
 
+def _validate_cutout(
+    layers: list[Mapping[str, object]],
+    template: PosterTemplate,
+    snapshot: Mapping[str, object],
+    mask: Mapping[str, object] | None,
+) -> None:
+    subjects = [layer for layer in layers if layer["role"] == "cutout"]
+    if not subjects and mask is None:
+        return
+    if len(subjects) != 1 or layers[1] != subjects[0] or template.cutout_slot is None:
+        _reject("design_document.layers", "One cut-out must sit just above the background")
+    layer = subjects[0]
+    box = Bbox.model_validate(layer["bbox"])
+    exclusions = [*(slot.bbox for slot in template.text_slots), template.logo_zone.bbox]
+    exclusions.extend(
+        Bbox.model_validate(item["bbox"])
+        for item in layers
+        if item["type"] == "text" or item["role"] == "logo"
+    )
+    if box != template.cutout_slot.bbox or any(boxes_intersect(box, other) for other in exclusions):
+        _reject("design_document.layers", "Cut-out must fit its slot clear of text and logo")
+
+    props = mapping(layer["props"])
+    photo = cutout_photo(snapshot, props["asset_id"])
+    if photo is None or cutout_photo_rejection(photo):
+        _reject("design_document.layers", "Cut-out must reference an eligible photo for this brand")
+    alt = props.get("alt")
+    if (
+        props["fit"] != "contain"
+        or props["opacity"] != 1
+        or not isinstance(alt, str)
+        or not 1 <= len(alt.split()) <= 25
+    ):
+        _reject(
+            "design_document.layers", "Cut-out requires contain fit, opacity 1 and short alt text"
+        )
+    mask_id = props.get("mask_asset_id")
+    if image_asset_conflicts(snapshot, mask_id):
+        _reject("design_document.layers", "Cut-out mask is outside the snapshot scope")
+    cached = photo.get("mask_asset_id")
+    if cached is not None:
+        if mask_id != cached or mask is not None:
+            _reject("design_document.layers", "Cut-out must reference its linked mask")
+    else:
+        if mask is None or mask_id != mask["asset_id"]:
+            _reject("design_document.layers", "Cut-out must reference its generated mask receipt")
+        provenance = mapping(layer["provenance"])
+        if (provenance.get("model"), provenance.get("seed")) != (mask["model"], mask["seed"]):
+            _reject("generated_assets", "Cut-out provenance must match the mask receipt")
+
+
 def _generated_receipts(
-    output: Mapping[str, object], prefix: str
-) -> tuple[dict[str, Mapping[str, object]], Mapping[str, object] | None]:
+    output: Mapping[str, object], prefix: str, mask_prefix: str | None
+) -> tuple[
+    dict[str, Mapping[str, object]], Mapping[str, object] | None, Mapping[str, object] | None
+]:
     seeds: dict[str, Mapping[str, object]] = {}
     final = None
+    mask = None
+    seen: set[str] = set()
     for item in records(output["generated_assets"]):
         identifier, key = str(item["asset_id"]), str(item["s3_key"])
-        folder, _, path = key.removeprefix(prefix + "/").partition("/")
-        if not key.startswith(prefix + "/") or folder not in {"bg0", "bg1", "final"} or not path:
-            _reject("generated_assets", "Image key must be inside this operation's output prefix")
-        if identifier != asset_id(key) or identifier in seeds:
+        if identifier != asset_id(key) or identifier in seen:
             _reject(
                 "generated_assets", "Generated asset IDs must be unique and derived from their keys"
             )
+        seen.add(identifier)
+        if mask_prefix is not None and key.startswith(mask_prefix + "/"):
+            if mask is not None or item["seed"] != 0 or not is_cutout_mask_key(key, mask_prefix):
+                _reject(
+                    "generated_assets", "Cut-out requires one matte mask under the brand prefix"
+                )
+            mask = item
+            continue
+        folder, _, path = key.removeprefix(prefix + "/").partition("/")
+        if not key.startswith(prefix + "/") or folder not in {"bg0", "bg1", "final"} or not path:
+            _reject("generated_assets", "Image key must be inside this operation's output prefix")
         if folder == "final":
             if final is not None or output["background_fallback_used"]:
                 _reject("generated_assets", "Only one successfully chosen background can be final")
             final = item
         else:
             seeds[identifier] = item
-    return seeds, final
+    return seeds, final, mask
 
 
 def _validate_generated_background(
@@ -155,13 +232,19 @@ def validate_visual_result(
     document = mapping(output["design_document"])
     validate_design(document)
     layers = records(document["layers"])
-    seeds, final = _generated_receipts(
-        output, generated_prefix(str(snapshot["brand_id"]), operation_id)
+    brand_id = str(snapshot["brand_id"])
+    seeds, final, mask = _generated_receipts(
+        output,
+        generated_prefix(brand_id, operation_id),
+        cutout_prefix(brand_id) if operation == "content.generate_visual_draft" else None,
     )
     fallback = output["background_fallback_used"]
     if operation == "content.regenerate_background":
         submitted = mapping(data["design_document"])
-        validate_background_update(submitted, document)
+        expected, removals = retain_eligible_cutouts(records(submitted["layers"]), snapshot)
+        validate_background_update({**submitted, "layers": expected}, document)
+        if not set(removals) <= set(strings(output["warnings"])):
+            _reject("warnings", "Explain why the ineligible cut-out was removed")
         if not existing_library_assets_in_scope(layers, snapshot):
             _reject("design_document.layers", "Design asset is outside the snapshot scope")
         if fallback:
@@ -171,7 +254,8 @@ def validate_visual_result(
             _validate_generated_background(layers[0], final)
         return
 
-    _validate_poster(mapping(output["poster_copy"]), document, data, snapshot)
+    template = _validate_poster(mapping(output["poster_copy"]), document, data, snapshot)
+    _validate_cutout(layers, template, snapshot, mask)
     mode = data["background_mode"]
     mentioned: set[str] = set()
     passing_seeds: set[object] = set()

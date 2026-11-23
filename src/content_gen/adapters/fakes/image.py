@@ -1,4 +1,4 @@
-"""Deterministic, in-process image jobs and RGB PNG objects (#48 / decision #25)."""
+"""Deterministic, in-process image jobs and PNG objects (#48 / decision #25)."""
 
 import hashlib
 import random
@@ -7,13 +7,21 @@ import struct
 import zlib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from io import BytesIO
+from math import ceil, floor
 from typing import Literal
+
+from PIL import Image
 
 from content_gen.ports.image import (
     GenerateImageRequest,
+    ImageIdempotencyConflict,
     ImageJob,
     ImageOutput,
     ImagePort,
+    ImageRequest,
+    MatteImageRequest,
+    SegmentImageRequest,
     UpscaleImageRequest,
 )
 
@@ -44,7 +52,7 @@ class ImageKnobs:
 
 @dataclass(slots=True)
 class _Job:
-    request: GenerateImageRequest | UpscaleImageRequest
+    request: ImageRequest
     knobs: ImageKnobs
     polls: int = 0
     result: ImageJob | None = None
@@ -66,7 +74,7 @@ class FakeImageWorker:
         self.knobs_by_request = dict(knobs_by_request or {})
         self.objects: dict[str, bytes] = {}
         self._object_jobs: dict[str, str] = {}
-        self.requests: list[GenerateImageRequest | UpscaleImageRequest] = []
+        self.requests: list[ImageRequest] = []
         self._jobs: dict[str, _Job] = {}
         self._request_jobs: dict[str, str] = {}
 
@@ -82,11 +90,19 @@ class FakeImageWorker:
     async def upscale(self, req: UpscaleImageRequest) -> str:
         return self._submit(req)
 
-    def _submit(self, req: GenerateImageRequest | UpscaleImageRequest) -> str:
+    async def segment(self, req: SegmentImageRequest) -> str:
+        return self._submit(req)
+
+    async def matte(self, req: MatteImageRequest) -> str:
+        return self._submit(req)
+
+    def _submit(self, req: ImageRequest) -> str:
         self.requests.append(req)
         if req.request_id in self._request_jobs:
             job_id = self._request_jobs[req.request_id]
             if self._jobs[job_id].request != req:
+                if isinstance(req, SegmentImageRequest | MatteImageRequest):
+                    raise ImageIdempotencyConflict("Image worker request ID conflict")
                 raise ValueError("request_id reused with different input")
             return job_id
         job_id = f"fake-image-{len(self._jobs) + 1}"
@@ -118,11 +134,12 @@ class FakeImageWorker:
             return ImageJob(status="failed", outputs=(), error=state.knobs.fail)
         req = state.request
         prefix = f"{req.output_prefix.rstrip('/')}/{req.request_id}"
-        keys = (
-            tuple(f"{prefix}/{seed}.png" for seed in req.seeds)
-            if isinstance(req, GenerateImageRequest)
-            else (f"{prefix}/upscaled.png",)
-        )
+        if isinstance(req, GenerateImageRequest):
+            keys = tuple(f"{prefix}/{seed}.png" for seed in req.seeds)
+        elif isinstance(req, UpscaleImageRequest):
+            keys = (f"{prefix}/upscaled.png",)
+        else:
+            keys = (f"{prefix}/mask.png",)
         # Preflight the entire batch: a collision must not leave partial outputs.
         if any(key in self.objects and self._object_jobs.get(key) != job_id for key in keys):
             return ImageJob(status="failed", outputs=(), error="output key collision")
@@ -134,20 +151,65 @@ class FakeImageWorker:
                 self._object_jobs[key] = job_id
                 outputs.append(ImageOutput(seed, key, 216, 270, "fake-image", "0", 0))
         else:
-            if req.source_key not in self.objects:
+            source = self.objects.get(req.source_key)
+            if source is None:
                 return ImageJob(status="failed", outputs=(), error="source not found")
+            coarse_mask = None
+            if isinstance(req, MatteImageRequest):
+                coarse_mask = self.objects.get(req.mask_key)
+                if coarse_mask is None:
+                    return ImageJob(status="failed", outputs=(), error="mask not found")
             try:
-                image = _upscale(self.read(req.source_key), req.width, req.height)
-            except (ValueError, struct.error, zlib.error):
-                return ImageJob(status="failed", outputs=(), error="invalid source image")
-            key = f"{prefix}/upscaled.png"
+                width: int
+                height: int
+                if isinstance(req, UpscaleImageRequest):
+                    width, height = req.width, req.height
+                    image = _upscale(source, width, height)
+                else:
+                    image, width, height = _mask(req, source, coarse_mask)
+            except (ValueError, OSError, struct.error, zlib.error):
+                error = (
+                    "invalid source image"
+                    if isinstance(req, UpscaleImageRequest)
+                    else "invalid source image or mask"
+                )
+                return ImageJob(status="failed", outputs=(), error=error)
+            (key,) = keys
             self.objects[key] = image
             self._object_jobs[key] = job_id
-            outputs.append(ImageOutput(0, key, req.width, req.height, "fake-image", "0", 0))
+            outputs.append(ImageOutput(0, key, width, height, "fake-image", "0", 0))
         return ImageJob(status="succeeded", outputs=tuple(outputs))
 
 
 _: type[ImagePort] = FakeImageWorker
+
+
+def _mask(
+    req: SegmentImageRequest | MatteImageRequest, source: bytes, coarse_mask: bytes | None
+) -> tuple[bytes, int, int]:
+    with Image.open(BytesIO(source)) as photo:
+        width, height = photo.size
+    if isinstance(req, SegmentImageRequest):
+        box = req.box
+        with Image.new("L", (width, height)) as mask, BytesIO() as buffer:
+            mask.paste(
+                255,
+                (
+                    floor(box.x * width),
+                    floor(box.y * height),
+                    ceil((box.x + box.w) * width),
+                    ceil((box.y + box.h) * height),
+                ),
+            )
+            mask.save(buffer, format="PNG")
+            return buffer.getvalue(), width, height
+    assert coarse_mask is not None
+    # The fake's rectangular binary mask already has clean edges.
+    with Image.open(BytesIO(coarse_mask), formats=("PNG",)) as mask:
+        if mask.mode != "L" or mask.size != (width, height):
+            raise ValueError("Mask must be grayscale and match the source size")
+        mask.load()
+    return coarse_mask, width, height
 
 
 def _chunk(kind: bytes, payload: bytes) -> bytes:

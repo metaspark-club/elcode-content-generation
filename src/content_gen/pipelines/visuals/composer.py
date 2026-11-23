@@ -36,6 +36,16 @@ class SolidBackground:
     colour_role: str = "background"
 
 
+@dataclass(frozen=True)
+class CutoutLayer:
+    asset_id: str
+    mask_asset_id: str
+    alt: str
+    model: str
+    seed: int | None
+    prompt_ref: str
+
+
 BackgroundChoice = GeneratedBackground | PhotoBackground | SolidBackground
 
 
@@ -49,6 +59,7 @@ class ComposeInput:
     assets: Mapping[str, object]
     background: BackgroundChoice
     language: str
+    cutout: CutoutLayer | None = None
 
 
 @dataclass(frozen=True)
@@ -63,7 +74,7 @@ class ComposeError(ValueError):
 
 _Colours = list[tuple[str, str]]  # (role, hex) in brand order, including repeated roles
 _Role = Literal[
-    "background", "photo", "graphic", "scrim", "headline", "subhead", "cta", "tag", "logo"
+    "background", "cutout", "photo", "graphic", "scrim", "headline", "subhead", "cta", "tag", "logo"
 ]
 _ChangedBy = Literal["ai", "system"]
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
@@ -303,6 +314,30 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
             }
         background = _image("background", canvas, choice.asset_id, "cover", image_provenance)
     layers = [background]
+    if inp.cutout is not None and (cutout_slot := template.cutout_slot) is not None:
+        cutout = inp.cutout
+        layers.append(
+            _layer(
+                "image",
+                "cutout",
+                cutout_slot.bbox,
+                {
+                    "asset_id": cutout.asset_id,
+                    "mask_asset_id": cutout.mask_asset_id,
+                    "fit": cutout_slot.fit,
+                    "opacity": 1,
+                    "alt": cutout.alt,
+                },
+                "ai",
+                {
+                    "node": "image_matte" if cutout.seed is not None else "compose",
+                    "model": cutout.model,
+                    "seed": cutout.seed,
+                    "prompt": cutout.prompt_ref,
+                    "bundle_version": bundle_version,
+                },
+            )
+        )
 
     if (photo := template.photo_slot) is not None:
         if hero is None:
@@ -317,14 +352,15 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         if (value := slots.get(slot.role)) is not None
     ]
     surfaces: list[tuple[Bbox, str]] = []  # panel takes priority over scrim for text contrast
+    panel_layer = None
     if (panel := template.panel) is not None:
         fill = _brand_fill(colours, panel.colour_role)
         surfaces.append((panel.bbox, fill))
-        layers.append(
-            _layer(
-                "shape", "graphic", panel.bbox, {"fill": fill, "opacity": 1}, "system", provenance
-            )
+        panel_layer = _layer(
+            "shape", "graphic", panel.bbox, {"fill": fill, "opacity": 1}, "system", provenance
         )
+        if inp.cutout is None:
+            layers.append(panel_layer)
     scrim = mapping(art.get("scrim"))
     needed = scrim.get("needed")
     if not isinstance(needed, bool):
@@ -344,6 +380,9 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         layers.append(
             _layer("shape", "scrim", box, {"fill": fill, "opacity": opacity}, "ai", provenance)
         )
+
+    if inp.cutout is not None and panel_layer is not None:
+        layers.append(panel_layer)
 
     for slot, text in texts:
         under_slot = next((fill for box, fill in surfaces if _contains(box, slot.bbox)), base_fill)

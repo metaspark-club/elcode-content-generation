@@ -28,6 +28,9 @@ from content_gen.ports.image import (
     ImageOutput,
     ImagePort,
     ImageWorkerProtocolError,
+    ImageWorkerUnavailable,
+    MatteImageRequest,
+    SegmentImageRequest,
     UpscaleImageRequest,
 )
 from content_gen.ports.object_store import ObjectStorePort, ObjectWriterPort
@@ -192,6 +195,12 @@ class SovereignImageClient:
 
     async def generate(self, req: GenerateImageRequest) -> str:
         return self._submit(req)
+
+    async def segment(self, req: SegmentImageRequest) -> str:
+        raise ImageWorkerUnavailable("Segmentation is not available on this provider")
+
+    async def matte(self, req: MatteImageRequest) -> str:
+        raise ImageWorkerUnavailable("Segmentation is not available on this provider")
 
     async def upscale(self, req: UpscaleImageRequest) -> str:
         return self._submit(req)

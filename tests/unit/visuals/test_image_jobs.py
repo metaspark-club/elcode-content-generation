@@ -20,6 +20,9 @@ from content_gen.ports.image import (
     ImageOutput,
     ImagePort,
     ImageWorkerUnavailable,
+    MatteImageRequest,
+    SegmentImageRequest,
+    SubjectBox,
     UpscaleImageRequest,
 )
 
@@ -45,6 +48,12 @@ class ScriptedWorker:
     async def upscale(self, req: UpscaleImageRequest) -> str:
         return "j1"
 
+    async def segment(self, req: SegmentImageRequest) -> str:
+        raise AssertionError("Unexpected segmentation job")
+
+    async def matte(self, req: MatteImageRequest) -> str:
+        raise AssertionError("Unexpected matting job")
+
     async def job(self, job_id: str) -> ImageJob:
         return ImageJob("succeeded", self.outputs)
 
@@ -68,10 +77,19 @@ class ScriptedWorker:
         "wrong-prefix",
         "upscale-wrong-size",
         "derive-seeds",
+        # #95: departing consumers leave the shared mask job available for reuse.
+        "shared-segment-cancel",
+        "shared-segment-timeout",
+        "shared-matte-cancel",
+        "shared-matte-timeout",
     ],
 )
 def test_image_job_scenarios(row: str) -> None:
     """#73 / #25: bounded jobs, worker cancellation, request isolation and provenance."""
+    if row.startswith("shared-"):
+        _, kind, departure = row.split("-")
+        asyncio.run(_check_shared_mask_job(kind, departure))
+        return
     if row == "derive-seeds":
         seeds = derive_seeds("r1", 4)
         assert len(seeds) == len(set(seeds)) == 4
@@ -173,3 +191,50 @@ def test_image_job_scenarios(row: str) -> None:
             await invoke()
 
     asyncio.run(run())
+
+
+async def _check_shared_mask_job(kind: str, departure: str) -> None:
+    """#95: local cancellation or timeout leaves an idempotent mask job usable."""
+
+    fake = FakeImageWorker(ImageKnobs(steps_until_done=2))
+
+    async def checkpoint() -> None:
+        return None
+
+    async def no_wait(_seconds: float) -> None:
+        return None
+
+    source = await run_image_job(fake, _GENERATE, check_cancelled=checkpoint, sleep=no_wait)
+    source_key = source.outputs[0].s3_key
+    segment = SegmentImageRequest("shared-segment", source_key, SubjectBox(0, 0, 1, 1), "seg")
+    submit: SegmentImageRequest | MatteImageRequest = segment
+    if kind == "matte":
+        coarse = await run_image_job(fake, segment, check_cancelled=checkpoint, sleep=no_wait)
+        submit = MatteImageRequest("shared-matte", source_key, coarse.outputs[0].s3_key, "matte")
+        shared_job_id = await fake.matte(submit)
+    else:
+        shared_job_id = await fake.segment(segment)
+
+    cancelled = False
+
+    async def check_departed() -> None:
+        if cancelled:
+            raise OperationCancelled
+
+    async def depart(_seconds: float) -> None:
+        nonlocal cancelled
+        cancelled = True
+
+    with pytest.raises(OperationCancelled if departure == "cancel" else ImageJobTimeout):
+        await run_image_job(
+            fake,
+            submit,
+            check_cancelled=check_departed,
+            sleep=depart,
+            timeout_s=0.0 if departure == "timeout" else 120.0,
+        )
+    remaining = await run_image_job(fake, submit, check_cancelled=checkpoint, sleep=no_wait)
+    assert remaining.job_id == shared_job_id
+    (mask,) = remaining.outputs
+    assert mask.seed == 0
+    assert mask.s3_key.startswith(submit.output_prefix + "/")

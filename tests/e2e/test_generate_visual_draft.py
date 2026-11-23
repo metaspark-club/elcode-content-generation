@@ -2,13 +2,17 @@
 
 import json
 from dataclasses import dataclass
+from io import BytesIO
 from typing import Literal, cast
 
 import pytest
+from PIL import Image
 
 from content_gen.adapters.fakes import ApproxFontMetrics, FakeLLM, FakeVisionLLM, Reply
 from content_gen.pipelines.visuals.qa import check_design
 from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.ports.asset_locator import NoAssetLocator
+from content_gen.ports.image import MatteImageRequest, SegmentImageRequest, SubjectBox
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
@@ -18,11 +22,14 @@ from .caption_scripts import registries as shared_registries
 from .visual_scripts import (
     BLOOM_HEADLINE,
     BLOOM_LOGO,
+    CUTOUT_TEMPLATE,
     HEADLINE,
     LOGO,
+    MASK,
     NOPE,
     PHOTO,
     PHOTO_TEMPLATE,
+    SUBJECT_BOX,
     TEMPLATE,
     TONE,
     V0,
@@ -38,6 +45,7 @@ from .visual_scripts import (
     assets_reply,
     direction_reply,
     fixture_request,
+    locate_test_photo,
     passing_scores,
     poster_reply,
 )
@@ -58,6 +66,8 @@ class Row:
     fallback_warning: str | None = None
     score_count: int = 0
     asset_count: int = 0
+    cutout_case: str | None = None
+    cutout_warning: str | None = None
 
 
 ROWS = (
@@ -90,19 +100,93 @@ ROWS = (
     Row("cancel-mid-image", cancel=True),  # #78 / #73: stop the in-flight worker job.
     Row("bad-template", template=NOPE),  # #78 / #69: reject unknown IDs before running models.
     Row("second-brand", bloom=True, score_count=2, asset_count=3),  # #78 / AGENTS rule 4.
+    # #95: only usable, scoped subjects reach the worker and the editable design.
+    Row(
+        "cutout-layer-added",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=4,
+        cutout_case="generated",
+    ),
+    Row(
+        "cutout-cached-mask",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="cached",
+    ),
+    Row(
+        "cutout-consent-dropped",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="consent",
+        cutout_warning="cutout_dropped:Consent is not recorded.",
+    ),
+    Row(
+        "cutout-worker-down",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="worker_down",
+        cutout_warning="cutout_unavailable",
+    ),
+    Row(
+        "cutout-foreign-brand-dropped",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="foreign",
+        cutout_warning="cutout_dropped:photo_out_of_scope",
+    ),
+    Row(
+        "cutout-overlaps-text-dropped",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="overlap",
+        cutout_warning="cutout_dropped:subject_box_overlaps_text_or_logo",
+    ),
+    Row(
+        "cutout-no-source-key",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="no_key",
+        cutout_warning="cutout_unavailable:no_source_key",
+    ),
+    Row(
+        "cutout-foreign-cached-mask-dropped",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="foreign_mask",
+        cutout_warning="cutout_dropped:mask_out_of_scope",
+    ),
+    Row("cutout-solid-mode-blocked", mode="solid", template=CUTOUT_TEMPLATE, cutout_case="solid"),
+    Row(
+        "cutout-subject-outside-slot",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="outside_slot",
+        cutout_warning="cutout_dropped:subject_box_outside_slot",
+    ),
 )
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#78: test the actual operation result and visible side effects at fake ports."""
-    request = fixture_request("generate_visual_draft")
+    request = fixture_request(
+        "generate_visual_draft", "cutout" if row.cutout_case else "happy_path"
+    )
     data = cast(dict[str, object], request["input"])
     caption = cast(dict[str, object], data["approved_caption"])
     brief = cast(dict[str, object], data["brief"])
     snapshot = mapping(data["snapshot"])
     headline, logo = HEADLINE, LOGO
-    if row.name != "happy-generate":
+    if row.name != "happy-generate" and not row.cutout_case:
         data.update(
             template_preference=NOPE if row.template == NOPE else None,
             background_mode=row.mode,
@@ -117,6 +201,33 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             cta_id="cta_elcode_cta4",
             message_id="msg_elcode_m1",
         )
+    cutout_photo = PHOTO
+    photo: dict[str, object] = {}
+    if row.cutout_case:
+        data["background_mode"] = row.mode
+        photo = cast(
+            dict[str, object], records(mapping(snapshot["retrieval_candidates"])["photos"])[0]
+        )
+        if row.cutout_case in {"cached", "foreign_mask"}:
+            photo["mask_asset_id"] = MASK
+            if row.cutout_case == "foreign_mask":
+                photos = cast(
+                    list[dict[str, object]], mapping(snapshot["retrieval_candidates"])["photos"]
+                )
+                photos.append(
+                    {
+                        **photo,
+                        "brand_id": load_snapshot("bloom_bakery_full")["brand_id"],
+                        "asset_id": MASK,
+                    }
+                )
+                photos[-1].pop("mask_asset_id")
+        elif row.cutout_case == "consent":
+            photo["flags"] = ["consent_needed"]
+        elif row.cutout_case == "foreign":
+            foreign = load_snapshot("bloom_bakery_full")
+            photo.update(brand_id=foreign["brand_id"], asset_id="asset_bloom_foreign_photo")
+            cutout_photo = str(photo["asset_id"])
     if row.bloom:
         headline, logo = BLOOM_HEADLINE, BLOOM_LOGO
         caption.update(
@@ -134,14 +245,40 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         for angle in cast(list[dict[str, object]], brief["angles"]):
             angle["allowed_fact_ids"] = ["fact_bloom_007"] if angle["id"] == "A1" else []
 
+    selector_snapshot = snapshot
+    if row.cutout_case in {"foreign", "foreign_mask"}:
+        selector_snapshot = {
+            "retrieval_candidates": {"photos": [photo] if row.cutout_case == "foreign_mask" else []}
+        }
+    subject_box = SUBJECT_BOX
+    if row.cutout_case == "overlap":
+        subject_box = {**SUBJECT_BOX, "y": 0.12}
+    elif row.cutout_case == "outside_slot":
+        subject_box = {"x": 0.01, "y": 0.01, "w": 0.03, "h": 0.03}
+
     model = FakeLLM(
         {}
         if row.template == NOPE
         else {
             V0: [poster_reply(headline)],
-            V1: [direction_reply(row.template, snapshot, bloom=row.bloom)]
+            V1: [
+                direction_reply(
+                    row.template,
+                    snapshot,
+                    bloom=row.bloom,
+                    cutout=cutout_photo if row.cutout_case else None,
+                    subject_box=subject_box,
+                )
+            ]
             * (2 if row.reject_rounds else 1),
-            V2: [assets_reply(snapshot, logo, row.hero)],
+            V2: [
+                assets_reply(
+                    selector_snapshot,
+                    logo,
+                    row.hero,
+                    cutout=cutout_photo if row.cutout_case else None,
+                )
+            ],
         }
     )
     vision_script: dict[str, list[Reply]] = {}
@@ -151,8 +288,17 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         description = "Folded linen" if row.bloom else "Folded paper modules"
         vision_script[V4] = [Reply.json({"alt_text": f'{description} with the text "{headline}"'})]
     vision = FakeVisionLLM(vision_script)
-    worker = VisualWorker(reject_rounds=row.reject_rounds, fail=row.fail)
-    result = VisualHarness(model, vision, worker).submit(
+    worker = VisualWorker(
+        reject_rounds=row.reject_rounds,
+        fail=row.fail,
+        segment_fail=row.cutout_case == "worker_down",
+    )
+    locator = (
+        locate_test_photo(worker, str(snapshot["brand_id"]))
+        if row.cutout_case not in {None, "cached", "no_key"}
+        else NoAssetLocator()
+    )
+    result = VisualHarness(model, vision, worker, locator).submit(
         request,
         registries,
         cancel=row.cancel,
@@ -163,12 +309,14 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         assert_error(result, "cancelled", status="cancelled")
         assert worker.cancelled
         return
-    if row.template == NOPE:
+    if row.template == NOPE or row.cutout_case == "solid":
         assert_error(result, "invalid_request")
         assert not model.calls
         assert not vision.calls
+        assert not worker.requests
         return
 
+    assert "output" in result, result
     output = mapping(result["output"])
     document = mapping(output["design_document"])
     layers = records(document["layers"])
@@ -186,13 +334,62 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     assert mapping(result["provenance"])["seeds"] == list(dict.fromkeys(a["seed"] for a in assets))
     assert_generated_assets(assets, worker)
     if row.asset_count > row.score_count:
-        assert_generated_background(assets[-1], first, worker)
+        assert_generated_background(assets[row.score_count], first, worker)
     elif row.hero:
         assert first["type"] == "image"
         assert mapping(first["props"])["asset_id"] == row.hero
     else:
         assert first["type"] == "shape"
         assert mapping(first["props"])["fill"] == TONE
+    if row.cutout_case:
+        mask_jobs = [
+            req
+            for req in worker.requests
+            if isinstance(req, SegmentImageRequest | MatteImageRequest)
+        ]
+        if row.cutout_warning:
+            assert row.cutout_warning in cast(list[str], output["warnings"])
+            assert all(layer["role"] != "cutout" for layer in layers)
+            assert [type(req) for req in mask_jobs] == (
+                [SegmentImageRequest] if row.cutout_case == "worker_down" else []
+            )
+            if row.cutout_case == "foreign":
+                assert cutout_photo not in json.dumps(output)
+            if row.cutout_case == "foreign_mask":
+                assert MASK not in json.dumps(output)
+            if row.cutout_case == "overlap":
+                assert sum(call.call.prompt_ref.startswith(f"{V1}@") for call in model.calls) == 1
+        else:
+            cutout = layers[1]
+            assert [layer["role"] for layer in layers[:3]] == ["background", "cutout", "scrim"]
+            props = mapping(cutout["props"])
+            assert (props["asset_id"], props["fit"], props["opacity"]) == (PHOTO, "contain", 1)
+            assert props["alt"] == photo["description"]
+            assert len(str(props["alt"]).split()) <= 25
+            if row.cutout_case == "cached":
+                assert not mask_jobs
+                assert props["mask_asset_id"] == MASK
+            else:
+                assert [type(req) for req in mask_jobs] == [SegmentImageRequest, MatteImageRequest]
+                segment, matte = mask_jobs
+                assert isinstance(segment, SegmentImageRequest)
+                assert isinstance(matte, MatteImageRequest)
+                assert segment.box == SubjectBox(0, 0, 1, 1)
+                # #95: the fixture photo revision has a stable key across layouts and posts.
+                digest = "f77c106a95f0aeb7402c322ff76bb75be34b53d58188a840ef574e90c46cfe13"
+                prefix = f"generated/{snapshot['brand_id']}/cutouts/{digest}"
+                assert segment.request_id == f"{digest}:segment"
+                assert matte.request_id == f"{digest}:matte"
+                assert segment.output_prefix == f"{prefix}/segment"
+                assert matte.output_prefix == f"{prefix}/matte"
+                mask = assets[-1]
+                assert props["mask_asset_id"] == mask["asset_id"]
+                assert mask["seed"] == 0
+                with Image.open(BytesIO(worker.read(str(mask["s3_key"])))) as image:
+                    assert image.mode == "L"
+                    assert image.size == (80, 100)
+                    assert image.getpixel((40, 50)) == 255
+                    assert image.getpixel((0, 0)) == 255
     if row.fallback_warning:
         assert row.fallback_warning in cast(list[str], output["warnings"])
     if row.mode != "generate":

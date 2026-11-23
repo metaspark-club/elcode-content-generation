@@ -28,6 +28,7 @@ from content_gen.operations.visual_operations import (
 from content_gen.pipelines.clarify import ModelDeps, make_clarify_pipeline
 from content_gen.pipelines.rewrite_field import RewriteDeps, make_rewrite_caption_field_pipeline
 from content_gen.pipelines.visuals.state import VisualGraphDeps
+from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
 from content_gen.ports.image import ImageJob
 from content_gen.ports.model import ModelPort, VisionModelPort
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
@@ -134,6 +135,7 @@ def build_live_pipelines(
     env: Mapping[str, str],
     workdir: Path,
     image: ImageModelConfig | None,
+    asset_locator: AssetLocatorPort | None = None,
     client: httpx.AsyncClient | None = None,
     wrap_model: Callable[[ModelPort], ModelPort] | None = None,
     wrap_vision: Callable[[VisionModelPort], VisionModelPort] | None = None,
@@ -175,6 +177,7 @@ def build_live_pipelines(
         store=store,
         ocr=FakeOcr(),
         metrics=ApproxFontMetrics(),
+        asset_locator=NoAssetLocator() if asset_locator is None else asset_locator,
         prompts=prompts,
         models=registry,
     )

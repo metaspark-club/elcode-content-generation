@@ -40,6 +40,63 @@ class UpscaleImageRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class SubjectBox:
+    """A nonempty rectangle in fractions of the full source photo."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+
+    def __post_init__(self) -> None:
+        if not (
+            0 <= self.x < 1
+            and self.w > 0
+            and self.x + self.w <= 1
+            and 0 <= self.y < 1
+            and self.h > 0
+            and self.y + self.h <= 1
+        ):
+            raise ValueError("Subject box must be nonempty and inside the source photo")
+
+
+@dataclass(frozen=True, slots=True)
+class SegmentImageRequest:
+    request_id: str
+    source_key: str
+    box: SubjectBox
+    output_prefix: str
+
+    def __post_init__(self) -> None:
+        if not all(
+            value.strip() for value in (self.request_id, self.source_key, self.output_prefix)
+        ):
+            raise ValueError("Segment request ID, source key and output prefix must be nonempty")
+
+
+@dataclass(frozen=True, slots=True)
+class MatteImageRequest:
+    request_id: str
+    source_key: str
+    mask_key: str
+    output_prefix: str
+
+    def __post_init__(self) -> None:
+        if not all(
+            value.strip()
+            for value in (self.request_id, self.source_key, self.mask_key, self.output_prefix)
+        ):
+            raise ValueError(
+                "Matte request ID, source and mask keys and output prefix must be nonempty"
+            )
+
+
+type ImageRequest = (
+    GenerateImageRequest | UpscaleImageRequest | SegmentImageRequest | MatteImageRequest
+)
+
+
+@dataclass(frozen=True, slots=True)
 class ImageOutput:
     seed: int
     s3_key: str
@@ -79,5 +136,7 @@ class ImagePort(Protocol):
 
     async def generate(self, req: GenerateImageRequest) -> str: ...
     async def upscale(self, req: UpscaleImageRequest) -> str: ...
+    async def segment(self, req: SegmentImageRequest) -> str: ...
+    async def matte(self, req: MatteImageRequest) -> str: ...
     async def job(self, job_id: str) -> ImageJob: ...
     async def cancel(self, job_id: str) -> None: ...

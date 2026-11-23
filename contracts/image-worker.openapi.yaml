@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >-
     draft, to be confirmed with the infra owner. Decision #25: asynchronous
-    generation and upscaling, idempotent on request_id. Outputs are written to
+    generation, upscaling, segmentation and matting, idempotent on request_id. Outputs are written to
     object storage under output_prefix; image bytes never travel through the
     Content Generation service.
 paths:
@@ -33,6 +33,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpscaleImageRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+  /v1/images/segment:
+    post:
+      operationId: segmentImage
+      description: >-
+        Submit a stored photo with an optional region of the source photo
+        (default full frame). On success the job has one single-channel PNG
+        subject mask with seed 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SegmentImageRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '409':
+          $ref: '#/components/responses/IdempotencyConflict'
+  /v1/images/matte:
+    post:
+      operationId: matteImage
+      description: >-
+        Refine a stored subject mask against the source photo. On success the
+        job has one grayscale (L) PNG alpha mask with seed 0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatteImageRequest'
       responses:
         '202':
           $ref: '#/components/responses/JobAccepted'
@@ -142,6 +177,63 @@ components:
         output_prefix:
           type: string
           description: Object-storage prefix for the job outputs.
+    SegmentImageRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, source_key, output_prefix]
+      properties:
+        request_id:
+          type: string
+          minLength: 1
+        source_key:
+          type: string
+          minLength: 1
+        box:
+          $ref: '#/components/schemas/SubjectBox'
+          description: Optional region of the source photo. Defaults to the full frame.
+          default: {x: 0, y: 0, w: 1, h: 1}
+        output_prefix:
+          type: string
+          minLength: 1
+    SubjectBox:
+      description: Fractions of the full photo. x + w and y + h must each be at most 1.
+      type: object
+      additionalProperties: false
+      required: [x, y, w, h]
+      properties:
+        x:
+          type: number
+          minimum: 0
+          exclusiveMaximum: 1
+        y:
+          type: number
+          minimum: 0
+          exclusiveMaximum: 1
+        w:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+        h:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1
+    MatteImageRequest:
+      type: object
+      additionalProperties: false
+      required: [request_id, source_key, mask_key, output_prefix]
+      properties:
+        request_id:
+          type: string
+          minLength: 1
+        source_key:
+          type: string
+          minLength: 1
+        mask_key:
+          type: string
+          minLength: 1
+        output_prefix:
+          type: string
+          minLength: 1
     ImageJob:
       type: object
       additionalProperties: false

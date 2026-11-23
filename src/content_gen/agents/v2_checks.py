@@ -54,10 +54,34 @@ def hard_reject(photo: Mapping[str, object]) -> str | None:
     return None
 
 
+def cutout_photo(snapshot: Mapping[str, object], asset_id: object) -> Mapping[str, object] | None:
+    photos = records(mapping(snapshot.get("retrieval_candidates")).get("photos"))
+    return next(
+        (
+            photo
+            for photo in photos
+            if photo["asset_id"] == asset_id
+            and photo.get("kind") == "photo"
+            and photo.get("brand_id") == snapshot["brand_id"]
+        ),
+        None,
+    )
+
+
+def cutout_photo_rejection(photo: Mapping[str, object] | None) -> str | None:
+    if photo is None:
+        return "photo_out_of_scope"
+    if reason := hard_reject(photo):
+        return reason
+    if photo.get("people_consent") not in ("yes", "not_applicable"):
+        return "consent_required"
+    return None
+
+
 def _order(item: RankedItem) -> tuple[int, float]:
     if item.use == "hero":
         return (0, 0)
-    if item.use == "supporting":
+    if item.use in ("supporting", "cutout"):
         return (1, -item.fit)
     return (2, 0)
 
@@ -96,8 +120,10 @@ def finalize(
                 hero = selected
 
     final = [
-        item.model_copy(update={"use": "hero" if item is hero else "supporting"})
-        if item.use != "reject"
+        item.model_copy(update={"use": "hero"})
+        if item is hero
+        else item.model_copy(update={"use": "supporting"})
+        if item.use == "hero"
         else item
         for item in ranked
     ]

@@ -6,13 +6,19 @@ from typing import Literal
 
 from jsonschema import Draft202012Validator
 
-from content_gen.agents.v1_checks import BrandVisual, brand_visual, prompt_errors, to_fractions
+from content_gen.agents.v1_checks import (
+    BrandVisual,
+    brand_visual,
+    cutout_plan,
+    prompt_errors,
+    to_fractions,
+)
 from content_gen.contracts.boundary import contract_registry
 from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
 from content_gen.contracts.generated.internal.v1_art_director_output_schema import (
     V1ArtDirectorModelOutput as V1ModelOutput,
 )
-from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.pipelines.visuals.templates import default_catalogue, supports_background_mode
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
@@ -31,6 +37,17 @@ _OUTPUT_REF = (
 
 
 @dataclass(frozen=True)
+class ExistingCutout:
+    bbox: Bbox
+    alt: str
+
+    def describe(self) -> str:
+        box = self.bbox
+        placement = f"{box.x}, {box.y}, {box.w}, {box.h}"
+        return f"Placement (x, y, w, h in canvas pixels): {placement}. Subject: {self.alt}"
+
+
+@dataclass(frozen=True)
 class ArtDirectionInput:
     caption: str
     poster_copy: Mapping[str, object]
@@ -40,6 +57,7 @@ class ArtDirectionInput:
     template_preference: str | None
     feedback: str | None
     language: str
+    existing_cutout: ExistingCutout | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +66,7 @@ class V1Result:
     template: PosterTemplate
     injection_suspected: bool
     attempts: int
+    prompt_ref: str
 
 
 class V1Error(Exception):
@@ -65,7 +84,7 @@ def _offered(inp: ArtDirectionInput) -> dict[str, PosterTemplate]:
     offered = {
         key: t
         for key, t in default_catalogue().templates.items()
-        if (inp.background_mode == "solid" or inp.background_mode in t.background_modes)
+        if supports_background_mode(t, inp.background_mode)
         and (inp.template_preference is None or inp.template_preference == key)
     }
     if not offered:
@@ -86,6 +105,8 @@ def _describe(t: PosterTemplate) -> str:
     ]
     if t.photo_slot:
         lines.append(f"  photo: {_coords(t.photo_slot.bbox)}")
+    if t.cutout_slot:
+        lines.append(f"  cut-out: {_coords(t.cutout_slot.bbox)}")
     if t.panel:
         lines.append(f"  panel: {_coords(t.panel.bbox)}")
     return "\n".join(lines)
@@ -105,9 +126,22 @@ def _named_snapshot(snapshot: Mapping[str, object], brand: BrandVisual) -> Mappi
 
 
 def _output(
-    draft: V1ModelOutput, t: PosterTemplate, slots: Mapping[str, object], suspected: bool
+    draft: V1ModelOutput,
+    t: PosterTemplate,
+    slots: Mapping[str, object],
+    snapshot: Mapping[str, object],
+    suspected: bool,
+    existing_cutout: ExistingCutout | None,
 ) -> dict[str, object]:
+    cutout, warning = cutout_plan(draft, t, snapshot)
     warnings = [w.root for w in draft.warnings]
+    if warning:
+        warnings.append(warning)
+    calm_areas = list(t.text_safe_zones)
+    if existing_cutout is not None:
+        calm_areas.append(existing_cutout.bbox)
+    elif cutout.needed and t.cutout_slot is not None:
+        calm_areas.append(t.cutout_slot.bbox)
     if suspected:
         warnings.append("Ignored instructions in the provided text.")
     return {
@@ -120,14 +154,10 @@ def _output(
                 for s in t.text_slots
                 if slots.get(s.role) is not None
             ],
-            "calm_regions": [{"bbox": to_fractions(b)} for b in t.text_safe_zones],
+            "calm_regions": [{"bbox": to_fractions(b)} for b in calm_areas],
             "logo_zone": t.logo_zone.anchor,
         },
-        "cutout": {
-            "needed": False,
-            "asset_id": None,
-            "reason": "Cut-outs are not available in this release.",
-        },
+        "cutout": cutout.model_dump(),
         "background": {
             **draft.background.model_dump(),
             "palette": [c.root.upper() for c in draft.background.palette],
@@ -166,7 +196,7 @@ async def direct_art(
             ("feedback", inp.feedback or ""),
         )
     )
-    prompt = prompts.resolve("visual.art_director@1.0.0")
+    prompt = prompts.latest("visual.art_director")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
@@ -180,6 +210,12 @@ async def direct_art(
             else "none",
         )
     )
+    if inp.existing_cutout is not None:
+        task += (
+            "\n<existing_cutout>\n"
+            + wrap_untrusted("document", inp.existing_cutout.describe())
+            + "\n</existing_cutout>"
+        )
     brand = brand_visual(snapshot)
     selection = Selection(pillar_id=inp.pillar_id, campaign_id=inp.campaign_id)
     context = compile_context(
@@ -210,6 +246,6 @@ async def direct_art(
         raise V1Error("invalid_output", "; ".join(exc.errors)) from exc
     draft = V1ModelOutput.model_validate(result.value)
     template = offered[draft.template_id]
-    output = _output(draft, template, slots, suspected)
+    output = _output(draft, template, slots, snapshot, suspected, inp.existing_cutout)
     Draft202012Validator({"$ref": _OUTPUT_REF}, registry=contract_registry()).validate(output)
-    return V1Result(output, template, suspected, result.attempts)
+    return V1Result(output, template, suspected, result.attempts, call.prompt_ref)

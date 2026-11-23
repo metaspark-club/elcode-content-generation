@@ -37,6 +37,7 @@ from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.provenance import PostgresProvenanceSink
+from content_gen.ports.asset_locator import NoAssetLocator
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
 from content_gen.wiring import (
     ImageModelConfig,
@@ -126,7 +127,11 @@ def create_app(
         try:
             if models is not None:
                 live = build_live_pipelines(
-                    models, env=os.environ, workdir=settings.objects_dir.parent, image=image
+                    models,
+                    env=os.environ,
+                    workdir=settings.objects_dir.parent,
+                    image=image,
+                    asset_locator=NoAssetLocator(),
                 )
 
             operation_store = store

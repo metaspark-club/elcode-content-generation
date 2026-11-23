@@ -4,12 +4,13 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import cast
 
-from content_gen.agents.v1_art_director import ArtDirectionInput
+from content_gen.agents.v1_art_director import ArtDirectionInput, ExistingCutout
+from content_gen.contracts.generated.internal.poster_template_schema import Bbox
 from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .background import art_direction, generate_background
 from .composer import GeneratedBackground
-from .design import existing_library_assets_in_scope
+from .design import existing_library_assets_in_scope, retain_eligible_cutouts
 from .qa import check_design
 from .state import RegenerateRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
 from .templates import TemplateNotFound, default_catalogue
@@ -47,7 +48,7 @@ def _rebuild_copy(layers: list[Mapping[str, object]]) -> tuple[str, dict[str, ob
 
 
 def _replace_layer(
-    request: RegenerateRequest,
+    document: Mapping[str, object],
     layers: list[Mapping[str, object]],
     canvas: Mapping[str, object],
     background: GeneratedBackground,
@@ -68,7 +69,7 @@ def _replace_layer(
             "bundle_version": bundle_version,
         },
     }
-    edited = {**request.document, "layers": [replacement, *deepcopy(layers[1:])]}
+    edited = {**document, "layers": [replacement, *deepcopy(layers[1:])]}
     if records(edited["layers"])[1:] != layers[1:]:
         raise VisualOutputError("Background replacement changed a non-background layer")
     return edited
@@ -89,7 +90,17 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         raise VisualInputError("Design requires a first background layer and unique layer IDs")
     if not existing_library_assets_in_scope(layers, run.snapshot):
         raise VisualInputError("Design asset is outside the snapshot scope")
+    layers, warnings = retain_eligible_cutouts(layers, run.snapshot)
     caption, poster = _rebuild_copy(layers)
+    cutout = next((layer for layer in layers if layer["role"] == "cutout"), None)
+    existing_cutout = (
+        ExistingCutout(
+            Bbox.model_validate(cutout["bbox"]),
+            " ".join(str(mapping(cutout["props"]).get("alt", "Brand photo")).split()[:25]),
+        )
+        if cutout is not None
+        else None
+    )
     inp = ArtDirectionInput(
         caption,
         poster,
@@ -99,18 +110,19 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         template.template_id,
         request.constraint,
         request.language,
+        existing_cutout=existing_cutout,
     )
     bg = await generate_background(run, inp, await art_direction(run, inp))
 
     await run.stage("compose")
-    document = dict(request.document)
+    document = {**request.document, "layers": layers}
     if isinstance(bg.choice, GeneratedBackground):
         document = _replace_layer(
-            request, layers, canvas, bg.choice, run.snapshot["package_version"]
+            document, layers, canvas, bg.choice, run.snapshot["package_version"]
         )
     await run.stage("qa")
     direction = bg.direction.output
-    warnings = strings(direction["warnings"])
+    warnings.extend(strings(direction["warnings"]))
     if bg.fallback_used:
         warnings.append("A new background could not be generated; the current background was kept.")
     else:

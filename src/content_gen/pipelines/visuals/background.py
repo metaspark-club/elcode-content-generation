@@ -10,7 +10,6 @@ from content_gen.agents.v3_vision_critic import CritiqueInput, SeedVerdict, crit
 from content_gen.ports.image import (
     GenerateImageRequest,
     ImageOutput,
-    ImageWorkerError,
     UpscaleImageRequest,
 )
 from content_gen.ports.model import ImageInput
@@ -18,23 +17,8 @@ from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .composer import BackgroundChoice, GeneratedBackground, PhotoBackground, SolidBackground
 from .design import asset_id, generated_prefix
-from .image_jobs import ImageJobFailed, ImageJobTimeout, derive_seeds, run_image_job
+from .image_jobs import IMAGE_JOB_FAILURES, asset_receipt, derive_seeds
 from .state import BackgroundMode, VisualOutputError, VisualRun
-
-ART_PROMPT = "visual.art_director@1.0.0"
-_IMAGE_FAILURES = (ImageJobFailed, ImageJobTimeout, ImageWorkerError)
-
-
-def _receipt(image: ImageOutput) -> dict[str, object]:
-    return {
-        "asset_id": asset_id(image.s3_key),
-        "s3_key": image.s3_key,
-        "seed": image.seed,
-        "model": image.model,
-        "model_version": image.model_version,
-        "width": image.width,
-        "height": image.height,
-    }
 
 
 @dataclass(frozen=True)
@@ -60,9 +44,9 @@ class BackgroundResult:
         return ImageInput(asset_id(self.final.s3_key), self.final.s3_key)
 
     def assets_for(self, document: Mapping[str, object]) -> list[dict[str, object]]:
-        assets = [_receipt(image) for image, _ in self.scored]
+        assets = [asset_receipt(image) for image, _ in self.scored]
         if self.final is not None:
-            assets.append(_receipt(self.final))
+            assets.append(asset_receipt(self.final))
         ids = {entry["asset_id"] for entry in assets}
         if len(ids) != len(assets) or any(s["asset_id"] not in ids for s in self.vision_scores):
             raise VisualOutputError("Generated assets do not cover the scored backgrounds")
@@ -119,22 +103,6 @@ async def _judge(
     return result.verdicts[0]
 
 
-async def _image_job(
-    run: VisualRun, request: GenerateImageRequest | UpscaleImageRequest
-) -> tuple[ImageOutput, ...]:
-    deps = run.deps
-    return (
-        await run_image_job(
-            deps.image,
-            request,
-            check_cancelled=run.checkpoint,
-            timeout_s=deps.image_timeout_s,
-            poll_interval_s=deps.poll_interval_s,
-            sleep=deps.sleep,
-        )
-    ).outputs
-
-
 async def generate_background(
     run: VisualRun, inp: ArtDirectionInput, direction: V1Result
 ) -> BackgroundResult:
@@ -146,8 +114,7 @@ async def generate_background(
         request_id = f"{run.operation_id}:{suffix}"
         plan = mapping(direction.output["background"])
         try:
-            outputs = await _image_job(
-                run,
+            outputs = await run.image_job(
                 GenerateImageRequest(
                     request_id=request_id,
                     prompt=str(plan["prompt"]),
@@ -156,7 +123,7 @@ async def generate_background(
                     output_prefix=f"{prefix}/{suffix}",
                 ),
             )
-        except _IMAGE_FAILURES:
+        except IMAGE_JOB_FAILURES:
             break
 
         await run.stage("vision_critic")
@@ -169,21 +136,20 @@ async def generate_background(
         if best is not None:
             await run.stage("image_generation")
             try:
-                (final,) = await _image_job(
-                    run,
+                (final,) = await run.image_job(
                     UpscaleImageRequest(
                         request_id=f"{run.operation_id}:upscale",
                         source_key=best.s3_key,
                         output_prefix=f"{prefix}/final",
                     ),
                 )
-            except _IMAGE_FAILURES:
+            except IMAGE_JOB_FAILURES:
                 break
             # Upscaling introduces no new generation seed (workers may report 0).
             final = replace(final, seed=best.seed)
-            run.ctx.provenance.record_image("image", ART_PROMPT, final.model, final.seed)
+            run.ctx.provenance.record_image("image", direction.prompt_ref, final.model, final.seed)
             choice = GeneratedBackground(
-                asset_id(final.s3_key), final.model, final.seed, ART_PROMPT
+                asset_id(final.s3_key), final.model, final.seed, direction.prompt_ref
             )
             return BackgroundResult(direction, choice, scored=tuple(scored), final=final)
 
@@ -194,6 +160,22 @@ async def generate_background(
             revised = await art_direction(run, replace(inp, feedback=feedback))
             direction = replace(
                 revised,
+                output={
+                    **revised.output,
+                    "cutout": direction.output["cutout"],
+                    "warnings": [
+                        *(
+                            warning
+                            for warning in strings(direction.output["warnings"])
+                            if warning.startswith("cutout_dropped:")
+                        ),
+                        *(
+                            warning
+                            for warning in strings(revised.output["warnings"])
+                            if not warning.startswith("cutout_dropped:")
+                        ),
+                    ],
+                },
                 injection_suspected=direction.injection_suspected or revised.injection_suspected,
             )
 
