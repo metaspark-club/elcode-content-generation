@@ -1,12 +1,9 @@
 """Run R1 as a single cancellable stage and return a contract-validated proposal."""
 
-from collections.abc import Mapping
-from typing import Literal, cast
-
 from content_gen.agents.r1_feedback import FeedbackInput, R1Error, interpret_feedback
 from content_gen.pipelines.clarify import ModelDeps
 from content_gen.ports.model import ModelError
-from content_gen.prompts.blocks.core import mapping, records
+from content_gen.prompts.blocks.core import mapping
 from content_gen.prompts.untrusted import detect_instructions
 
 from .models import ErrorCode, OperationRecord, TerminalOutcome, failed
@@ -18,19 +15,6 @@ _STAGE = "feedback_interpreter"
 
 
 FeedbackDeps = ModelDeps
-
-
-def _input(data: Mapping[str, object]) -> FeedbackInput:
-    # The API validated the stored request; keep the layer and diff rows as given.
-    return FeedbackInput(
-        comment=str(data["comment"]),
-        gate=cast(Literal["caption", "canvas"], data["gate"]),
-        remember_ticked=cast(bool, data["remember_ticked"]),
-        design_summary=tuple(records(data["design_summary"])),
-        recent_diff=tuple(records(data["recent_diff"])),
-        caption=str(data["caption"]),
-        language=str(data["language"]),
-    )
 
 
 def _warnings(inp: FeedbackInput) -> tuple[str, ...]:
@@ -52,7 +36,7 @@ def make_interpret_feedback_pipeline(deps: FeedbackDeps) -> Pipeline:
         await ctx.stage(_STAGE, 1, 1)
         try:
             snapshot = load_pinned_snapshot(record.request)
-            inp = _input(mapping(record.request["input"]))
+            inp = FeedbackInput.from_request(mapping(record.request["input"]))
             findings = _warnings(inp)
             proposal = await deps.call(
                 ctx,

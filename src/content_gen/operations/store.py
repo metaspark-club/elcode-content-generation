@@ -13,7 +13,7 @@ from content_gen.operations.models import (
     TerminalOutcome,
     utc_now,
 )
-from content_gen.operations.outcome import finalize
+from content_gen.operations.outcome import finalize, invalidate_output, repair_invalid_success
 
 
 # The public exception name is required by the OperationStore interface (#37).
@@ -43,19 +43,48 @@ class OperationStore(Protocol):
         """Persist state, atomically honoring cancellation before a terminal commit."""
         ...
 
+    async def repair_invalid_result(self, operation_id: str) -> OperationRecord | None:
+        """Recheck and repair a previously stored inconsistent v2 success atomically."""
+        ...
+
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         """Return (record, accepted); queued work is finalized atomically."""
         ...
 
 
-def finalize_cancellation(record: OperationRecord) -> None:
+def finalize_cancellation(record: OperationRecord, outcome: TerminalOutcome | None = None) -> None:
     """Preserve incoming provenance when the stored cancel flag wins a commit."""
     finalize(
         record,
-        TerminalOutcome(
-            "cancelled", provenance=record.outcome.provenance if record.outcome else {}
-        ),
+        TerminalOutcome("cancelled", provenance=deepcopy(outcome.provenance) if outcome else {}),
     )
+
+
+def prepare_update(existing: OperationRecord, incoming: OperationRecord) -> OperationRecord | None:
+    """Merge a worker update with the submission and cancellation under the store lock."""
+    if existing.status in TERMINAL_STATUSES:
+        return None
+    if existing.cancel_requested:
+        if incoming.status not in TERMINAL_STATUSES:
+            return None
+        cancelled = deepcopy(existing)
+        finalize_cancellation(cancelled, incoming.outcome)
+        return cancelled
+    updated = replace(
+        deepcopy(incoming),
+        request_id=existing.request_id,
+        input_hash=existing.input_hash,
+        operation_type=existing.operation_type,
+        brand_id=existing.brand_id,
+        request=existing.request,
+        created_at=existing.created_at,
+    )
+    if updated.status in TERMINAL_STATUSES:
+        if updated.outcome is None or updated.outcome.state != updated.status:
+            invalidate_output(updated)
+        else:
+            finalize(updated, updated.outcome)
+    return updated
 
 
 class InMemoryOperationStore:
@@ -119,25 +148,19 @@ class InMemoryOperationStore:
 
     async def update(self, record: OperationRecord) -> None:
         async with self._lock:
-            existing = self._records[record.operation_id]
-            if existing.status == "cancelled" or (
-                existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
-            ):
-                return
-            updated = replace(
-                deepcopy(record),
-                request_id=existing.request_id,
-                input_hash=existing.input_hash,
-                operation_type=existing.operation_type,
-                brand_id=existing.brand_id,
-                request=existing.request,
-                created_at=existing.created_at,
-                cancel_requested=record.cancel_requested or existing.cancel_requested,
-            )
-            if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                finalize_cancellation(updated)
-            updated.updated_at = utc_now()
-            self._records[record.operation_id] = updated
+            updated = prepare_update(self._records[record.operation_id], record)
+            if updated is not None:
+                updated.updated_at = utc_now()
+                self._records[record.operation_id] = updated
+
+    async def repair_invalid_result(self, operation_id: str) -> OperationRecord | None:
+        async with self._lock:
+            record = self._records.get(operation_id)
+            if record is None or record.request.get("schema_version") != 2:
+                return None
+            if repair_invalid_success(record):
+                record.updated_at = utc_now()
+            return deepcopy(record)
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         async with self._lock:

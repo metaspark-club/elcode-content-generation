@@ -3,7 +3,6 @@
 import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import replace
 from datetime import datetime
 from typing import Self, cast
 from uuid import UUID, uuid4
@@ -20,7 +19,8 @@ from content_gen.operations.models import (
     TerminalStatus,
     utc_now,
 )
-from content_gen.operations.store import IdempotencyConflict, finalize_cancellation
+from content_gen.operations.outcome import repair_invalid_success
+from content_gen.operations.store import IdempotencyConflict, finalize_cancellation, prepare_update
 from content_gen.persistence.tables import operation_results, operations
 
 _RECORDS = select(operations, operation_results.c.result, operation_results.c.error).select_from(
@@ -55,7 +55,7 @@ def _state_values(record: OperationRecord) -> dict[str, object]:
 
 def _to_record(row: RowMapping) -> OperationRecord:
     status = cast(OperationStatus, row["status"])
-    stored = cast(dict[str, object] | None, row["result"]) or {}
+    stored = row["result"] if isinstance(row["result"], dict) else {}
     outcome = None
     if status in TERMINAL_STATUSES:
         outcome = TerminalOutcome(
@@ -241,24 +241,24 @@ class PostgresOperationStore:
             )
             if existing is None:
                 raise KeyError(record.operation_id)
-            if existing.status == "cancelled" or (
-                existing.status in TERMINAL_STATUSES and record.status not in TERMINAL_STATUSES
-            ):
-                return
-            # Keep the original submission identity.
-            updated = replace(
-                deepcopy(record),
-                request_id=existing.request_id,
-                input_hash=existing.input_hash,
-                operation_type=existing.operation_type,
-                brand_id=existing.brand_id,
-                request=existing.request,
-                created_at=existing.created_at,
-                cancel_requested=record.cancel_requested or existing.cancel_requested,
+            updated = prepare_update(existing, record)
+            if updated is not None:
+                _write(conn, operation_id, updated)
+
+    async def repair_invalid_result(self, operation_id: str) -> OperationRecord | None:
+        key = _parse_operation_id(operation_id)
+        if key is None:
+            return None
+        return await asyncio.to_thread(self._repair_invalid_result, key)
+
+    def _repair_invalid_result(self, operation_id: UUID) -> OperationRecord | None:
+        with self._engine.begin() as conn:
+            record = _read(
+                conn, (operations.c.operation_id == operation_id) & _CURRENT_REQUEST, lock=True
             )
-            if existing.cancel_requested and updated.status in TERMINAL_STATUSES:
-                finalize_cancellation(updated)
-            _write(conn, operation_id, updated)
+            if record is not None and repair_invalid_success(record):
+                _write(conn, operation_id, record)
+            return record
 
     async def request_cancel(self, operation_id: str) -> tuple[OperationRecord | None, bool]:
         key = _parse_operation_id(operation_id)

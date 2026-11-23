@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic
@@ -89,6 +90,16 @@ class StoppedExecutor:
         """Accept scheduling without ever executing the pipeline."""
 
 
+class ObservedExecutor:
+    def __init__(self, executor: Executor, scheduled: list[str]) -> None:
+        self.executor = executor
+        self.scheduled = scheduled
+
+    def schedule(self, operation_id: str) -> None:
+        self.scheduled.append(operation_id)
+        self.executor.schedule(operation_id)
+
+
 @pytest.mark.parametrize(
     ("operation", "field", "text", "status"),
     [
@@ -136,25 +147,31 @@ def test_submit_hidden_characters(operation: str, field: str, text: str, status:
         data[field] = text
 
     store = InMemoryOperationStore()
+    corrected = request_fixture(
+        operation, "low_voice_confidence" if field == "fact" else "happy_path"
+    )
+    scheduled: list[str] = []
     with TestClient(
         create_app(
             settings=AUTH_SETTINGS,
             store=store,
-            executor_factory=lambda store, tasks: StoppedExecutor(),
+            executor_factory=lambda store, tasks: ObservedExecutor(StoppedExecutor(), scheduled),
         ),
         headers=AUTH_HEADERS,
     ) as client:
         response = client.post("/v1/operations", json=payload)
-        unfinished = asyncio.run(store.list_unfinished())
         assert response.status_code == status, response.text
         if status == 422:
             assert response.json()["code"] == "invalid_request"
             assert response.json()["message"] == (
                 "Text fields must not contain control or invisible characters"
             )
-            assert not unfinished
+            assert not scheduled
+            created = client.post("/v1/operations", json=corrected)
+            assert created.status_code == 202
+            assert created.json()["created"] is True
         else:
-            assert [row.operation_id for row in unfinished] == [response.json()["operation_id"]]
+            assert scheduled == [response.json()["operation_id"]]
 
 
 class UnvalidatedExecutor:
@@ -175,12 +192,57 @@ class UnvalidatedExecutor:
         await self.store.update(record)
 
 
+class LegacyResultStore(InMemoryOperationStore):
+    def seed_missing_result(self, record: OperationRecord) -> None:
+        # Seed the state written by the older implementation before loading it through the API.
+        self._records[record.operation_id] = replace(record, status="succeeded", outcome=None)
+
+
 def raising_stub(record: OperationRecord) -> TerminalOutcome:
     raise RuntimeError("Unexpected pipeline failure")
 
 
 def blocked_stub(record: OperationRecord) -> TerminalOutcome:
     return failed(ErrorCode.NEEDS_INPUT, "Select an audience", {"needs_input": ["s3.segments"]})
+
+
+def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
+    if defect == "unscoped-citation":
+        return run_stub(replace(record, request=request_fixture("generate_captions")))
+    outcome = run_stub(record)
+    assert outcome.output is not None
+    if defect in ("poster-review", "poster-source"):
+        poster = cast(dict[str, object], outcome.output["poster_copy"])
+        slots = cast(dict[str, dict[str, object]], poster["slots"])
+        if defect == "poster-review":
+            slots["cta"].update(meaning_risk="medium", review_required=False)
+        else:
+            slots["headline"]["source_span"] = "Text absent from the approved caption"
+    elif defect == "passing-baked-text":
+        scores = cast(list[dict[str, object]], outcome.output["vision_scores"])
+        score = cast(dict[str, object], scores[0]["score"])
+        checks = cast(dict[str, dict[str, object]], score["checks"])
+        checks["baked_text"] = {"found": True, "where": "headline"}
+    elif defect in ("low-confidence", "remember-mismatch"):
+        routing = cast(dict[str, object], outcome.output["routing"])
+        if defect == "low-confidence":
+            routing["confidence"] = 0.1
+        else:
+            routing["remember"] = False
+    elif defect == "unresolved-patch":
+        outcome.output["property_patch"] = {"layer_id": "layer_headline", "set": {"font_size": 65}}
+    return outcome
+
+
+def assert_result_failure(client: TestClient, url: str, expected: str) -> None:
+    result = client.get(f"{url}/result")
+    assert result.status_code == 409
+    body = result.json()
+    validate_shared("operation-status", body)
+    assert body["state"] == "failed"
+    assert body["error"]["code"] == expected
+    assert body["error"]["retryable"] is False
+    assert client.get(url).json() == body
 
 
 SCENARIOS = (
@@ -192,6 +254,7 @@ SCENARIOS = (
     pytest.param("cancel_before", id="23-cancel-before-execution"),
     pytest.param("cancel_after", id="37-terminal-cancel-is-idempotent"),
     pytest.param("unknown_id", id="37-unknown-id-transport-404"),
+    # #147: invalid terminal output must persist as a failed status.
     pytest.param("invalid_result", id="AGENTS-2-invalid-output-guard"),
     pytest.param("conflict_brand", id="37-review-1-replay-brand-isolation"),
     pytest.param("context_brand", id="37-review-3-inline-brand-isolation"),
@@ -204,6 +267,9 @@ SCENARIOS = (
     pytest.param("result-after-failure", id="result-after-failure"),
     pytest.param("replay-created-false", id="replay-created-false"),
     pytest.param("bearer-header-rejected", id="bearer-header-rejected"),
+    pytest.param("stub-needs-input", id="147-fixture-scenario-and-citation-guard"),
+    pytest.param("invalid-visual", id="147-final-poster-and-vision-guards"),
+    pytest.param("invalid-route", id="147-final-routing-and-patch-guards"),
 )
 
 
@@ -211,7 +277,11 @@ SCENARIOS = (
 def test_operations_scenario(scenario: str) -> None:
     """Protects the requirement cited by each scenario-table row, through public boundaries."""
 
-    store = InMemoryOperationStore()
+    legacy = LegacyResultStore() if scenario == "invalid_result" else None
+    store = legacy if legacy is not None else InMemoryOperationStore()
+    scheduled: list[str] = []
+    executed: list[str] = []
+    defect = ""
 
     def executor_factory(store: OperationStore, tasks: BackgroundTasks) -> Executor:
         if scenario in ("cancel_before", "result-while-running"):
@@ -222,9 +292,18 @@ def test_operations_scenario(scenario: str) -> None:
             "pipeline_exception": raising_stub,
             "result-after-failure": blocked_stub,
         }.get(scenario, run_stub)
-        return StubExecutor(store, tasks, pipeline=pipeline)
 
-    payload = request_fixture()
+        def execute(record: OperationRecord) -> TerminalOutcome:
+            executed.append(record.operation_id)
+            return altered_proposal(record, defect) if defect else pipeline(record)
+
+        return ObservedExecutor(StubExecutor(store, tasks, pipeline=execute), scheduled)
+
+    payload = {
+        "stub-needs-input": lambda: request_fixture("generate_captions", "needs_input"),
+        "invalid-visual": lambda: request_fixture("generate_visual_draft"),
+        "invalid-route": lambda: request_fixture("interpret_feedback"),
+    }.get(scenario, request_fixture)()
     headers = (
         {"Authorization": f"Bearer {SERVICE_SECRET}"}
         if scenario == "bearer-header-rejected"
@@ -238,7 +317,10 @@ def test_operations_scenario(scenario: str) -> None:
             rejected = client.post("/v1/operations", json=payload)
             assert rejected.status_code == 401
             assert rejected.json()["code"] == "unauthorized"
-            assert not asyncio.run(store.list_unfinished())
+            assert not scheduled
+            created = client.post("/v1/operations", json=payload, headers=AUTH_HEADERS)
+            assert created.status_code == 202
+            assert created.json()["created"] is True
             return
         if scenario == "nul_character":
             input_data = cast(dict[str, object], payload["input"])
@@ -250,9 +332,11 @@ def test_operations_scenario(scenario: str) -> None:
             assert response.json()["message"] == (
                 "Request contains a NUL character at $.input.ambiguity"
             )
+            assert not scheduled
             input_data["ambiguity"] = original
             created = client.post("/v1/operations", json=payload)
             assert created.status_code == 202
+            assert created.json()["created"] is True
             assert client.get(f"/v1/operations/{created.json()['operation_id']}").status_code == 200
             return
         if scenario == "unknown_id":
@@ -270,16 +354,20 @@ def test_operations_scenario(scenario: str) -> None:
             "brand-mismatch-snapshot",
             "system-echo-rejected",
         ):
+            if scenario in ("context_brand", "snapshot-id-mismatch", "brand-mismatch-snapshot"):
+                payload = request_fixture("generate_captions", "low_voice_confidence")
+            corrected = deepcopy(payload)
             if scenario == "missing_brand":
                 del payload["brand_id"]
             elif scenario == "unknown_type":
                 payload["operation_type"] = "unknown"
             elif scenario == "system-echo-rejected":
-                payload.update(operation_type="system.echo", input={"message": "echo"})
+                payload.update(
+                    operation_type="system.echo", input={"message": "echo"}, depends_on=[]
+                )
             elif scenario == "trailing_newline":
                 payload["request_id"] = f"{payload['request_id']}\n"
             else:
-                payload = request_fixture("generate_captions", "low_voice_confidence")
                 context = cast(
                     dict[str, object], cast(dict[str, object], payload["input"])["snapshot"]
                 )
@@ -290,7 +378,24 @@ def test_operations_scenario(scenario: str) -> None:
             assert response.json()["code"] == "invalid_request"
             if scenario in ("missing_brand", "trailing_newline"):
                 assert 1 <= len(response.json()["details"]["violations"]) <= 10
-            assert not asyncio.run(store.list_unfinished())
+            assert not scheduled
+            created = client.post("/v1/operations", json=corrected)
+            assert created.status_code == 202
+            assert created.json()["created"] is True
+            return
+
+        invalid_proposals = {
+            "invalid-visual": ("poster-review", "poster-source", "passing-baked-text"),
+            "invalid-route": ("low-confidence", "remember-mismatch", "unresolved-patch"),
+            "stub-needs-input": ("", "unscoped-citation"),
+        }
+        if scenario in invalid_proposals:
+            for defect in invalid_proposals[scenario]:
+                payload["request_id"] = str(uuid4())
+                submitted = client.post("/v1/operations", json=payload)
+                assert submitted.status_code == 202
+                url = f"/v1/operations/{submitted.json()['operation_id']}"
+                assert_result_failure(client, url, "invalid_output" if defect else "needs_input")
             return
 
         submitted = client.post("/v1/operations", json=payload)
@@ -312,6 +417,7 @@ def test_operations_scenario(scenario: str) -> None:
                 assert response.json()["operation_id"] == operation_id
                 assert response.json()["created"] is False
                 assert submitted.json()["created"] is True
+                assert scheduled == executed == [operation_id]
             else:
                 assert response.status_code == 409
                 assert response.json()["code"] == "request_conflict"
@@ -355,11 +461,15 @@ def test_operations_scenario(scenario: str) -> None:
             validate_shared("operation-status", result.json())
             assert result.json()["state"] == "running"
             assert result.json()["progress_percent"] == 25
-        elif scenario == "invalid_result":
-            result = client.get(f"{url}/result")
-            assert result.status_code == 500
-            validate_shared("error", result.json())
-            assert result.json()["code"] == "invalid_output"
+        elif legacy is not None:
+            assert client.get(url).json()["state"] == "failed"
+            assert_result_failure(client, url, "invalid_output")
+            record = asyncio.run(store.get(operation_id))
+            assert record is not None
+            legacy.seed_missing_result(record)
+            assert client.get(url).json()["state"] == "succeeded"
+            assert_result_failure(client, url, "invalid_output")
+            assert_result_failure(client, url, "invalid_output")
         else:
             result = client.get(f"{url}/result")
             assert result.status_code == 409

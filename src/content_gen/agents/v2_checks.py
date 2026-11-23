@@ -1,13 +1,19 @@
 """Doc 12 V2: validate the model's ranking and enforce photo safety before use."""
 
-from collections.abc import Mapping, Set
+from collections.abc import Iterable, Mapping, Set
 from typing import Literal
 
 from content_gen.contracts.generated.internal.v2_asset_selector_output_schema import (
     RankedItem,
     V2AssetSelectorModelOutput,
 )
-from content_gen.prompts.blocks.core import strings
+from content_gen.prompts.blocks.core import mapping, records, strings
+
+
+def selected_photos_in_scope(snapshot: Mapping[str, object], selected_ids: Iterable[str]) -> bool:
+    candidates = mapping(snapshot.get("retrieval_candidates"))
+    photos = {row["asset_id"] for row in records(candidates.get("photos"))}
+    return set(selected_ids) <= photos
 
 
 def ranking_errors(

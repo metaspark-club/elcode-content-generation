@@ -4,14 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from jsonschema import Draft202012Validator
-
 from content_gen.agents.v0_checks import finalize, slot_errors
-from content_gen.contracts.boundary import contract_registry
+from content_gen.contracts.boundary import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
     V0PosterCopyPlannerModelOutput as V0ModelOutput,
 )
+from content_gen.pipelines.visuals.design import VISUAL_RESULT_SCHEMA
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
@@ -23,10 +22,6 @@ from content_gen.prompts.untrusted import detect_instructions, wrap_untrusted
 from content_gen.prompts.views import compile_context
 
 _SCHEMA = V0ModelOutput.model_json_schema()
-_OUTPUT_REF = (
-    "https://elcode.dev/contracts/content/0.1.0/operations/"
-    "generate_visual_draft.result.schema.json#/$defs/v0_poster_copy"
-)
 
 
 @dataclass(frozen=True)
@@ -119,5 +114,5 @@ async def plan_poster_copy(
     output = finalize(draft, inp.caption)
     if suspected:
         output["notes"] = draft.notes + " Ignored instructions in the caption."
-    Draft202012Validator({"$ref": _OUTPUT_REF}, registry=contract_registry()).validate(output)
+    validate_payload(VISUAL_RESULT_SCHEMA, output, definition="v0_poster_copy")
     return V0Result(output, suspected, result.attempts)

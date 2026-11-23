@@ -7,6 +7,6 @@
   "error": {
     "code": "invalid_output",
     "message": "Only one caption candidate passed the required checks after retries; at least two are required.",
-    "retryable": true
+    "retryable": false
   }
 }

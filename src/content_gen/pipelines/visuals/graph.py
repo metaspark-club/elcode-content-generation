@@ -8,6 +8,7 @@ from langgraph.graph import END, START, StateGraph
 from content_gen.agents.v0_poster_copy import PosterCopyInput, V0Result, plan_poster_copy
 from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result
 from content_gen.agents.v2_asset_selector import AssetSelectionInput, V2Result, select_assets
+from content_gen.agents.v2_checks import selected_photos_in_scope
 from content_gen.agents.v4_alt_text import AltTextInput, write_alt_text
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.prompts.blocks.core import eligible, mapping, records, strings
@@ -83,9 +84,7 @@ def _check_scope(request: VisualDraftRequest, run: VisualRun) -> None:
     }
     if not (set(request.fact_ids) | brief_facts) <= public_facts:
         raise VisualInputError("Caption or brief cites a fact outside the public snapshot ledger")
-    candidates = mapping(run.snapshot.get("retrieval_candidates"))
-    photos = {row["asset_id"] for row in records(candidates.get("photos"))}
-    if not set(request.selected_asset_ids) <= photos:
+    if not selected_photos_in_scope(run.snapshot, request.selected_asset_ids):
         raise VisualInputError("Selected assets must be photo candidates in the snapshot")
 
 

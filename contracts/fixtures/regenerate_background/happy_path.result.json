@@ -31,7 +31,7 @@
             "h": 1350
           },
           "props": {
-            "asset_id": "asset_elcode_bg_02",
+            "asset_id": "asset_gen_ab1c207054a29bdfa057",
             "fit": "cover",
             "opacity": 1
           },
@@ -129,7 +129,7 @@
     "background_fallback_used": false,
     "generated_assets": [
       {
-        "asset_id": "asset_elcode_bg_02",
+        "asset_id": "asset_gen_ab1c207054a29bdfa057",
         "s3_key": "generated/brand_elcode/op_elcode_regenerate_background_happy_path/seed_42_upscaled.png",
         "seed": 42,
         "model": "fixture-image",

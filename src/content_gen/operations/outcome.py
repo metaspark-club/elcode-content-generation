@@ -38,6 +38,40 @@ def succeeded(
     )
 
 
+def _valid_provenance(outcome: TerminalOutcome | None) -> dict[str, object]:
+    if outcome is not None:
+        try:
+            validate_shared("provenance", outcome.provenance)
+        except ContractViolation:
+            pass
+        else:
+            return outcome.provenance
+    return {}
+
+
+def invalidate_output(record: OperationRecord) -> None:
+    outcome = failed(ErrorCode.INVALID_OUTPUT, "Result failed output validation")
+    finalize(
+        record,
+        TerminalOutcome(
+            "failed", error=outcome.error, provenance=_valid_provenance(record.outcome)
+        ),
+    )
+
+
+def repair_invalid_success(record: OperationRecord) -> bool:
+    """Downgrade an inconsistent success while the caller holds the store lock."""
+    if record.status != "succeeded":
+        return False
+    try:
+        result_body(record)
+    except ContractViolation as exc:
+        logger.warning("Operation %s failed %s validation", record.operation_id, exc.schema)
+        invalidate_output(record)
+        return True
+    return False
+
+
 def finalize(record: OperationRecord, outcome: TerminalOutcome) -> None:
     try:
         if outcome.state not in TERMINAL_STATUSES:
@@ -46,12 +80,14 @@ def finalize(record: OperationRecord, outcome: TerminalOutcome) -> None:
             result_body(record, outcome)
         elif outcome.state == "failed":
             validate_shared("error", outcome.error)
+        else:
+            outcome = TerminalOutcome("cancelled", provenance=_valid_provenance(outcome))
     except ContractViolation as exc:
         logger.warning("Operation %s failed %s validation", record.operation_id, exc.schema)
         outcome = TerminalOutcome(
             "failed",
             error=failed(ErrorCode.INVALID_OUTPUT, "Result failed output validation").error,
-            provenance=outcome.provenance,
+            provenance=_valid_provenance(outcome),
         )
     record.outcome = outcome
     record.status = outcome.state

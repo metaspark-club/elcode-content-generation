@@ -4,18 +4,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal, cast
 
-from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
 from content_gen.agents.v1_checks import brand_visual, to_fractions
 from content_gen.agents.v3_checks import apply_auto_fails, code_score, pick_best
-from content_gen.contracts.boundary import contract_registry
+from content_gen.contracts.boundary import validate_payload
 from content_gen.contracts.generated.internal.v3_vision_critic_output_schema import (
     V3VisionCriticModelOutput,
 )
 from content_gen.contracts.generated.operations.generate_visual_draft_result_schema import (
     V1ArtDirection,
 )
+from content_gen.pipelines.visuals.design import VISUAL_RESULT_SCHEMA
 from content_gen.pipelines.visuals.signals import (
     BAKED_TEXT_MIN_CHARS,
     CALM_BUSYNESS_MAX,
@@ -45,13 +45,6 @@ from content_gen.prompts.views import compile_context
 # Validate the raw fields first. The app contract's conditional on `pass` applies
 # to the corrected judgement, not to the VLM's (potentially optimistic) vote.
 _SCHEMA = V3VisionCriticModelOutput.model_json_schema()
-_CONTRACT = Draft202012Validator(
-    {
-        "$ref": "https://elcode.dev/contracts/content/0.1.0/operations/"
-        "generate_visual_draft.result.schema.json#/$defs/v3_vision_score"
-    },
-    registry=contract_registry(),
-)
 
 
 @dataclass(frozen=True)
@@ -80,7 +73,7 @@ class V3Result:
 class V3Error(Exception):
     def __init__(
         self,
-        code: Literal["unsupported_language", "invalid_output", "invalid_request"],
+        code: Literal["unsupported_language", "invalid_output", "invalid_request", "unavailable"],
         message: str,
     ) -> None:
         self.code = code
@@ -168,12 +161,18 @@ async def critique_backgrounds(
     verdicts = []
     for output in inp.outputs:
         key = output.s3_key
-        png = await store.get(key)
-        text = await ocr.read_text(key, png)
+        try:
+            png = await store.get(key)
+        except Exception as exc:
+            raise V3Error("unavailable", "Background storage is unavailable.") from exc
+        try:
+            text = await ocr.read_text(key, png)
+        except Exception as exc:
+            raise V3Error("unavailable", "Background OCR is unavailable.") from exc
         try:
             signals = compute_signals(png, palette_hexes=palette, regions=regions, ocr_text=text)
         except SignalError as exc:
-            raise V3Error("invalid_request", "Background is not a decodable PNG.") from exc
+            raise V3Error("unavailable", "Image worker returned an invalid background.") from exc
         judged_by: Literal["code", "vlm"]
         if (
             signals.ocr_chars_found >= BAKED_TEXT_MIN_CHARS
@@ -195,7 +194,7 @@ async def critique_backgrounds(
                 raise V3Error("invalid_output", "Invalid vision judgement after repair.") from exc
             score = apply_auto_fails(result.value, signals, brand)
             judged_by = "vlm"
-        _CONTRACT.validate(score)
+        validate_payload(VISUAL_RESULT_SCHEMA, score, definition="v3_vision_score")
         verdicts.append(SeedVerdict(output.seed, key, signals, score, judged_by))
     best = pick_best(verdicts)
     advice = None

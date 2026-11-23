@@ -25,10 +25,10 @@ from content_gen.ports.model import (
     ModelResponse,
     VisionModelPort,
 )
+from content_gen.prompts.blocks.core import mapping
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
 logger = logging.getLogger(__name__)
-_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,22 +95,11 @@ class ProvenanceRecorder:
     ) -> None:
         self._operation_id = operation_id
         self._sink = sink
-        self._snapshot: dict[str, object] = {}
-        data = request.get("input")
-        context = data.get("snapshot") if isinstance(data, Mapping) else None
-        if isinstance(context, Mapping):
-            self.pin_snapshot(context.get("package_version"), context.get("content_hash"))
+        self._snapshot = mapping(mapping(request.get("input")).get("snapshot"))
         self._active_call: ContextVar[UUID | None] = ContextVar("logical_call", default=None)
         self._pending: dict[UUID, list[LlmCallRecord]] = {}
         self._unwritten: dict[UUID, list[LlmCallRecord]] = {}
         self._calls: list[LlmCallRecord | _ImageNode] = []
-
-    def pin_snapshot(self, version: object, content_hash: object) -> None:
-        """Pin resolved snapshot metadata before the first call (inline pins win)."""
-        if isinstance(version, int) and not isinstance(version, bool) and version >= 1:
-            self._snapshot.setdefault("bundle_version", version)
-        if isinstance(content_hash, str) and _HASH.fullmatch(content_hash):
-            self._snapshot.setdefault("content_hash", content_hash)
 
     @asynccontextmanager
     async def logical_call(self) -> AsyncIterator[None]:
@@ -157,7 +146,7 @@ class ProvenanceRecorder:
                 row = replace(row, attempt=last.attempt + 1)
                 pending[:] = [replace(prior, schema_failures=1) for prior in pending]
                 row = replace(row, schema_failures=1)
-        version = self._snapshot.get("bundle_version")
+        version = self._snapshot.get("package_version")
         content_hash = self._snapshot.get("content_hash")
         pending.append(
             replace(
@@ -214,10 +203,10 @@ class ProvenanceRecorder:
             ],
             "seeds": image_seeds or supplied.get("seeds", []),
         }
-        if "bundle_version" in self._snapshot and "content_hash" in self._snapshot:
+        if self._snapshot:
             provenance["snapshot"] = {
-                "package_version": self._snapshot["bundle_version"],
-                "content_hash": f"sha256:{self._snapshot['content_hash']}",
+                "package_version": self._snapshot.get("package_version"),
+                "content_hash": f"sha256:{self._snapshot.get('content_hash')}",
             }
         return provenance
 

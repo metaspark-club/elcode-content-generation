@@ -55,7 +55,7 @@
             "h": 1350
           },
           "props": {
-            "asset_id": "asset_elcode_bg_01",
+            "asset_id": "asset_gen_18f3caa04771bcfbde2b",
             "fit": "cover",
             "opacity": 1
           },
@@ -152,7 +152,7 @@
     },
     "vision_scores": [
       {
-        "asset_id": "asset_elcode_bg_01",
+        "asset_id": "asset_gen_18f3caa04771bcfbde2b",
         "score": {
           "checks": {
             "baked_text": {
@@ -188,7 +188,7 @@
     "background_fallback_used": false,
     "generated_assets": [
       {
-        "asset_id": "asset_elcode_bg_01",
+        "asset_id": "asset_gen_18f3caa04771bcfbde2b",
         "s3_key": "generated/brand_elcode/op_elcode_generate_visual_draft_happy_path/seed_41_upscaled.png",
         "seed": 41,
         "model": "fixture-image",

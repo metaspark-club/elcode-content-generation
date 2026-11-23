@@ -136,9 +136,6 @@ class _CaptionGraph:
     async def intent(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "intent")
         request = self.request
-        self.ctx.provenance.pin_snapshot(
-            self.snapshot.get("package_version"), self.snapshot.get("content_hash")
-        )
         if request.button is not None:
             button = request.button
             pillar = button.get("pillar_id")

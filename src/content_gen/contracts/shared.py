@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from elcode_contracts import OperationRequest
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 from referencing.jsonschema import Schema
 
@@ -31,15 +31,21 @@ class UnsupportedLanguageError(ValueError):
 
 @cache
 def _validators() -> dict[str, Draft202012Validator]:
-    schemas: dict[str, Schema] = {
+    schemas: dict[str, dict[str, object]] = {
         path.stem: json.loads(path.read_text(encoding="utf-8"))
         for path in sorted((SHARED_CONTRACTS / "schemas").glob("*.json"))
     }
+    # Add the scalar constraints omitted by 0.3.0 before registering nested references.
+    schemas["content-date"]["format"] = "date"
+    schemas["content-hash"]["maxLength"] = 64
+    schemas["input-hash"]["maxLength"] = len("sha256:") + 64
+    formats = FormatChecker()
     registry = Registry[Schema]().with_resources(
         (f"{name}.json", Resource.from_contents(schema)) for name, schema in schemas.items()
     )
     return {
-        name: Draft202012Validator(schema, registry=registry) for name, schema in schemas.items()
+        name: Draft202012Validator(schema, registry=registry, format_checker=formats)
+        for name, schema in schemas.items()
     }
 
 

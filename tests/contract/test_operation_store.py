@@ -18,8 +18,10 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine, text
 
-from content_gen.operations.models import OperationRecord, Progress, TerminalOutcome, utc_now
+from content_gen.operations.models import OperationRecord, Progress, utc_now
+from content_gen.operations.serialization import status_body
 from content_gen.operations.store import IdempotencyConflict, InMemoryOperationStore, OperationStore
+from content_gen.operations.stubs import run_stub, with_stub_provenance
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.tables import metadata
 
@@ -110,9 +112,9 @@ async def _succeed(store: OperationStore, record: OperationRecord) -> None:
     record.status = "succeeded"
     record.stage = "done"
     record.progress = Progress(done=4, total=4)
-    record.outcome = TerminalOutcome(
-        "succeeded", output={"captions": [{"text": "héllo ✓"}], "warnings": ["thin_voice"]}
-    )
+    record.outcome = with_stub_provenance(record, run_stub(record))
+    assert record.outcome.output is not None
+    record.outcome.output["warnings"] = ["thin_voice", "héllo ✓"]
     record.completed_at = utc_now()
     await store.update(record)
 
@@ -178,10 +180,12 @@ async def cancel_mid_run(h: Harness) -> None:
     assert final is not None
     assert final.status == "cancelled"
     assert final.error is None
+    assert final.stage == "c1_plan"
+    assert status_body(final)["progress_percent"] == 25
 
 
 async def stale_progress_after_cancel(h: Harness) -> None:
-    """#38: a stale progress update cannot clear a pending cancellation."""
+    """#38 / #147: a stale progress update cannot clear or advance a pending cancellation."""
     store = h.store()
     record, _ = await _create(store)
     running = await _run(store, record)
@@ -192,7 +196,7 @@ async def stale_progress_after_cancel(h: Harness) -> None:
     await store.update(running)
     progressed = await store.get(record.operation_id)
     assert progressed is not None
-    assert progressed.progress == Progress(done=2, total=4)
+    assert progressed.progress == Progress(done=1, total=4)
     assert progressed.cancel_requested
     await _succeed(store, running)
     final = await store.get(record.operation_id)
@@ -214,7 +218,7 @@ async def cancelled_is_frozen(h: Harness) -> None:
 
 
 async def cancel_vs_commit_race(h: Harness) -> None:
-    """#38: a success update waits for the row lock and reads the committed cancel flag."""
+    """#38 / #147: a success update waits for the locked cancellation and keeps its progress."""
     assert DB_URL is not None
     store = h.store()
     record, _ = await _create(store)
@@ -248,6 +252,8 @@ async def cancel_vs_commit_race(h: Harness) -> None:
     final = await store.get(record.operation_id)
     assert final is not None
     assert final.status == "cancelled"
+    assert final.stage == "c1_plan"
+    assert status_body(final)["progress_percent"] == 25
 
 
 async def terminal_is_final(h: Harness) -> None:

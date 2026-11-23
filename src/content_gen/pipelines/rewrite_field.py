@@ -309,7 +309,6 @@ async def run_rewrite_caption_field(
         return failure("invalid_request", "Invalid field rewrite request")
     if has_hidden_chars(inp.caption) or has_hidden_chars(inp.current_text):
         return failure("invalid_request", "Caption and field must not contain hidden characters")
-    ctx.provenance.pin_snapshot(snapshot.get("package_version"), snapshot.get("content_hash"))
     findings = [
         finding
         for ref, text in (

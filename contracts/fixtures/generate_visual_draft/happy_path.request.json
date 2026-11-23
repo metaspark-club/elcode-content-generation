@@ -87,9 +87,7 @@
     "campaign_id": null,
     "template_preference": "template_elcode_network_v1",
     "background_mode": "generate",
-    "selected_asset_ids": [
-      "asset_elcode_logo"
-    ],
+    "selected_asset_ids": [],
     "language": "en",
     "snapshot": {
       "schema_version": 1,

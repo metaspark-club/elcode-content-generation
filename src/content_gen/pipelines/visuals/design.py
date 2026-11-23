@@ -6,6 +6,8 @@ from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import validate_shared
 from content_gen.prompts.blocks.core import mapping, records
 
+VISUAL_RESULT_SCHEMA = "schemas/operations/generate_visual_draft.result.schema.json"
+
 
 def validate_design(document: object) -> None:
     validate_shared("design-document", document)

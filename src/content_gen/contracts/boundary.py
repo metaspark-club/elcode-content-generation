@@ -43,21 +43,18 @@ def contract_registry() -> Registry[Schema]:
 
 
 @cache
-def _validators() -> dict[str, Draft202012Validator]:
-    return {
-        path: Draft202012Validator(schema, registry=contract_registry())
-        for path, schema in _contract_schemas().items()
-    }
+def _validator(schema: str, definition: str | None) -> Draft202012Validator:
+    document = _contract_schemas()[schema]
+    if definition is not None:
+        document = {"$ref": f"{document['$id']}#/$defs/{definition}"}
+    return Draft202012Validator(document, registry=contract_registry())
 
 
-def validate_payload(schema: str, payload: object) -> None:
+def validate_payload(schema: str, payload: object, *, definition: str | None = None) -> None:
     """Validate against a vendored schema path relative to contracts/."""
-    validators = _validators()
-    if schema not in validators:
-        raise KeyError(f"Unknown contract schema: {schema!r}")
     errors = [
         (error.json_path, error.message)
-        for error in islice(validators[schema].iter_errors(payload), 10)
+        for error in islice(_validator(schema, definition).iter_errors(payload), 10)
     ]
     if errors:
         raise ContractViolation(schema, errors)

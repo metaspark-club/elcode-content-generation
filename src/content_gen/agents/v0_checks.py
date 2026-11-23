@@ -38,6 +38,10 @@ def _collapse(text: str) -> str:
     return " ".join(text.split())
 
 
+def source_span_matches(span: str, caption: str) -> bool:
+    return bool((collapsed := _collapse(span)) and collapsed in _collapse(caption))
+
+
 def _lines(text: str, width: int) -> int:
     count = 0
     for paragraph in text.split("\n"):
@@ -72,7 +76,6 @@ def slot_errors(
     out: V0ModelOutput, caption: str, template: PosterTemplate, word_cap: int
 ) -> list[str]:
     limits: dict[str, TextSlot] = {slot.role: slot for slot in template.text_slots}
-    source = _collapse(caption)
     numbers, offers = _numbers(caption), _offers(caption)
     errors: list[str] = []
     words = 0
@@ -94,7 +97,7 @@ def slot_errors(
         width = floor(limit.bbox.w / (CHAR_WIDTH_EM * limit.font_size_min))
         if _lines(text, width) > limit.max_lines:
             errors.append(f"{role}: wrapped text exceeds max_lines {limit.max_lines}")
-        if not (span := _collapse(slot.source_span)) or span not in source:
+        if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
         for number in sorted(_numbers(text) - numbers):
             errors.append(f'{role}: new number "{number}" not in caption')

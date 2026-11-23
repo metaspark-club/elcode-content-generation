@@ -125,9 +125,15 @@ async def get_operation(operation_id: str, store: StoreDependency) -> dict[str, 
 async def get_result(operation_id: str, store: StoreDependency) -> JSONResponse:
     record = await require_operation(store, operation_id)
     if record.status == "succeeded":
-        if record.outcome is None:
-            raise APIError(ErrorCode.INVALID_OUTPUT, "Operation output is missing")
-        return JSONResponse(content=result_body(record, record.outcome))
+        try:
+            return JSONResponse(content=result_body(record))
+        except ContractViolation:
+            repaired = await store.repair_invalid_result(operation_id)
+            if repaired is None:
+                raise APIError(ErrorCode.NOT_FOUND, "Operation not found") from None
+            record = repaired
+        if record.status == "succeeded":
+            return JSONResponse(content=result_body(record))
     code = 202 if record.status in ("queued", "running") else 409
     return JSONResponse(status_code=code, content=status_body(record))
 

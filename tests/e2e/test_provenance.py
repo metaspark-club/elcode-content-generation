@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from typing import cast
@@ -104,6 +105,7 @@ def test_provenance(
     async def run() -> tuple[OperationRecord, list[dict[str, object]]]:
         request = cast(dict[str, object], json.loads(FIXTURE.read_text("utf-8")))
         request["request_id"] = str(uuid4())
+        fixture_request = json.loads(FIXTURE.read_text("utf-8"))
         data = cast(dict[str, object], request["input"])
         context = cast(dict[str, object], data["snapshot"])
         if scenario == "request-sentinel":
@@ -131,7 +133,7 @@ def test_provenance(
                     _, accepted = await store.request_cancel(record.operation_id)
                     assert accepted
                     break
-            return run_stub(record)
+            return run_stub(replace(record, request=fixture_request))
 
         try:
             sink = PostgresProvenanceSink(engine) if engine is not None else memory
