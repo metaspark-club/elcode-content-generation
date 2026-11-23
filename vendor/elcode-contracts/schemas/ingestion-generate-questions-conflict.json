@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-generate-questions-conflict.json",
+  "x-schema-version": 1,
+  "title": "IngestionGenerateQuestionsConflict",
+  "description": "A source conflict that may need a follow-up question.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ids", "topic", "explanation"],
+  "properties": {
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2
+    },
+    "topic": {
+      "type": "string"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "suggested_question": {
+      "type": "string",
+      "default": ""
+    }
+  }
+}

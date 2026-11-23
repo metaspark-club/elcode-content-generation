@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-describe-photo-input.json",
+  "x-schema-version": 2,
+  "title": "IngestionDescribePhotoInput",
+  "description": "Input of ingestion.describe_photo. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_revision_id", "file_url", "media_type"],
+  "properties": {
+    "source_revision_id": {
+      "description": "UUID of the source revision; equals the record_id of the request's source_revision pin.",
+      "$ref": "uuid.json"
+    },
+    "file_url": {
+      "$ref": "ingestion-file-url.json"
+    },
+    "media_type": {
+      "type": "string",
+      "enum": ["image/jpeg", "image/png", "image/webp"]
+    },
+    "file_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "caption": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "mood_words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Brand vocabulary only."
+    },
+    "pillar_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Brand vocabulary only."
+    }
+  }
+}

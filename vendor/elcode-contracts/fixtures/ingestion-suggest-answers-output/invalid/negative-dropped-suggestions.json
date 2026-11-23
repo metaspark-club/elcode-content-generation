@@ -1,0 +1,13 @@
+{
+  "suggestions": [
+    {
+      "field_key": "p.constraints.legal",
+      "answer": "30 days",
+      "confidence": 0.96,
+      "supporting_ids": ["nile-returns-01"],
+      "rationale": "The published policy gives a 30-day window for unopened bars."
+    }
+  ],
+  "unanswerable": ["p.values"],
+  "dropped_suggestions": -1
+}

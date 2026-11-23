@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-statement.json",
+  "x-schema-version": 1,
+  "title": "IngestionAnalyseAnswersStatement",
+  "description": "A statement grounded in one answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_id", "text", "quote"],
+  "properties": {
+    "answer_id": {
+      "$ref": "uuid.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

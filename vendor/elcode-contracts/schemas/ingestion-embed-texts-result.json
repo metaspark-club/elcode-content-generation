@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-embed-texts-result.json",
+  "x-schema-version": 1,
+  "title": "IngestionEmbedTextsResult",
+  "description": "The text and fixed-length bge-m3 embedding for one supplied record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["item_id", "text", "vector"],
+  "properties": {
+    "item_id": {
+      "type": "string"
+    },
+    "text": {
+      "type": "string",
+      "description": "The exact text that was embedded."
+    },
+    "vector": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 1024,
+      "maxItems": 1024
+    }
+  }
+}

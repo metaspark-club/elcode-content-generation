@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionAnalyseAnswersOutput",
+  "description": "Verified statements, claims and gaps from the answers, plus the number of items dropped during verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["statements", "claims", "gaps", "dropped_items"],
+  "properties": {
+    "statements": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-analyse-answers-statement.json"
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-analyse-answers-claim.json"
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-analyse-answers-gap.json"
+      }
+    },
+    "dropped_items": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

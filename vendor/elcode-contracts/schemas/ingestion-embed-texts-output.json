@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-embed-texts-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionEmbedTextsOutput",
+  "description": "The bge-m3 embedding dimensions and results for the supplied records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dimensions", "results"],
+  "properties": {
+    "dimensions": {
+      "type": "integer",
+      "const": 1024
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-embed-texts-result.json"
+      }
+    }
+  }
+}

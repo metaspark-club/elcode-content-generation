@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-detect-conflicts-conflict.json",
+  "x-schema-version": 1,
+  "title": "IngestionDetectConflictsConflict",
+  "description": "An inconsistency between two or more source statements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ids", "topic", "explanation", "severity", "suggested_question"],
+  "properties": {
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 2
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["material", "minor"]
+    },
+    "suggested_question": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

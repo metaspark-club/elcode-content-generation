@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-extract-evidence-field-hint.json",
+  "x-schema-version": 1,
+  "title": "IngestionExtractEvidenceFieldHint",
+  "description": "A likely context snapshot field for the extracted evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["key", "confidence"],
+  "properties": {
+    "key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

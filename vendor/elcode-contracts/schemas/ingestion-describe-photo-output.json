@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-describe-photo-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionDescribePhotoOutput",
+  "description": "A photo description, quality checks and suggested uses for brand content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "description",
+    "subjects",
+    "setting",
+    "mood",
+    "occasions",
+    "dominant_colours",
+    "text_in_image",
+    "people",
+    "quality",
+    "suggested_uses",
+    "tags",
+    "brand_fit_notes",
+    "review_flags"
+  ],
+  "properties": {
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "setting": {
+      "type": "string"
+    },
+    "mood": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "occasions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "dominant_colours": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "text_in_image": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "people": {
+      "$ref": "ingestion-describe-photo-people.json"
+    },
+    "quality": {
+      "$ref": "ingestion-describe-photo-quality.json"
+    },
+    "suggested_uses": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-describe-photo-suggested-use.json"
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "brand_fit_notes": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "review_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

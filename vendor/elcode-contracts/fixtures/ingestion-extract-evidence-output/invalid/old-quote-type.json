@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "passage": "P1",
+      "text": "Unopened bars can be returned within 30 days.",
+      "quote": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "type": "quote",
+      "support_level": "documented",
+      "condition": "Unopened bars only",
+      "entities": ["Nile Soap Co."],
+      "field_hints": [
+        {
+          "key": "p.constraints.legal",
+          "confidence": 0.92
+        }
+      ],
+      "sensitivity": "public",
+      "confidence": 0.96
+    }
+  ],
+  "dropped_items": 0
+}

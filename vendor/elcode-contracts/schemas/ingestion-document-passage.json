@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-document-passage.json",
+  "x-schema-version": 1,
+  "title": "IngestionDocumentPassage",
+  "description": "A passage in the order it appears in the parsed document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ordinal", "text", "language", "locator"],
+  "properties": {
+    "ordinal": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "type": "string"
+    },
+    "locator": {
+      "$ref": "ingestion-document-locator.json"
+    }
+  }
+}

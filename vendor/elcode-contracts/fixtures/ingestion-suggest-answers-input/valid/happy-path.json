@@ -1,0 +1,24 @@
+{
+  "questions": [
+    {
+      "field_key": "p.constraints.legal",
+      "question": "How many days do customers have to return unopened soap bars?",
+      "answer_type": "choice",
+      "options": ["14 days", "30 days"]
+    },
+    {
+      "field_key": "p.values",
+      "question": "Which values should guide Nile Soap Co.'s packaging?",
+      "answer_type": "long"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "nile-returns-01",
+      "text": "Unopened bars can be returned within 30 days.",
+      "quote": "We accept unopened bars for 30 days after purchase.",
+      "source": "Nile Soap Co. return policy"
+    }
+  ],
+  "known_gaps": ["p.values"]
+}

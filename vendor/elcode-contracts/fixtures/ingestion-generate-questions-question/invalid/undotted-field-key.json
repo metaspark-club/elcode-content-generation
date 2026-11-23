@@ -1,0 +1,8 @@
+{
+  "field_keys": ["returns"],
+  "text": "How many days do customers have to return unopened bars?",
+  "answer_type": "choice",
+  "options": ["14 days", "30 days"],
+  "needed_for": "A consistent returns policy",
+  "skippable": true
+}

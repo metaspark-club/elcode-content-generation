@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "operation_id": "op_01JCX8Z4K2",
+  "request_id": "3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f0a1b2c",
+  "brand_id": "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e",
+  "operation_type": "ingestion.parse_document",
+  "snapshot_id": "9c4e2a7b-1f3d-4e5a-8b6c-0d9e8f7a6b5c",
+  "input_hash": "sha256:ae318a06d3ea8278737b6209191ebed269661da5df18ed9664ef90add582f490",
+  "output": {
+    "passages": [
+      {
+        "ordinal": 1,
+        "text": "Nile Soap Co. accepts returns within 30 days.",
+        "language": "en",
+        "locator": {
+          "paragraph": 1
+        }
+      }
+    ],
+    "language": "en",
+    "parser": "text",
+    "page_count": null,
+    "text_coverage": 1
+  },
+  "provenance": {
+    "prompt_version": null,
+    "model": null,
+    "pipeline_version": "fixture-0.1.0"
+  }
+}

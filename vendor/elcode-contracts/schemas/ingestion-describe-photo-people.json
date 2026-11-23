@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-describe-photo-people.json",
+  "x-schema-version": 1,
+  "title": "IngestionDescribePhotoPeople",
+  "description": "People visible or potentially present in the photo.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["count", "faces_visible", "minors_possible"],
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "faces_visible": {
+      "type": "boolean"
+    },
+    "minors_possible": {
+      "type": "boolean"
+    }
+  }
+}

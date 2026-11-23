@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-extract-evidence-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionExtractEvidenceInput",
+  "description": "Input of ingestion.extract_evidence. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passages"],
+  "properties": {
+    "passages": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-extract-evidence-passage.json"
+      },
+      "minItems": 1,
+      "maxItems": 6
+    },
+    "section_hints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Field-key prefixes from source classification."
+    }
+  }
+}

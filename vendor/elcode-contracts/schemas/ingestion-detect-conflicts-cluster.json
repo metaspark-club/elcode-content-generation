@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-detect-conflicts-cluster.json",
+  "x-schema-version": 1,
+  "title": "IngestionDetectConflictsCluster",
+  "description": "A group of statements on a shared topic.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cluster_id", "statements"],
+  "properties": {
+    "cluster_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statements": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-detect-conflicts-statement.json"
+      },
+      "minItems": 2,
+      "maxItems": 8
+    }
+  }
+}

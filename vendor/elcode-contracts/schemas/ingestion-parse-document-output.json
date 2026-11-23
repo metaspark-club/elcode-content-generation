@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-parse-document-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionParseDocumentOutput",
+  "description": "The parsed passages and document metadata. Text coverage is a fraction from 0 to 1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passages", "language", "parser", "page_count", "text_coverage"],
+  "properties": {
+    "passages": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-document-passage.json"
+      }
+    },
+    "language": {
+      "type": "string"
+    },
+    "parser": {
+      "type": "string"
+    },
+    "page_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text_coverage": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "brand_summary": "Nile Soap Co. sells small-batch soap bars.",
+  "gaps": [
+    {
+      "rank": 1,
+      "field_key": "p.constraints.legal",
+      "why_it_matters": "Customers need a clear deadline for returns.",
+      "known_context": "The policy and draft FAQ disagree."
+    }
+  ],
+  "conflicts": [
+    {
+      "ids": ["returns-01", "returns-02"],
+      "topic": "Return window",
+      "explanation": "The sources give different deadlines for unopened-bar returns.",
+      "suggested_question": "How many days do customers have to return unopened bars?"
+    }
+  ],
+  "already_asked": []
+}

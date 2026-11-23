@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-classify-source-section-hint.json",
+  "x-schema-version": 1,
+  "title": "IngestionClassifySourceSectionHint",
+  "description": "A context snapshot field prefix likely to be covered in the source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field_prefix", "relevance"],
+  "properties": {
+    "field_prefix": {
+      "type": "string"
+    },
+    "relevance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

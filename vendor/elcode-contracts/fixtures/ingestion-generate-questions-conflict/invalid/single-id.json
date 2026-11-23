@@ -1,0 +1,6 @@
+{
+  "ids": ["returns-01"],
+  "topic": "Return window",
+  "explanation": "The sources give different deadlines for unopened-bar returns.",
+  "suggested_question": "How many days do customers have to return unopened bars?"
+}

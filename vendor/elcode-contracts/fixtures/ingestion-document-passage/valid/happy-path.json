@@ -1,0 +1,12 @@
+{
+  "ordinal": 1,
+  "text": "Nile Soap Co. accepts returns within 30 days.",
+  "language": "en",
+  "locator": {
+    "page": 2,
+    "page_end": null,
+    "heading_path": ["Returns"],
+    "paragraph": 1,
+    "table": null
+  }
+}

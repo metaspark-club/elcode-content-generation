@@ -1,0 +1,11 @@
+{
+  "cluster_id": "returns",
+  "statements": [
+    {
+      "id": "returns-01",
+      "text": "Unopened bars can be returned within 30 days.",
+      "source": "Nile Soap Co. returns policy",
+      "date": "2026-04-12"
+    }
+  ]
+}

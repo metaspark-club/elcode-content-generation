@@ -12,6 +12,16 @@
     "content.clarify",
     "content.generate_visual_draft",
     "content.regenerate_background",
-    "content.interpret_feedback"
+    "content.interpret_feedback",
+    "ingestion.parse_document",
+    "ingestion.screen_passages",
+    "ingestion.classify_source",
+    "ingestion.extract_evidence",
+    "ingestion.describe_photo",
+    "ingestion.embed_texts",
+    "ingestion.detect_conflicts",
+    "ingestion.generate_questions",
+    "ingestion.analyse_answers",
+    "ingestion.suggest_answers"
   ]
 }

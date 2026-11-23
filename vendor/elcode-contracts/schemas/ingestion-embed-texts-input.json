@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-embed-texts-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionEmbedTextsInput",
+  "description": "Input of ingestion.embed_texts. Semantic rule: The request’s depends_on has no required entries.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-embed-texts-item.json"
+      },
+      "minItems": 1,
+      "maxItems": 64
+    }
+  }
+}

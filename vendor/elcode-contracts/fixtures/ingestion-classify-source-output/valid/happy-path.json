@@ -1,0 +1,15 @@
+{
+  "document_type": "legal_compliance",
+  "language": "en",
+  "language_supported": true,
+  "readable": true,
+  "quality": 0.94,
+  "section_hints": [
+    {
+      "field_prefix": "p",
+      "relevance": 0.9
+    }
+  ],
+  "contains_instruction_like_text": false,
+  "notes": "The document sets out the returns policy."
+}

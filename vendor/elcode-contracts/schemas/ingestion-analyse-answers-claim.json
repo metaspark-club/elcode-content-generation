@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-claim.json",
+  "x-schema-version": 1,
+  "title": "IngestionAnalyseAnswersClaim",
+  "description": "A claim identified in one answer, with its evidence requirement.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_id", "text", "quote", "kind", "needs_evidence"],
+  "properties": {
+    "answer_id": {
+      "$ref": "uuid.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["factual", "number", "superlative", "comparison"]
+    },
+    "needs_evidence": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-labelled-passage.json",
+  "x-schema-version": 1,
+  "title": "IngestionLabelledPassage",
+  "description": "A passage labelled for screening or source classification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["label", "text"],
+  "properties": {
+    "label": {
+      "$ref": "ingestion-passage-label.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

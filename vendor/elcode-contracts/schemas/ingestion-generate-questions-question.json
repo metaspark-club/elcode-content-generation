@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-generate-questions-question.json",
+  "x-schema-version": 1,
+  "title": "IngestionGenerateQuestionsQuestion",
+  "description": "A follow-up question about one or more draft brand package fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field_keys", "text", "answer_type", "options", "needed_for", "skippable"],
+  "properties": {
+    "field_keys": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-field-key.json"
+      },
+      "minItems": 1
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "answer_type": {
+      "type": "string",
+      "enum": ["short", "long", "choice", "upload"]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "needed_for": {
+      "type": "string",
+      "minLength": 1
+    },
+    "skippable": {
+      "type": "boolean"
+    }
+  }
+}

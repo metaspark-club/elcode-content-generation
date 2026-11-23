@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-suggest-answers-question.json",
+  "x-schema-version": 1,
+  "title": "IngestionSuggestAnswersQuestion",
+  "description": "An existing question the service can try to answer from evidence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field_key", "question", "answer_type"],
+  "properties": {
+    "field_key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "answer_type": {
+      "type": "string",
+      "enum": ["short", "long", "choice"]
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "upload_slot": null,
+  "file_name": "return-policy.pdf",
+  "page_count": 0,
+  "outline": ["Returns"],
+  "passages": [
+    {
+      "label": "P1",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars."
+    }
+  ]
+}

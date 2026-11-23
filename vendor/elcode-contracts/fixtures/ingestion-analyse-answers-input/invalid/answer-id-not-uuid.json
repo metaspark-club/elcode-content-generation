@@ -1,0 +1,10 @@
+{
+  "answers": [
+    {
+      "answer_id": "nile-answer-01",
+      "field_key": "p.constraints.legal",
+      "question": "How many days do customers have to return unopened soap bars?",
+      "answer_text": "We accept unopened bars for 30 days after purchase."
+    }
+  ]
+}

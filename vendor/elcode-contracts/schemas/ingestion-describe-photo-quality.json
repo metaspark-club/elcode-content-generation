@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-describe-photo-quality.json",
+  "x-schema-version": 1,
+  "title": "IngestionDescribePhotoQuality",
+  "description": "Photo quality checks and any issues found.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sharp", "resolution_ok", "issues"],
+  "properties": {
+    "sharp": {
+      "type": "boolean"
+    },
+    "resolution_ok": {
+      "type": "boolean"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-suggest-answers-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionSuggestAnswersOutput",
+  "description": "Verified suggestions, unanswered field keys and the count of dropped suggestions. Semantic rule: Include every input known_gaps key in unanswerable and leave it out of suggestions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["suggestions", "unanswerable", "dropped_suggestions"],
+  "properties": {
+    "suggestions": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-suggest-answers-suggestion.json"
+      }
+    },
+    "unanswerable": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-field-key.json"
+      }
+    },
+    "dropped_suggestions": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

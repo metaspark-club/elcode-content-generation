@@ -1,0 +1,19 @@
+{
+  "passage": "P2",
+  "text": "Nile Soap Co. offers an extra wrapping sleeve on sampler orders in May.",
+  "quote": "Sampler orders placed in May include an extra wrapping sleeve.",
+  "type": "offer",
+  "support_level": "documented",
+  "condition": "Sampler orders only",
+  "entities": ["Nile Soap Co."],
+  "field_hints": [
+    {
+      "key": "p.offer.items",
+      "confidence": 0.9
+    }
+  ],
+  "sensitivity": "public",
+  "confidence": 0.96,
+  "valid_from": "2026-05-01",
+  "valid_to": "2026-05-31"
+}
