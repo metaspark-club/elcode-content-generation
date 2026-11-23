@@ -371,13 +371,13 @@ class SovereignImageClient:
 _: type[ImagePort] = SovereignImageClient
 
 
-async def _smoke(model: str, prompt: str, out: Path, api_key: str) -> int:
+async def _smoke(model: str, prompt: str, out: Path, api_key: str, size: str) -> int:
     store = LocalObjectStore(out)
     worker = SovereignImageClient(
         _BASE_URL,
         api_key=api_key,
         model=model,
-        size="1024x1024",
+        size=size,
         supports_seed=False,
         supports_references=False,
         writer=store,
@@ -405,11 +405,12 @@ def main() -> int:
     parser.add_argument("--model", required=True)
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--size", default="896x1120", help="WIDTHxHEIGHT; posts are 4:5")
     args = parser.parse_args()
     if not (api_key := os.environ.get("SOVEREIGN_API_KEY")):
         print("Set SOVEREIGN_API_KEY to run image generation", file=sys.stderr)
         return 2
-    return asyncio.run(_smoke(args.model, args.prompt, args.out, api_key))
+    return asyncio.run(_smoke(args.model, args.prompt, args.out, api_key, args.size))
 
 
 if __name__ == "__main__":
