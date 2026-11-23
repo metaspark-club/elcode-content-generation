@@ -264,11 +264,24 @@ def _call_params(call: ModelCall, messages: Sequence[ChatMessage]) -> dict[str, 
         "max_tokens": call.max_tokens,
         "reasoning": call.reasoning,
     }
+    if call.provider is not None:
+        params["provider"] = call.provider
     if messages and messages[0].role == "system":
         system = messages[0].content
         if system == CORE_RULES or system.startswith(CORE_RULES + "\n\n"):
             params["core_rules_ref"] = CORE_RULES_REF
     return params
+
+
+def _record_usage(row: LlmCallRecord, response: ModelResponse) -> LlmCallRecord:
+    usage = response.usage
+    return replace(
+        row,
+        latency_ms=response.latency_ms,
+        input_tokens=usage.prompt_tokens,
+        output_tokens=usage.completion_tokens,
+        params={**row.params, "cost": usage.cost} if usage.cost is not None else row.params,
+    )
 
 
 class RecordingModelPort:
@@ -330,14 +343,7 @@ class RecordingModelPort:
                 )
             )
             raise
-        self._recorder.record_call(
-            replace(
-                row,
-                latency_ms=response.latency_ms,
-                input_tokens=response.usage.prompt_tokens,
-                output_tokens=response.usage.completion_tokens,
-            )
-        )
+        self._recorder.record_call(_record_usage(row, response))
         return response
 
 
@@ -407,12 +413,5 @@ class RecordingVisionModelPort:
                 )
             )
             raise
-        self._recorder.record_call(
-            replace(
-                row,
-                latency_ms=response.latency_ms,
-                input_tokens=response.usage.prompt_tokens,
-                output_tokens=response.usage.completion_tokens,
-            )
-        )
+        self._recorder.record_call(_record_usage(row, response))
         return response

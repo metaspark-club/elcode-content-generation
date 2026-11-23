@@ -14,16 +14,29 @@ from content_gen.prompts.registry import PromptVersion
 
 from .model import ModelCall
 
+type EndpointKind = Literal["text", "vision", "embedding"]
+type JsonMode = Literal["json_schema", "json_object", "none"]
+
 
 @dataclass(frozen=True, slots=True)
 class Endpoint:
     alias: str
-    kind: Literal["text", "vision"]
+    kind: EndpointKind
     base_url: str
     model_name: str
     supports_guided_json: bool
     supports_reasoning: bool
     timeout_s: float
+    provider: str = "openai-compatible"
+    api_key_env: str | None = None
+    json_mode: JsonMode | None = None
+    reasoning_request: dict[str, object] | None = None
+
+    def __post_init__(self) -> None:
+        if self.json_mode is None:
+            object.__setattr__(
+                self, "json_mode", "json_schema" if self.supports_guided_json else "none"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,12 +59,16 @@ class _StrictConfig(BaseModel):
 
 class _EndpointConfig(_StrictConfig):
     alias: str
-    kind: Literal["text", "vision"]
+    kind: EndpointKind
     base_url: str
     model_name: str = Field(min_length=1, pattern=r"\S")
     supports_guided_json: bool
     supports_reasoning: bool
     timeout_s: float = Field(gt=0, allow_inf_nan=False)
+    provider: str = "openai-compatible"
+    api_key_env: str | None = None
+    json_mode: JsonMode | None = None
+    reasoning_request: dict[str, object] | None = None
 
 
 class _AgentConfig(_StrictConfig):
@@ -103,6 +120,10 @@ class ModelRegistry:
                 supports_guided_json=row.supports_guided_json,
                 supports_reasoning=row.supports_reasoning,
                 timeout_s=row.timeout_s,
+                provider=row.provider,
+                api_key_env=row.api_key_env,
+                json_mode=row.json_mode,
+                reasoning_request=row.reasoning_request,
             )
         for binding in config.agents:
             if binding.agent in self._bindings:
@@ -125,6 +146,10 @@ class ModelRegistry:
                 return cls(_Config.model_validate(tomllib.load(config_file)))
         except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError, ValidationError) as exc:
             raise ModelRegistryError(f"{path}: invalid model config: {exc}") from exc
+
+    @property
+    def endpoints(self) -> Mapping[str, Endpoint]:
+        return MappingProxyType(self._endpoints)
 
     @property
     def bindings(self) -> Mapping[str, AgentBinding]:
@@ -160,4 +185,5 @@ class ModelRegistry:
             seed=sampling.seed,
             reasoning=reasoning and endpoint.supports_reasoning,
             output_schema=prompt.output_schema_ref,
+            provider=endpoint.provider,
         )

@@ -29,6 +29,7 @@ _CALL = ModelCall(
     max_tokens=1000,
     seed=123,
     reasoning=True,
+    provider="openai-compatible",
 )
 
 
@@ -55,6 +56,13 @@ def _load(tmp_path: Path, config: str) -> ModelRegistry:
             id="endpoint-kind",
         ),
         pytest.param(
+            _TEXT.replace('kind = "text"', 'kind = "embedding"')
+            + _C1
+            + 'model_alias = "text-main"\n',
+            "C1 requires a text endpoint; 'text-main' is embedding",
+            id="embedding-cannot-bind-agent",
+        ),
+        pytest.param(
             _TEXT.replace("http://", "ftp://"), "base_url must be an HTTP(S) URL", id="url-scheme"
         ),
         pytest.param(
@@ -66,7 +74,7 @@ def _load(tmp_path: Path, config: str) -> ModelRegistry:
     ],
 )
 def test_load_errors(tmp_path: Path, config: str, error: str) -> None:
-    """Decision #9: reject unsafe routing and invalid sampling at config load."""
+    """Decision #9 and #89: reject incompatible routing and invalid sampling at config load."""
     with pytest.raises(ModelRegistryError) as exc:
         _load(tmp_path, config)
     assert error in str(exc.value)
@@ -132,10 +140,38 @@ def test_resolve_call(tmp_path: Path, config: str, agent: str, expected: ModelCa
 
 
 def test_example_config() -> None:
-    """Decision #33: the example explicitly binds every agent to its reasoning policy."""
+    """#33 / #89: the example binds agent reasoning and derives the guided JSON mode."""
     root = Path(__file__).resolve().parents[3]
     registry = ModelRegistry.from_toml(root / "config" / "models.example.toml")
     agents = [*(f"C{i}" for i in range(10)), *(f"V{i}" for i in range(5)), "R1"]
     assert {agent: binding.reasoning for agent, binding in registry.bindings.items()} == {
         agent: agent in {"C1", "V1", "C6"} for agent in agents
     }
+    assert registry.endpoint("text-main").json_mode == "json_schema"
+
+
+@pytest.mark.parametrize(
+    ("options", "guided_json", "expected"),
+    [
+        pytest.param(
+            'provider = "sovereigneg"\napi_key_env = "SOVEREIGN_API_KEY"\n'
+            'json_mode = "json_object"\nreasoning_request = {reasoning_effort = "low"}\n',
+            True,
+            ("sovereigneg", "SOVEREIGN_API_KEY", "json_object", {"reasoning_effort": "low"}),
+            id="sovereign-endpoint-options",
+        ),
+        pytest.param("", False, ("openai-compatible", None, "none", None), id="legacy-json-mode"),
+    ],
+)
+def test_endpoint_options(
+    tmp_path: Path, options: str, guided_json: bool, expected: tuple[object, ...]
+) -> None:
+    """#89 / #161: expose provider options and preserve behavior of existing model configs."""
+    config = _TEXT if guided_json else _TEXT.replace("guided_json = true", "guided_json = false")
+    endpoint = _load(tmp_path, config + options).endpoint("text-main")
+    assert (
+        endpoint.provider,
+        endpoint.api_key_env,
+        endpoint.json_mode,
+        endpoint.reasoning_request,
+    ) == (expected)
