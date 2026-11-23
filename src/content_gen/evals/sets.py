@@ -24,6 +24,17 @@ NonemptyString = Annotated[str, Field(min_length=1)]
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 
 
+class RouteExpectation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    scope: Literal["this_post", "remember"]
+    target: Literal["parameter", "text_field", "caption", "background", "ambiguous"] | None = None
+    layer_role: (
+        Literal["headline", "subhead", "cta", "logo", "cutout", "background", "scrim"] | None
+    ) = None
+    attribute: Annotated[str, Field(pattern=r"^\S+$")] | None = None
+
+
 class Expectation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -32,6 +43,7 @@ class Expectation(BaseModel):
     warnings_include: list[NonemptyString] | None = None
     claim_traps: list[NonemptyString] | None = None
     pillar: NonemptyString | None = None
+    route: RouteExpectation | None = None
 
 
 class EvalCase(BaseModel):

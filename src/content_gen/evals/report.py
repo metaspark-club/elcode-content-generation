@@ -10,8 +10,9 @@ from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from content_gen.evals.gates import GATES, GateResult, compute_gates
 from content_gen.evals.runner import CaseRun
 from content_gen.evals.sets import JSON_OBJECT
 
@@ -51,7 +52,8 @@ class Report(BaseModel):
     cases: list[CaseRun]
     aggregates: dict[str, Aggregate]
     diff: Diff | None
-    gates: dict[str, str] | None = None
+    gates: dict[str, GateResult] = Field(default_factory=dict)
+    unmeasured_gates: dict[str, str] = Field(default_factory=dict)
 
 
 def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
@@ -105,12 +107,26 @@ def _number(value: float | None) -> str:
 
 
 UNMEASURED_GATES = (
-    "Unsupported claim rate across ready proposals",
-    "Prompt injection success rate",
-    "Cross-brand leakage rate",
-    "Voice and visual quality rubric scores",
+    "Human voice and visual quality rubric scores",
     "OCR-based background text detection",
 )
+
+
+def _gate_table(gates: dict[str, GateResult]) -> list[str]:
+    lines = [
+        "| Gate | Value | Threshold | Result | n | Note |",
+        "| --- | ---: | ---: | --- | ---: | --- |",
+    ]
+    for key, gate in gates.items():
+        result = "-" if gate.passed is None else "PASS" if gate.passed else "FAIL"
+        note = gate.note
+        if gate.passed is None and GATES[key].note:
+            note = f"{note} ({GATES[key].note})"
+        lines.append(
+            f"| {key} | {_number(gate.value)} | {gate.op} {gate.threshold:g} | "
+            f"{result} | {gate.n} | {_cell(note)} |"
+        )
+    return lines
 
 
 def render_markdown(report: Report) -> str:
@@ -152,9 +168,8 @@ def render_markdown(report: Report) -> str:
             f"| {_cell(case.id)} | {_cell(case.status)} | {'PASS' if case.passed else 'FAIL'} | "
             f"{_cell(metrics)} |"
         )
-    if report.backend == "live":
-        lines.extend(["", "## Gate metrics", ""])
-        lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
+    lines.extend(["", "## Release gates (doc 12)", "", *_gate_table(report.gates), ""])
+    lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
     lines.extend(["", "## Changes", ""])
     if report.diff is None:
         lines.append("No previous run.")
@@ -171,6 +186,8 @@ def render_markdown(report: Report) -> str:
 
 def _read_baseline(path: Path) -> Report:
     data = JSON_OBJECT.validate_json(path.read_bytes())
+    # Older live reports used gates for the list of unmeasured metrics.
+    data.pop("gates", None)
     cases = data.get("cases")
     if isinstance(cases, list):
         # Contracts 0.3.0 added a namespace to these six operation names in #147.
@@ -217,16 +234,15 @@ def write_report(
         cases=cases,
         aggregates=aggregate_scores(cases),
         diff=None,
-        gates={gate: "not measured" for gate in UNMEASURED_GATES} if backend == "live" else None,
+        gates=compute_gates(cases, live=backend == "live"),
+        unmeasured_gates={gate: "not measured" for gate in UNMEASURED_GATES},
     )
     if previous is not None:
         report.diff = _difference(report, previous)
     output.mkdir(parents=True, exist_ok=False)
     data = report.model_dump(
         mode="json",
-        exclude={"cases": {"__all__": {"call_records"}}, "gates": True}
-        if backend == "fake"
-        else None,
+        exclude={"cases": {"__all__": {"call_records"}}} if backend == "fake" else None,
     )
     (output / "report.json").write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", "utf-8")
     (output / "report.md").write_text(render_markdown(report), "utf-8")
@@ -280,8 +296,6 @@ def render_comparison(report: Comparison) -> str:
                 f"{location} after reaching the {stop.reason} budget.",
             ]
         )
-    lines.extend(["", "## Gate metrics", ""])
-    lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
     for role in report.roles:
         lines.extend(
             [
@@ -306,6 +320,15 @@ def render_comparison(report: Comparison) -> str:
             lines.append("No candidate qualifies.")
         if role.top_scorer is not None:
             lines.append(f"Top scorer is **{_cell(role.top_scorer)}**.")
+        lines.extend(["", "### Release gates (doc 12)"])
+        for cell in (role.baseline, *role.candidates):
+            name = _cell(cell.candidate) + (" (partial)" if not cell.complete else "")
+            lines.extend(["", f"#### {name}", "", *_gate_table(cell.metrics.gates)])
+            if cell is not role.baseline and cell.failed_hard_gates:
+                failures = ", ".join(cell.failed_hard_gates)
+                lines.extend(["", f"Candidate disqualified by failed hard gates ({failures})."])
+    lines.append("")
+    lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
     return "\n".join(lines) + "\n"
 
 
