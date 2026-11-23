@@ -86,10 +86,5 @@ markers = [
     "xdist_group(name): keep tests sharing PostgreSQL on the same worker",
 ]
 
-[tool.uv.workspace]
-members = [
-    "vendor/elcode-contracts/python",
-]
-
 [tool.uv.sources]
-elcode-contracts = { workspace = true, editable = true }
+elcode-contracts = { path = "vendor/elcode-contracts/python" }

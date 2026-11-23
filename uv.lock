@@ -2,12 +2,6 @@ version = 1
 revision = 3
 requires-python = "==3.12.*"
 
-[manifest]
-members = [
-    "elcode-content-generation",
-    "elcode-contracts",
-]
-
 [[package]]
 name = "alembic"
 version = "1.20.1"
@@ -287,7 +281,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
-    { name = "elcode-contracts", editable = "vendor/elcode-contracts/python" },
+    { name = "elcode-contracts", directory = "vendor/elcode-contracts/python" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "jsonschema", specifier = ">=4.23" },
@@ -316,7 +310,7 @@ dev = [
 [[package]]
 name = "elcode-contracts"
 version = "0.3.0"
-source = { editable = "vendor/elcode-contracts/python" }
+source = { directory = "vendor/elcode-contracts/python" }
 dependencies = [
     { name = "pydantic" },
 ]
