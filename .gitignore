@@ -21,6 +21,9 @@ build/
 .pi-sessions/
 .work-orders/
 
+# Local object storage
+var/
+
 # Eval outputs
 evals/reports/
 evals/runs/
