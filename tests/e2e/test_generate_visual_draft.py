@@ -12,7 +12,7 @@ from content_gen.adapters.fakes import ApproxFontMetrics, FakeLLM, FakeVisionLLM
 from content_gen.pipelines.visuals.qa import check_design
 from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.ports.asset_locator import NoAssetLocator
-from content_gen.ports.image import MatteImageRequest, SegmentImageRequest
+from content_gen.ports.image import MatteImageRequest, SegmentImageRequest, SubjectBox
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
@@ -29,6 +29,7 @@ from .visual_scripts import (
     NOPE,
     PHOTO,
     PHOTO_TEMPLATE,
+    SUBJECT_BOX,
     TEMPLATE,
     TONE,
     V0,
@@ -154,6 +155,23 @@ ROWS = (
         cutout_case="no_key",
         cutout_warning="cutout_unavailable:no_source_key",
     ),
+    Row(
+        "cutout-foreign-cached-mask-dropped",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="foreign_mask",
+        cutout_warning="cutout_dropped:mask_out_of_scope",
+    ),
+    Row("cutout-solid-mode-blocked", mode="solid", template=CUTOUT_TEMPLATE, cutout_case="solid"),
+    Row(
+        "cutout-subject-outside-slot",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=3,
+        cutout_case="outside_slot",
+        cutout_warning="cutout_dropped:subject_box_outside_slot",
+    ),
 )
 
 
@@ -184,12 +202,26 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             message_id="msg_elcode_m1",
         )
     cutout_photo = PHOTO
+    photo: dict[str, object] = {}
     if row.cutout_case:
+        data["background_mode"] = row.mode
         photo = cast(
             dict[str, object], records(mapping(snapshot["retrieval_candidates"])["photos"])[0]
         )
-        if row.cutout_case == "cached":
+        if row.cutout_case in {"cached", "foreign_mask"}:
             photo["mask_asset_id"] = MASK
+            if row.cutout_case == "foreign_mask":
+                photos = cast(
+                    list[dict[str, object]], mapping(snapshot["retrieval_candidates"])["photos"]
+                )
+                photos.append(
+                    {
+                        **photo,
+                        "brand_id": load_snapshot("bloom_bakery_full")["brand_id"],
+                        "asset_id": MASK,
+                    }
+                )
+                photos[-1].pop("mask_asset_id")
         elif row.cutout_case == "consent":
             photo["flags"] = ["consent_needed"]
         elif row.cutout_case == "foreign":
@@ -213,6 +245,17 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         for angle in cast(list[dict[str, object]], brief["angles"]):
             angle["allowed_fact_ids"] = ["fact_bloom_007"] if angle["id"] == "A1" else []
 
+    selector_snapshot = snapshot
+    if row.cutout_case in {"foreign", "foreign_mask"}:
+        selector_snapshot = {
+            "retrieval_candidates": {"photos": [photo] if row.cutout_case == "foreign_mask" else []}
+        }
+    subject_box = SUBJECT_BOX
+    if row.cutout_case == "overlap":
+        subject_box = {**SUBJECT_BOX, "y": 0.12}
+    elif row.cutout_case == "outside_slot":
+        subject_box = {"x": 0.01, "y": 0.01, "w": 0.03, "h": 0.03}
+
     model = FakeLLM(
         {}
         if row.template == NOPE
@@ -224,17 +267,13 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                     snapshot,
                     bloom=row.bloom,
                     cutout=cutout_photo if row.cutout_case else None,
-                    overlaps_text=row.cutout_case == "overlap",
+                    subject_box=subject_box,
                 )
             ]
             * (2 if row.reject_rounds else 1),
             V2: [
                 assets_reply(
-                    snapshot
-                    if row.cutout_case != "foreign"
-                    else {
-                        "retrieval_candidates": {"photos": []},
-                    },
+                    selector_snapshot,
                     logo,
                     row.hero,
                     cutout=cutout_photo if row.cutout_case else None,
@@ -270,10 +309,11 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         assert_error(result, "cancelled", status="cancelled")
         assert worker.cancelled
         return
-    if row.template == NOPE:
+    if row.template == NOPE or row.cutout_case == "solid":
         assert_error(result, "invalid_request")
         assert not model.calls
         assert not vision.calls
+        assert not worker.requests
         return
 
     assert "output" in result, result
@@ -315,6 +355,8 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             )
             if row.cutout_case == "foreign":
                 assert cutout_photo not in json.dumps(output)
+            if row.cutout_case == "foreign_mask":
+                assert MASK not in json.dumps(output)
             if row.cutout_case == "overlap":
                 assert sum(call.call.prompt_ref.startswith(f"{V1}@") for call in model.calls) == 1
         else:
@@ -329,6 +371,17 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                 assert props["mask_asset_id"] == MASK
             else:
                 assert [type(req) for req in mask_jobs] == [SegmentImageRequest, MatteImageRequest]
+                segment, matte = mask_jobs
+                assert isinstance(segment, SegmentImageRequest)
+                assert isinstance(matte, MatteImageRequest)
+                assert segment.box == SubjectBox(0, 0, 1, 1)
+                # #95: the fixture photo revision has a stable key across layouts and posts.
+                digest = "f77c106a95f0aeb7402c322ff76bb75be34b53d58188a840ef574e90c46cfe13"
+                prefix = f"generated/{snapshot['brand_id']}/cutouts/{digest}"
+                assert segment.request_id == f"{digest}:segment"
+                assert matte.request_id == f"{digest}:matte"
+                assert segment.output_prefix == f"{prefix}/segment"
+                assert matte.output_prefix == f"{prefix}/matte"
                 mask = assets[-1]
                 assert props["mask_asset_id"] == mask["asset_id"]
                 assert mask["seed"] == 0
@@ -336,7 +389,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                     assert image.mode == "L"
                     assert image.size == (80, 100)
                     assert image.getpixel((40, 50)) == 255
-                    assert image.getpixel((0, 0)) == 0
+                    assert image.getpixel((0, 0)) == 255
     if row.fallback_warning:
         assert row.fallback_warning in cast(list[str], output["warnings"])
     if row.mode != "generate":

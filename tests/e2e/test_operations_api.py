@@ -53,10 +53,16 @@ def request_fixture(
     )
 
 
-@pytest.mark.parametrize("operation_type", OPERATION_TYPES)
-def test_contract_round(operation_type: str) -> None:
+@pytest.mark.parametrize(
+    ("operation_type", "scenario"),
+    [
+        *((name, "happy_path") for name in OPERATION_TYPES),
+        pytest.param("generate_visual_draft", "cutout", id="95-stub-cutout"),
+    ],
+)
+def test_contract_round(operation_type: str, scenario: str) -> None:
     """Protects #37 Done when / architecture §7: asynchronous, contract-valid identity echo."""
-    payload = request_fixture(operation_type)
+    payload = request_fixture(operation_type, scenario)
     payload["request_id"] = str(uuid4())
     with TestClient(
         create_app(settings=AUTH_SETTINGS, store=InMemoryOperationStore()), headers=AUTH_HEADERS
@@ -83,6 +89,17 @@ def test_contract_round(operation_type: str) -> None:
             assert body[key] == payload[key]
         assert body["operation_id"] == operation_id
         assert body["provenance"]["pipeline_version"] == "stub-0"
+        if scenario == "cutout":
+            fixture = json.loads((FIXTURES / operation_type / "cutout.result.json").read_bytes())
+            expected = fixture["output"]["generated_assets"]
+            assert body["output"]["generated_assets"][-1] == expected[-1]
+            assert (
+                body["output"]["design_document"]["layers"][1]["props"]["mask_asset_id"]
+                == expected[-1]["asset_id"]
+            )
+            assert body["output"]["generated_assets"][0]["s3_key"] == expected[0]["s3_key"].replace(
+                fixture["operation_id"], operation_id
+            )
 
 
 class StoppedExecutor:

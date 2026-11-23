@@ -1,11 +1,14 @@
 """Shared design shape and service invariants for editable layer lists."""
 
 import json
+import re
 from collections.abc import Mapping
 from hashlib import sha256
 
+from content_gen.agents.v2_checks import cutout_photo, cutout_photo_rejection
 from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import validate_shared
+from content_gen.operations.snapshot import image_asset_conflicts
 from content_gen.prompts.blocks.core import mapping, records, sequence
 
 VISUAL_RESULT_SCHEMA = "schemas/operations/generate_visual_draft.result.schema.json"
@@ -17,6 +20,18 @@ def generated_prefix(brand_id: str, operation_id: str) -> str:
 
 def cutout_prefix(brand_id: str) -> str:
     return generated_prefix(brand_id, "cutouts")
+
+
+def is_cutout_mask_key(key: str, brand_prefix: str) -> bool:
+    prefix = brand_prefix + "/"
+    if not key.startswith(prefix):
+        return False
+    path = key.removeprefix(prefix)
+    return (
+        re.fullmatch(r"[0-9a-f]{64}/matte/.+", path) is not None
+        and "\\" not in path
+        and not any(part in {"", ".", ".."} for part in path.split("/"))
+    )
 
 
 def asset_id(key: str) -> str:
@@ -46,9 +61,6 @@ def existing_library_assets_in_scope(
     photos.update(sequence(fields.get("s6.photo_library")))
     logo_rows = (*records(candidates.get("logos")), *records(fields.get("s6.logos")))
     images = {"logo": {logo["asset_id"] for logo in logo_rows}, "photo": photos}
-    cutout_photos = {
-        row["asset_id"]: row for row in photo_rows if row.get("brand_id") == snapshot["brand_id"]
-    }
     masks = {
         (role, row["asset_id"], row["mask_asset_id"])
         for role, rows in (("photo", photo_rows), ("logo", logo_rows))
@@ -60,18 +72,13 @@ def existing_library_assets_in_scope(
         props = mapping(layer["props"])
         if layer["type"] == "image":
             role = str(layer["role"])
+            if role == "cutout":
+                continue  # Checked against the pinned design by retain_eligible_cutouts.
             allowed = images.get(role)
             asset = props["asset_id"]
             if allowed is not None and asset not in allowed:
                 return False
-            if role == "cutout":
-                photo = cutout_photos.get(asset)
-                mask = props.get("mask_asset_id")
-                if photo is None or not isinstance(mask, str):
-                    return False
-                if photo.get("mask_asset_id") != mask:
-                    return False
-            elif "mask_asset_id" in props and (role, asset, props["mask_asset_id"]) not in masks:
+            if "mask_asset_id" in props and (role, asset, props["mask_asset_id"]) not in masks:
                 return False
         if (
             layer["type"] == "text"
@@ -80,6 +87,30 @@ def existing_library_assets_in_scope(
         ):
             return False
     return True
+
+
+def retain_eligible_cutouts(
+    layers: list[Mapping[str, object]], snapshot: Mapping[str, object]
+) -> tuple[list[Mapping[str, object]], list[str]]:
+    """Retain the app's pinned masks while their source photos are still eligible."""
+    kept: list[Mapping[str, object]] = []
+    warnings: list[str] = []
+    for layer in layers:
+        if layer["role"] == "cutout":
+            props = mapping(layer["props"])
+            photo = cutout_photo(snapshot, props.get("asset_id"))
+            reason = cutout_photo_rejection(photo)
+            mask = props.get("mask_asset_id")
+            if reason is None:
+                if not isinstance(mask, str):
+                    reason = "mask_missing"
+                elif image_asset_conflicts(snapshot, mask):
+                    reason = "mask_out_of_scope"
+            if reason is not None:
+                warnings.append(f"cutout_removed:{reason}")
+                continue
+        kept.append(layer)
+    return kept, warnings
 
 
 def validate_background_update(before: Mapping[str, object], after: Mapping[str, object]) -> None:

@@ -8,7 +8,7 @@ from typing import cast
 from content_gen.operations.caption_result import caption_audit_receipts
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceRecorder
-from content_gen.pipelines.visuals.design import asset_id
+from content_gen.pipelines.visuals.design import asset_id, cutout_prefix, is_cutout_mask_key
 from content_gen.prompts.blocks.core import records
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
@@ -24,9 +24,16 @@ def _bind_image_receipts(
     """Rebind the fixture's image-worker outputs to this submitted operation."""
     old_prefix = f"generated/{record.brand_id}/{fixture_operation_id}/"
     new_prefix = f"generated/{record.brand_id}/{record.operation_id}/"
+    mask_prefix = cutout_prefix(record.brand_id)
     ids: dict[str, str] = {}
     for receipt in cast(list[dict[str, object]], output["generated_assets"]):
         old_key = str(receipt["s3_key"])
+        if record.operation_type == "content.generate_visual_draft" and is_cutout_mask_key(
+            old_key, mask_prefix
+        ):
+            if receipt["asset_id"] != asset_id(old_key) or receipt["seed"] != 0:
+                raise ValueError("Visual fixture contains an invalid cut-out receipt")
+            continue
         if not old_key.startswith(old_prefix):
             raise ValueError("Visual fixture contains an image from a different operation")
         key = new_prefix + old_key[len(old_prefix) :]

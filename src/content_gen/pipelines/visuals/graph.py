@@ -21,7 +21,7 @@ from .image_jobs import asset_receipt
 from .qa import QaFixResult, auto_fix
 from .state import VisualDraftRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
 from .subject import CutoutResult, prepare_cutout
-from .templates import TemplateNotFound, default_catalogue
+from .templates import TemplateNotFound, default_catalogue, supports_background_mode
 
 DRAFT_STAGES = (
     "poster_copy_planner",
@@ -56,12 +56,10 @@ def _template(request: VisualDraftRequest) -> PosterTemplate:
             template = catalogue.get(request.template_preference)
         except TemplateNotFound as exc:
             raise VisualInputError("Unknown template preference") from exc
-        if mode != "solid" and mode not in template.background_modes:
+        if not supports_background_mode(template, mode):
             raise VisualInputError("Template does not support the requested background mode")
         return template
-    if mode == "solid":
-        return next(iter(catalogue.templates.values()))
-    supported = [t for t in catalogue.templates.values() if mode in t.background_modes]
+    supported = [t for t in catalogue.templates.values() if supports_background_mode(t, mode)]
     if not supported:
         raise VisualInputError("No template supports the requested background mode")
     return next((t for t in supported if t.preferred_background_mode == mode), supported[0])

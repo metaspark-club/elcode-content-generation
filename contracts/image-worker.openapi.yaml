@@ -42,8 +42,9 @@ paths:
     post:
       operationId: segmentImage
       description: >-
-        Submit a stored photo and a box in fractions of the full photo. On
-        success the job has one single-channel PNG subject mask with seed 0.
+        Submit a stored photo with an optional region of the source photo
+        (default full frame). On success the job has one single-channel PNG
+        subject mask with seed 0.
       requestBody:
         required: true
         content:
@@ -179,7 +180,7 @@ components:
     SegmentImageRequest:
       type: object
       additionalProperties: false
-      required: [request_id, source_key, box, output_prefix]
+      required: [request_id, source_key, output_prefix]
       properties:
         request_id:
           type: string
@@ -189,6 +190,8 @@ components:
           minLength: 1
         box:
           $ref: '#/components/schemas/SubjectBox'
+          description: Optional region of the source photo. Defaults to the full frame.
+          default: {x: 0, y: 0, w: 1, h: 1}
         output_prefix:
           type: string
           minLength: 1

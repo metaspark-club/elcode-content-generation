@@ -46,13 +46,16 @@ class Row:
     fail: bool = False
     template: str = TEMPLATE
     foreign_asset: str | None = None
+    consent_revoked: bool = False
 
 
 ROWS = (
     Row("happy"),  # #147: replace the shared fixture's background without changing other layers.
     Row("user-edits-kept", user_edit=True),  # #78 / doc 12 QA: never fix a user layer.
     Row("failure-keeps-background", fail=True),  # #78 / #31: preserve the entire document.
-    Row("cutout-kept-on-regenerate", template=CUTOUT_TEMPLATE),  # #95: only replace background.
+    # #95: a new mask from the pinned draft can be kept until the photo loses consent.
+    Row("cutout-kept-on-regenerate", template=CUTOUT_TEMPLATE),
+    Row("cutout-removed-on-regenerate", template=CUTOUT_TEMPLATE, consent_revoked=True),
     Row("unknown-template", template=NOPE),  # #78 / #69: reject unknown design templates.
     # #160: scope secondary references even when the primary photo is approved.
     Row("foreign-photo-mask", foreign_asset="mask"),
@@ -99,11 +102,14 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
             prior = json.loads((FIXTURES / "generate_visual_draft/cutout.result.json").read_bytes())
             document = cast(dict[str, object], prior["output"]["design_document"])
             layers = cast(list[dict[str, object]], document["layers"])
-            linked_photo = cast(
-                dict[str, object],
-                records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0],
-            )
-            linked_photo["mask_asset_id"] = mapping(layers[1]["props"])["mask_asset_id"]
+            if row.consent_revoked:
+                revoked_photo = cast(
+                    dict[str, object],
+                    records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0],
+                )
+                revoked_photo["flags"] = ["consent_needed"]
+                # Even an explicitly linked mask must be dropped when the photo is rejected.
+                revoked_photo["mask_asset_id"] = mapping(layers[1]["props"])["mask_asset_id"]
         if row.foreign_asset == "mask":
             photo = records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0]
             logo = next(layer for layer in layers if layer["role"] == "logo")
@@ -155,7 +161,12 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
 
     after = records(updated["layers"])
     assert updated["version"] == original["version"]
-    assert [layer["id"] for layer in after] == [layer["id"] for layer in original_layers]
+    expected_layers = [
+        layer
+        for layer in original_layers
+        if not (row.consent_revoked and layer["role"] == "cutout")
+    ]
+    assert [layer["id"] for layer in after] == [layer["id"] for layer in expected_layers]
     assert (
         mapping(after[0]["props"])["asset_id"] != mapping(original_layers[0]["props"])["asset_id"]
     )
@@ -163,10 +174,13 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     assert len(assets) == 3
     assert_generated_assets(assets, worker)
     assert_generated_background(assets[-1], after[0], worker)
-    assert json.dumps(after[1:], sort_keys=True) == json.dumps(original_layers[1:], sort_keys=True)
+    assert json.dumps(after[1:], sort_keys=True) == json.dumps(expected_layers[1:], sort_keys=True)
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")
     assert str(data["constraint_text"]) in user
-    if row.template == CUTOUT_TEMPLATE:
+    if row.consent_revoked:
+        assert "cutout_removed:Consent is not recorded." in cast(list[str], output["warnings"])
+        assert "<existing_cutout>" not in user
+    elif row.template == CUTOUT_TEMPLATE:
         assert "<existing_cutout>" in user
         assert str(mapping(original_layers[1]["props"])["alt"]) in user

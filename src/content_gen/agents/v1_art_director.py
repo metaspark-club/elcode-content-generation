@@ -18,7 +18,7 @@ from content_gen.contracts.generated.internal.poster_template_schema import Bbox
 from content_gen.contracts.generated.internal.v1_art_director_output_schema import (
     V1ArtDirectorModelOutput as V1ModelOutput,
 )
-from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.pipelines.visuals.templates import default_catalogue, supports_background_mode
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
@@ -84,7 +84,7 @@ def _offered(inp: ArtDirectionInput) -> dict[str, PosterTemplate]:
     offered = {
         key: t
         for key, t in default_catalogue().templates.items()
-        if (inp.background_mode == "solid" or inp.background_mode in t.background_modes)
+        if supports_background_mode(t, inp.background_mode)
         and (inp.template_preference is None or inp.template_preference == key)
     }
     if not offered:

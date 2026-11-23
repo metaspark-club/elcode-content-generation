@@ -97,7 +97,7 @@ def direction_reply(
     *,
     bloom: bool = False,
     cutout: str | None = None,
-    overlaps_text: bool = False,
+    subject_box: Mapping[str, float] = SUBJECT_BOX,
 ) -> Reply:
     if bloom:
         out = draft(
@@ -117,7 +117,7 @@ def direction_reply(
     if cutout:
         value.update(
             cutout={"needed": True, "asset_id": cutout, "reason": "The photo carries the message."},
-            subject_box={**SUBJECT_BOX, "y": 0.12} if overlaps_text else SUBJECT_BOX,
+            subject_box=dict(subject_box),
             scrim={"needed": True, "colour": TONE, "opacity": 0.4},
         )
     return Reply.json(value)

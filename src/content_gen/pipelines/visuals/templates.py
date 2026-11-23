@@ -63,6 +63,12 @@ def boxes_intersect(a: Bbox, b: Bbox) -> bool:
     return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 
 
+def supports_background_mode(template: PosterTemplate, mode: str) -> bool:
+    # The catalogue omits the standard solid option. Cut-out templates require
+    # an explicitly supported mode when selected for a new draft.
+    return mode in template.background_modes or (mode == "solid" and template.cutout_slot is None)
+
+
 def check_template(t: PosterTemplate) -> list[str]:
     """Return every geometry violation; touching edges are not intersections."""
     problems: list[str] = []

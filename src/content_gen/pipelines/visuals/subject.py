@@ -3,7 +3,6 @@
 import json
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import cast
 
 from content_gen.agents.v1_art_director import V1Result
 from content_gen.agents.v2_asset_selector import V2Result
@@ -48,12 +47,9 @@ async def prepare_cutout(run: VisualRun, direction: V1Result, selection: V2Resul
     if not source or not source.strip():
         return CutoutResult(warning="cutout_unavailable:no_source_key")
 
-    layout = mapping(direction.output["layout_intent"])
-    box_data = mapping(layout["subject_box"])
-    box = SubjectBox(*(cast(float, box_data[key]) for key in ("x", "y", "w", "h")))
-    # Normalize signed zero so equivalent boxes use the same worker idempotency key.
-    box_coords = tuple(value or 0.0 for value in (box.x, box.y, box.w, box.h))
-    identity = (run.brand_id, photo_id, photo["source_revision_id"], box_coords)
+    # Layout coordinates describe the canvas; segment the main subject in the source frame.
+    box = SubjectBox(0, 0, 1, 1)
+    identity = (run.brand_id, photo_id, photo["source_revision_id"])
     digest = sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
     prefix = f"{cutout_prefix(run.brand_id)}/{digest}"
     try:

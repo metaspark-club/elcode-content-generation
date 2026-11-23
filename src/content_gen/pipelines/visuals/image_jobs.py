@@ -54,7 +54,7 @@ class ImageJobFailed(Exception):  # noqa: N818
 
 # Public exception name required by #73.
 class ImageJobTimeout(Exception):  # noqa: N818
-    """The worker exceeded the polling deadline; cancellation has been attempted."""
+    """The worker exceeded this operation's polling deadline."""
 
     def __init__(self, job_id: str) -> None:
         self.job_id = job_id
@@ -134,6 +134,8 @@ async def run_image_job(
         raise ValueError("Image job poll interval must be finite and nonnegative")
     await check_cancelled()
     start = clock()
+    # Mask jobs are shared across posts, including those submitted by other service instances.
+    cancel_on_departure = isinstance(submit, GenerateImageRequest | UpscaleImageRequest)
     if isinstance(submit, GenerateImageRequest):
         job_id = await port.generate(submit)
         node = "image.generate"
@@ -150,8 +152,9 @@ async def run_image_job(
         try:
             await check_cancelled()
         except OperationCancelled:
-            with suppress(ImageWorkerError):
-                await port.cancel(job_id)
+            if cancel_on_departure:
+                with suppress(ImageWorkerError):
+                    await port.cancel(job_id)
             raise
         job = await port.job(job_id)
         if job.status == "succeeded":
@@ -175,7 +178,8 @@ async def run_image_job(
         if job.status == "cancelled":
             raise ImageJobFailed(job_id, "cancelled")
         if clock() - start >= timeout_s:
-            with suppress(ImageWorkerError):
-                await port.cancel(job_id)
+            if cancel_on_departure:
+                with suppress(ImageWorkerError):
+                    await port.cancel(job_id)
             raise ImageJobTimeout(job_id)
         await sleep(poll_interval_s)

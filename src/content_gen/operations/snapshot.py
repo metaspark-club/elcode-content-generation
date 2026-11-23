@@ -19,6 +19,14 @@ class SnapshotInputError(ValueError):
     """The submitted snapshot or its identity is invalid."""
 
 
+def image_asset_conflicts(snapshot: Mapping[str, object], asset_id: object) -> bool:
+    """Return whether a candidate in the original snapshot belongs to another brand."""
+    foreign_ids = snapshot.get("_foreign_image_ids")
+    return (
+        isinstance(foreign_ids, frozenset) and isinstance(asset_id, str) and asset_id in foreign_ids
+    )
+
+
 def snapshot_provenance(snapshot: Mapping[str, object]) -> dict[str, object] | None:
     if not snapshot:
         return None
@@ -82,6 +90,10 @@ def _scope_snapshot(
         for group, id_key in _CANDIDATE_IDS.items()
     }
     scoped["retrieval_candidates"] = candidates
+    # Preserve ownership conflicts for secondary image references after scoping.
+    conflicts = foreign_assets["photo"] | foreign_assets["logo"]
+    if conflicts:
+        scoped["_foreign_image_ids"] = frozenset(conflicts)
 
     # The visual pipeline also uses these library fields as asset references.
     fields = dict(mapping(snapshot.get("fields")))
