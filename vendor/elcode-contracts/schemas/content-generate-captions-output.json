@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-output.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsOutput",
+  "description": "PROVISIONAL — C0 clarification or C1–C7 caption proposals. C6 prior audits may explain a removed claim; displayed candidates must pass their final audit. Semantic rule: When exactly two candidates are returned, warnings must be non-empty.",
+  "oneOf": [
+    {
+      "$ref": "content-generate-captions-output-proposals.json"
+    },
+    {
+      "$ref": "content-generate-captions-output-clarifying-question.json"
+    },
+    {
+      "$ref": "content-generate-captions-output-needs-input.json"
+    }
+  ]
+}

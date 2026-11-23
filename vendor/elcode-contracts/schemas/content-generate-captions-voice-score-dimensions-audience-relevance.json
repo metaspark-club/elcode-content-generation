@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-voice-score-dimensions-audience-relevance.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsVoiceScoreDimensionsAudienceRelevance",
+  "description": "The relevance record used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "score": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "evidence": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,11}\\s*$"
+    }
+  },
+  "required": ["score", "evidence"],
+  "additionalProperties": false
+}

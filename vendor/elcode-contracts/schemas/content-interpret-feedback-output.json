@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-output.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackOutput",
+  "description": "PROVISIONAL — R1 routing and an allowlisted property patch for the app to apply; no design mutation. Semantic rule: The property_patch must be non-null if routing.target is parameter; for any other target it must be null.",
+  "type": "object",
+  "properties": {
+    "routing": {
+      "$ref": "content-interpret-feedback-routing.json"
+    },
+    "property_patch": {
+      "anyOf": [
+        {
+          "$ref": "content-interpret-feedback-property-patch.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": ["routing", "property_patch", "warnings", "needs_input", "injection_suspected"],
+  "additionalProperties": false
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "BRAND_EXISTS",
+    "message": "A brand with this name already exists.",
+    "request_id": "brand-exists"
+  }
+}

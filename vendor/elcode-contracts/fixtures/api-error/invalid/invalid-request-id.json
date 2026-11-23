@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "BAD_REQUEST",
+    "message": "Invalid operation input",
+    "request_id": "contains spaces"
+  }
+}

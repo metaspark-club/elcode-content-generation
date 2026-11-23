@@ -17,6 +17,7 @@ dependencies = [
     "jsonschema>=4.23",
     "referencing>=0.35",
     "pillow>=11",
+    "elcode-contracts",
 ]
 
 [project.scripts]
@@ -47,6 +48,7 @@ target-version = "py312"
 # Schema descriptions, enum names and literals are emitted verbatim; never hand-edit them.
 extend-exclude = [
     ".worktrees", ".pi-sessions", ".work-orders", "src/content_gen/contracts/generated",
+    "vendor",
 ]
 
 [tool.ruff.lint]
@@ -66,6 +68,11 @@ exclude = ["^\\.worktrees/"]
 module = "content_gen.contracts.generated.operations.*"
 disable_error_code = ["assignment"]
 
+# The vendored shared contracts package is generated upstream; never type-check its internals here.
+[[tool.mypy.overrides]]
+module = "elcode_contracts.*"
+ignore_errors = true
+
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true
@@ -77,3 +84,11 @@ addopts = "-ra --strict-markers"
 markers = [
     "xdist_group(name): keep tests sharing PostgreSQL on the same worker",
 ]
+
+[tool.uv.workspace]
+members = [
+    "vendor/elcode-contracts/python",
+]
+
+[tool.uv.sources]
+elcode-contracts = { workspace = true, editable = true }

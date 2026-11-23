@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-rewrite-caption-field-output.json",
+  "x-schema-version": 1,
+  "title": "ContentRewriteCaptionFieldOutput",
+  "description": "PROVISIONAL — Three C8 options with C4 lint and C6 audit per option. Semantic rule: The three lint entries must have option_index values 1, 2 and 3 in that order. The three audit entries must have candidate values \"1\", \"2\" and \"3\" in that order.",
+  "type": "object",
+  "properties": {
+    "options": {
+      "type": "array",
+      "items": {
+        "$ref": "content-rewrite-caption-field-option.json"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "lint": {
+      "type": "array",
+      "items": {
+        "$ref": "content-rewrite-caption-field-lint.json"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "audits": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-passing-audit.json"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": ["options", "warnings", "lint", "audits", "needs_input", "injection_suspected"],
+  "additionalProperties": false
+}

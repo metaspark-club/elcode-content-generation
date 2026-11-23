@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-evidence-selection-rejected-item.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsEvidenceSelectionRejectedItem",
+  "description": "The rejected entry used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["id", "reason"],
+  "additionalProperties": false
+}

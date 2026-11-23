@@ -1,0 +1,19 @@
+{
+  "platform": "instagram",
+  "format": "instagram_static_4_5",
+  "language": "en",
+  "unsupported_language_detected": false,
+  "segment_id": "A",
+  "pillar_id": "p3",
+  "campaign_id": null,
+  "objective_id": "O1",
+  "cta_id": "CTA4",
+  "topic": "Building with a team",
+  "explicit_facts_mentioned": [],
+  "constraints_in_request": [],
+  "tone_overrides": [],
+  "requested_claims": [],
+  "ambiguities": [],
+  "clarifying_question": null,
+  "assumptions": []
+}

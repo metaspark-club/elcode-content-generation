@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-submission.json",
+  "x-schema-version": 2,
+  "title": "OperationSubmission",
+  "description": "Response of POST /v1/operations. Returned quickly; the result is fetched later. A repeated request_id with the same input_hash returns the existing operation with created set to false.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation_id", "request_id", "state", "created"],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this envelope.",
+      "const": 2
+    },
+    "operation_id": {
+      "$ref": "operation-id.json"
+    },
+    "request_id": {
+      "$ref": "uuid.json"
+    },
+    "state": {
+      "$ref": "operation-state.json"
+    },
+    "created": {
+      "description": "True when this call created the operation; false when an existing one was returned.",
+      "type": "boolean"
+    }
+  }
+}

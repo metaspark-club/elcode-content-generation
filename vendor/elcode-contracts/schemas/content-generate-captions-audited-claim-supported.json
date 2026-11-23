@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-audited-claim-supported.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAuditedClaimSupported",
+  "description": "C6’s verdict and suggested action for a claim in the caption.",
+  "type": "object",
+  "properties": {
+    "span": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": ["offer", "number", "ownership", "comparison", "guarantee", "time", "other"]
+    },
+    "verdict": {
+      "const": "supported"
+    },
+    "fact_id": {
+      "$ref": "content-fact-id.json"
+    },
+    "fix": {
+      "enum": ["keep", "remove", "rephrase_as_belief", "add_fact"]
+    },
+    "suggested_rewrite": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["span", "type", "verdict", "fact_id", "fix", "suggested_rewrite"],
+  "additionalProperties": false
+}

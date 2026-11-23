@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-operation-created.json",
+  "x-schema-version": 1,
+  "title": "ApiOperationCreated",
+  "description": "Public HTTP API response to the web app when an operation is accepted (202).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["operation_id"],
+  "properties": {
+    "operation_id": {
+      "$ref": "uuid.json"
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-layer-provenance.json",
+  "x-schema-version": 1,
+  "title": "DesignLayerProvenance",
+  "description": "The pipeline step, model and prompt behind a layer.",
+  "type": "object",
+  "properties": {
+    "node": {
+      "$ref": "content-id.json"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prompt": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\S+@\\d+\\.\\d+\\.\\d+(?:[-+][\\w.+-]+)?$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bundle_version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": ["node", "model", "seed", "prompt", "bundle_version"],
+  "additionalProperties": false
+}

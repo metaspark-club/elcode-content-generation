@@ -1,0 +1,18 @@
+{
+  "angle_id": "A1",
+  "title": "One team, many skills",
+  "hook": "Need different skills for one project?",
+  "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+  "cta": "Tell us what you're trying to build.",
+  "cta_id": "CTA4",
+  "hashtags": [],
+  "claims_used": [
+    {
+      "fact_id": "fact_elcode_005",
+      "text_span": "We assemble and coordinate a multidisciplinary team for you."
+    }
+  ],
+  "assumptions": [],
+  "language": "en",
+  "char_count": 138
+}

@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "DEPENDENCIES_UNAVAILABLE",
+    "message": "Dependencies are unavailable",
+    "request_id": "ready-123",
+    "details": {
+      "status": "not_ready",
+      "dependencies": {
+        "postgres": "up",
+        "redis": "down",
+        "s3": "up"
+      }
+    }
+  }
+}

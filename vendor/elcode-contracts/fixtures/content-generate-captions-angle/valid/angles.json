@@ -1,0 +1,9 @@
+{
+  "id": "A1",
+  "name": "One team, many skills",
+  "hook_style": "question",
+  "emotional_lever": "relief",
+  "approach": "Ask about coordination, then introduce the network.",
+  "allowed_fact_ids": ["fact_elcode_005"],
+  "must_avoid": ["Pricing"]
+}

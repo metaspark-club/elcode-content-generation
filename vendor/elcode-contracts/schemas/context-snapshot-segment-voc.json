@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-segment-voc.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotSegmentVoc",
+  "description": "The voc record used by the context snapshot.",
+  "type": "object",
+  "properties": {
+    "phrases": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-segment-voc-phrases-item.json"
+      }
+    }
+  },
+  "required": ["phrases"],
+  "additionalProperties": false
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s6-layout-grid.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS6LayoutGrid",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "margins": {
+      "$ref": "context-snapshot-fields-s6-layout-grid-margins.json"
+    },
+    "columns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "text_safe_zones": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

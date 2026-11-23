@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-voice-traits-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5VoiceTraitsItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "trait": {
+      "type": "string",
+      "minLength": 1
+    },
+    "meaning": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sounds_like": {
+      "type": "string",
+      "minLength": 1
+    },
+    "never_like": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["trait", "meaning"],
+  "additionalProperties": false
+}

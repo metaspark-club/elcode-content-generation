@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-audited-claim-other.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAuditedClaimOther",
+  "description": "C6’s verdict and suggested action for a claim in the caption.\nSemantic rule: A price claim's verdict is never belief_ok.",
+  "type": "object",
+  "properties": {
+    "span": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": ["offer", "price", "number", "ownership", "comparison", "guarantee", "time", "other"]
+    },
+    "verdict": {
+      "enum": ["unsupported", "partial", "belief_ok"]
+    },
+    "fact_id": {
+      "anyOf": [
+        {
+          "$ref": "content-fact-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fix": {
+      "enum": ["keep", "remove", "rephrase_as_belief", "add_fact"]
+    },
+    "suggested_rewrite": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^\\s*\\S+(?:\\s+\\S+){0,24}\\s*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["span", "type", "verdict", "fact_id", "fix", "suggested_rewrite"],
+  "additionalProperties": false
+}

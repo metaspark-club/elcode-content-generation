@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-style-emoji.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5StyleEmoji",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "allowed": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "max_per_post": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": ["allowed", "max_per_post"],
+  "additionalProperties": false
+}

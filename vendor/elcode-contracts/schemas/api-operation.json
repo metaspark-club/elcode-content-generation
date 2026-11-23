@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-operation.json",
+  "x-schema-version": 2,
+  "title": "ApiOperation",
+  "description": "Public HTTP API operation returned to the web app by read and cancel requests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "state",
+    "failure",
+    "proposal",
+    "created_at",
+    "updated_at",
+    "finished_at"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "uuid.json"
+    },
+    "type": {
+      "$ref": "operation-type.json"
+    },
+    "state": {
+      "$ref": "operation-state.json"
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "reason"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$",
+              "description": "Machine-readable snake_case code. Known codes: internal, timeout, ai_failed, invalid_output, invalid_content, retries_exhausted. New codes may be added in a minor release."
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proposal": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "state", "output", "provenance"],
+          "properties": {
+            "id": {
+              "$ref": "uuid.json"
+            },
+            "state": {
+              "type": "string",
+              "enum": ["available", "applied", "rejected", "stale"]
+            },
+            "output": {
+              "$ref": "system-echo-output.json",
+              "description": "Output schema follows the operation type; system.echo is currently the only type."
+            },
+            "provenance": {
+              "$ref": "provenance.json"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    }
+  }
+}

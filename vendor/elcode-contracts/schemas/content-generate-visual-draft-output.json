@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-output.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftOutput",
+  "description": "PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
+  "type": "object",
+  "properties": {
+    "poster_copy": {
+      "$ref": "content-generate-visual-draft-poster-copy.json"
+    },
+    "rationale": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,39}\\s*$"
+    },
+    "design_document": {
+      "$ref": "design-document.json"
+    },
+    "vision_scores": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-visual-draft-output-vision-scores-item.json"
+      }
+    },
+    "alt_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 125
+    },
+    "background_fallback_used": {
+      "type": "boolean"
+    },
+    "generated_assets": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generated-asset.json"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      }
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": [
+    "poster_copy",
+    "rationale",
+    "design_document",
+    "vision_scores",
+    "alt_text",
+    "background_fallback_used",
+    "generated_assets",
+    "warnings",
+    "needs_input",
+    "injection_suspected"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "revision-ref.json",
+  "x-schema-version": 1,
+  "title": "RevisionRef",
+  "description": "An exact revision of a record that an operation's input was built from. Never a pointer to the latest revision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["record_type", "record_id", "revision"],
+  "properties": {
+    "record_type": {
+      "description": "Kind of record, for example source_revision or brief_revision.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "record_id": { "$ref": "uuid.json" },
+    "revision": {
+      "description": "Revision number of that record, starting at 1.",
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

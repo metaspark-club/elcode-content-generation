@@ -1,0 +1,32 @@
+{
+  "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+  "score": {
+    "checks": {
+      "baked_text": {
+        "found": false,
+        "where": null
+      },
+      "calm_regions_clear": {
+        "clear": true,
+        "issues": []
+      },
+      "palette_adherence": 5,
+      "mood_match": 4,
+      "clutter": 1,
+      "artifacts": {
+        "found": false,
+        "where": null
+      },
+      "forbidden_motif": {
+        "found": false,
+        "which": null
+      },
+      "subject_clash": {
+        "found": false
+      }
+    },
+    "overall": 91,
+    "pass": true,
+    "retry_advice": null
+  }
+}

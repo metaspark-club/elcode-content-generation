@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-evidence-selection-selected-item.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsEvidenceSelectionSelectedItem",
+  "description": "The selected entry used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "role": {
+      "enum": ["proof", "detail", "visual"]
+    },
+    "reason": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,14}\\s*$"
+    }
+  },
+  "required": ["id", "role", "reason"],
+  "additionalProperties": false
+}

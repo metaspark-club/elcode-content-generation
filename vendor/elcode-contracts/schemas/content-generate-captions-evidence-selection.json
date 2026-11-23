@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-evidence-selection.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsEvidenceSelection",
+  "description": "The selected and rejected evidence and any gaps found for the caption.",
+  "type": "object",
+  "properties": {
+    "selected": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-evidence-selection-selected-item.json"
+      },
+      "minItems": 0,
+      "maxItems": 6
+    },
+    "rejected": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-evidence-selection-rejected-item.json"
+      }
+    },
+    "gap": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": ["selected", "rejected", "gap"],
+  "additionalProperties": false
+}

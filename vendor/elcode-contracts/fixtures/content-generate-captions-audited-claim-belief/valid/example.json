@@ -1,0 +1,8 @@
+{
+  "span": "Example",
+  "type": "offer",
+  "verdict": "belief_ok",
+  "fact_id": "example",
+  "fix": "keep",
+  "suggested_rewrite": "example"
+}

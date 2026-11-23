@@ -1,0 +1,195 @@
+{
+  "poster_copy": {
+    "slots": {
+      "headline": {
+        "text": "Need different skills for one project?",
+        "source_span": "Need different skills for one project?",
+        "modified": false,
+        "meaning_risk": "none",
+        "review_required": false
+      },
+      "subhead": null,
+      "cta": {
+        "text": "Tell us",
+        "source_span": "Tell us what you're trying to build.",
+        "modified": true,
+        "meaning_risk": "low",
+        "review_required": true
+      },
+      "tag": null
+    },
+    "total_words": 8,
+    "meaning_risk": "low",
+    "notes": "Review the shortened CTA before approval."
+  },
+  "rationale": "Keep the headline high and use a simple network diagram to illustrate collaboration.",
+  "design_document": {
+    "schema_version": 1,
+    "post_id": "post_elcode_demo",
+    "version": 1,
+    "language": "en",
+    "canvas": {
+      "w": 1080,
+      "h": 1350,
+      "format": "instagram_static_4_5",
+      "template": "template_elcode_network_v1"
+    },
+    "tokens_ref": "pkg_elcode_v2",
+    "layers": [
+      {
+        "id": "layer_bg",
+        "type": "image",
+        "role": "background",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "w": 1080,
+          "h": 1350
+        },
+        "props": {
+          "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+          "fit": "cover",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "image",
+          "model": "fixture-image",
+          "seed": 41,
+          "prompt": "generate_visual_draft.v1@0.1.0",
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_headline",
+        "type": "text",
+        "role": "headline",
+        "bbox": {
+          "x": 100,
+          "y": 140,
+          "w": 875,
+          "h": 190
+        },
+        "props": {
+          "text": "Need different skills for one project?",
+          "font_family": "Inter",
+          "font_weight": 600,
+          "font_size": 58,
+          "colour": "#161616",
+          "align": "left",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_cta",
+        "type": "text",
+        "role": "cta",
+        "bbox": {
+          "x": 100,
+          "y": 370,
+          "w": 875,
+          "h": 190
+        },
+        "props": {
+          "text": "Tell us",
+          "font_family": "Inter",
+          "font_weight": 600,
+          "font_size": 28,
+          "colour": "#161616",
+          "align": "left",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_logo",
+        "type": "image",
+        "role": "logo",
+        "bbox": {
+          "x": 100,
+          "y": 1170,
+          "w": 150,
+          "h": 62
+        },
+        "props": {
+          "asset_id": "asset_elcode_logo",
+          "fit": "contain",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      }
+    ]
+  },
+  "vision_scores": [
+    {
+      "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+      "score": {
+        "checks": {
+          "baked_text": {
+            "found": false,
+            "where": null
+          },
+          "calm_regions_clear": {
+            "clear": true,
+            "issues": []
+          },
+          "palette_adherence": 5,
+          "mood_match": 4,
+          "clutter": 1,
+          "artifacts": {
+            "found": false,
+            "where": null
+          },
+          "forbidden_motif": {
+            "found": false,
+            "which": null
+          },
+          "subject_clash": {
+            "found": false
+          }
+        },
+        "overall": 91,
+        "pass": true,
+        "retry_advice": null
+      }
+    }
+  ],
+  "alt_text": "Network diagram beneath the headline “Need different skills for one project?” and CTA “Tell us”.",
+  "background_fallback_used": false,
+  "generated_assets": [
+    {
+      "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+      "s3_key": "generated/brand_elcode/op_elcode_generate_visual_draft_happy_path/seed_41_upscaled.png",
+      "seed": 41,
+      "model": "fixture-image",
+      "model_version": "fixture-image-1",
+      "width": 1080,
+      "height": 1350
+    }
+  ],
+  "warnings": [],
+  "needs_input": [],
+  "injection_suspected": false
+}

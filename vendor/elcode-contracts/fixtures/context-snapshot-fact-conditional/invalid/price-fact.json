@@ -1,0 +1,11 @@
+{
+  "fact_id": "fact_elcode_005",
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "statement": "The discovery workshop costs 1500.50 EGP.",
+  "type": "price",
+  "source": "user_statement",
+  "status": "confirmed",
+  "public_use": "conditional",
+  "condition": "Only for first-time customers.",
+  "support_level": "stated"
+}

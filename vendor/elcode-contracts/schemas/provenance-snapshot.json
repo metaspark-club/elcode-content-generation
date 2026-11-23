@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "provenance-snapshot.json",
+  "x-schema-version": 1,
+  "title": "ProvenanceSnapshot",
+  "description": "The frozen brand package a result was built from.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["package_version", "content_hash"],
+  "properties": {
+    "package_version": {
+      "description": "Published version number of the brand strategy package.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "content_hash": {
+      "description": "Hash of the snapshot content the service received.",
+      "$ref": "input-hash.json"
+    }
+  }
+}

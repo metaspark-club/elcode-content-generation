@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-state.json",
+  "x-schema-version": 1,
+  "title": "OperationState",
+  "description": "State of an operation in the AI service: queued, then running, then succeeded, failed or cancelled.",
+  "type": "string",
+  "enum": ["queued", "running", "succeeded", "failed", "cancelled"]
+}

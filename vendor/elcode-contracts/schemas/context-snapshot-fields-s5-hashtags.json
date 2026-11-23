@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-hashtags.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5Hashtags",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "min": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "branded": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "placement": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["max"],
+  "additionalProperties": false
+}

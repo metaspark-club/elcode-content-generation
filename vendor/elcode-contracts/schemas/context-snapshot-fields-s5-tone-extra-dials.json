@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-tone-extra-dials.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5ToneExtraDials",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "simplicity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "directness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "boldness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "warmth": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

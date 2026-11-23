@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-source-locator.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotSourceLocator",
+  "description": "Location of supporting information in an exact source revision.",
+  "type": "object",
+  "properties": {
+    "source_id": {
+      "$ref": "content-id.json"
+    },
+    "source_revision_id": {
+      "$ref": "content-id.json"
+    },
+    "locator": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["source_id", "source_revision_id", "locator"],
+  "additionalProperties": false
+}

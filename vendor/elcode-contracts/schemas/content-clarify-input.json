@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-clarify-input.json",
+  "x-schema-version": 1,
+  "title": "ContentClarifyInput",
+  "description": "PROVISIONAL — Ask one focused clarification about the supplied request or design.",
+  "type": "object",
+  "properties": {
+    "ambiguity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "context": {
+      "$ref": "content-clarify-input-context.json"
+    },
+    "language": {
+      "$ref": "content-language.json"
+    }
+  },
+  "required": ["ambiguity", "context", "language"],
+  "additionalProperties": false
+}

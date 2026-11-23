@@ -1,0 +1,13 @@
+{
+  "passage_id": "passage_elcode_01",
+  "brand_id": "brand_elcode",
+  "text": "ElCode is a collaborative network connecting people, skills and technology to build alternative digital systems and creative projects.",
+  "source": {
+    "source_id": "src_elcode_doc12",
+    "source_revision_id": "src_elcode_doc12_r1",
+    "locator": "2.8 profile"
+  },
+  "language": "en",
+  "evidence_ids": ["ev_elcode_01"],
+  "instruction_like": false
+}

@@ -1,0 +1,8 @@
+{
+  "span": "The discovery workshop costs 1500.50 EGP.",
+  "type": "price",
+  "verdict": "supported",
+  "fact_id": "fact_elcode_005",
+  "fix": "keep",
+  "suggested_rewrite": null
+}

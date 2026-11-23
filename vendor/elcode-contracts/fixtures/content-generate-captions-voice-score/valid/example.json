@@ -1,0 +1,51 @@
+{
+  "candidate": "example",
+  "dimensions": {
+    "tone_dials": {
+      "score": 4,
+      "evidence": "Need different skills for one project?",
+      "off_by": {
+        "humor": "+0"
+      }
+    },
+    "personality_traits": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "vocabulary_and_style": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "hook_strength": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "specificity": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "audience_relevance": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "single_message": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "cta_fit": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "originality_vs_recent": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    },
+    "readability_for_platform": {
+      "score": 4,
+      "evidence": "Need different skills for one project?"
+    }
+  },
+  "overall": 0,
+  "hard_fail": [],
+  "fix": []
+}

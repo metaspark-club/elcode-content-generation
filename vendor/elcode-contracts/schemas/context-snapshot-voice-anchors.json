@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-voice-anchors.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotVoiceAnchors",
+  "description": "Approved on-brand and off-brand writing examples, before prompt assembly.",
+  "type": "object",
+  "properties": {
+    "golden": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-voice-anchors-golden-item.json"
+      },
+      "maxItems": 2
+    },
+    "off_brand": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-voice-anchors-off-brand-item.json"
+      },
+      "maxItems": 1
+    }
+  },
+  "required": ["golden", "off_brand"],
+  "additionalProperties": false
+}

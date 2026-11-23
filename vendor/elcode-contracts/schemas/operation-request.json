@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "operation-request.json",
+  "x-schema-version": 2,
+  "title": "OperationRequest",
+  "description": "Body of POST /v1/operations, sent by the API worker to the AI service.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "brand_id",
+    "operation_type",
+    "snapshot_id",
+    "input_hash",
+    "depends_on",
+    "input"
+  ],
+  "properties": {
+    "schema_version": {
+      "description": "Version of this envelope.",
+      "const": 2
+    },
+    "request_id": {
+      "description": "Idempotency key. Stable for one operation and reused on every retry. The same request_id with a different input_hash is rejected.",
+      "$ref": "uuid.json"
+    },
+    "brand_id": {
+      "description": "The brand every id in the input and output belongs to. The AI service refuses a request whose input carries another brand's records. The API's own check that ids belong to the brand stays authoritative; this field is defence in depth.",
+      "$ref": "uuid.json"
+    },
+    "operation_type": {
+      "$ref": "operation-type.json"
+    },
+    "snapshot_id": {
+      "description": "The immutable input snapshot this request was built from.",
+      "$ref": "uuid.json"
+    },
+    "input_hash": {
+      "description": "SHA-256 of the canonical input, written as sha256: followed by 64 hex characters.",
+      "$ref": "input-hash.json"
+    },
+    "depends_on": {
+      "description": "The exact revisions the input was built from.",
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "revision-ref.json"
+      }
+    },
+    "input": {
+      "description": "The operation's input. Validated against the input schema for operation_type.",
+      "type": "object"
+    }
+  }
+}

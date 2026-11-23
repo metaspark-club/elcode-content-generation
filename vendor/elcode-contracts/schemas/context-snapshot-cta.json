@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-cta.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotCta",
+  "description": "A call to action in the brand strategy package.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "wording": {
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "enum": ["primary", "secondary"]
+    },
+    "destination": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audience": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    }
+  },
+  "required": ["id", "wording"],
+  "additionalProperties": false
+}

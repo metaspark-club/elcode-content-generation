@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "provenance-call.json",
+  "x-schema-version": 1,
+  "title": "ProvenanceCall",
+  "description": "One model call behind a result: which pipeline step made it, with which prompt version, model and output schema, and how many validation attempts it needed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["node", "prompt", "model", "output_schema", "attempts"],
+  "properties": {
+    "node": {
+      "description": "Pipeline step that made the call, in snake_case, for example copywriter or vision_critic.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "prompt": {
+      "description": "Prompt id and semantic version, for example caption.copywriter@1.0.0, or null for a call without a prompt (such as an embedding or image model).",
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9_.]*@(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "model": {
+      "description": "Model name and version.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "output_schema": {
+      "description": "Version of the output schema the answer was validated against, or null when the call has no structured output.",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "attempts": {
+      "description": "Validation attempts, including the one repair retry.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    }
+  }
+}

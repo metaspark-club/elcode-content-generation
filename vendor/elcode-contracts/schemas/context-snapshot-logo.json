@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-logo.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotLogo",
+  "description": "An eligible logo from the asset registry.\nSemantic rule: brand_id equals the snapshot's brand_id; a consumer drops and logs any item whose brand_id differs.",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "brand_id": {
+      "$ref": "uuid.json"
+    },
+    "kind": {
+      "const": "logo"
+    },
+    "source_revision_id": {
+      "$ref": "content-id.json"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mood": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "people_consent": {
+      "enum": ["yes", "not_applicable"]
+    },
+    "mask_asset_id": {
+      "$ref": "content-asset-id.json"
+    }
+  },
+  "required": [
+    "asset_id",
+    "brand_id",
+    "kind",
+    "source_revision_id",
+    "description",
+    "flags",
+    "people_consent"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-objective.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotObjective",
+  "description": "A measurable objective in the brand strategy package.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "metric": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseline_target": {
+      "$ref": "context-snapshot-objective-baseline-target.json"
+    },
+    "channel": {
+      "type": "array",
+      "items": {
+        "$ref": "content-platform.json"
+      }
+    }
+  },
+  "required": ["id", "statement"],
+  "additionalProperties": false
+}

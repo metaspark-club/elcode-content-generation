@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-voice-score-dimensions.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsVoiceScoreDimensions",
+  "description": "The dimensions record used by the generate captions operation.",
+  "type": "object",
+  "properties": {
+    "tone_dials": {
+      "$ref": "content-generate-captions-voice-score-dimensions-tone-dials.json"
+    },
+    "personality_traits": {
+      "$ref": "content-generate-captions-voice-score-dimensions-personality-traits.json"
+    },
+    "vocabulary_and_style": {
+      "$ref": "content-generate-captions-voice-score-dimensions-vocabulary-and-style.json"
+    },
+    "hook_strength": {
+      "$ref": "content-generate-captions-voice-score-dimensions-hook-strength.json"
+    },
+    "specificity": {
+      "$ref": "content-generate-captions-voice-score-dimensions-specificity.json"
+    },
+    "audience_relevance": {
+      "$ref": "content-generate-captions-voice-score-dimensions-audience-relevance.json"
+    },
+    "single_message": {
+      "$ref": "content-generate-captions-voice-score-dimensions-single-message.json"
+    },
+    "cta_fit": {
+      "$ref": "content-generate-captions-voice-score-dimensions-cta-fit.json"
+    },
+    "originality_vs_recent": {
+      "$ref": "content-generate-captions-voice-score-dimensions-originality-vs-recent.json"
+    },
+    "readability_for_platform": {
+      "$ref": "content-generate-captions-voice-score-dimensions-readability-for-platform.json"
+    }
+  },
+  "required": [
+    "tone_dials",
+    "personality_traits",
+    "vocabulary_and_style",
+    "hook_strength",
+    "specificity",
+    "audience_relevance",
+    "single_message",
+    "cta_fit",
+    "originality_vs_recent",
+    "readability_for_platform"
+  ],
+  "additionalProperties": false
+}

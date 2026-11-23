@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fact-public.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFactPublic",
+  "description": "An eligible, confirmed fact from the snapshot’s fact ledger.\nSemantic rule: brand_id equals the snapshot's brand_id; a consumer drops and logs any item whose brand_id differs.",
+  "type": "object",
+  "properties": {
+    "fact_id": {
+      "$ref": "content-fact-id.json"
+    },
+    "brand_id": {
+      "$ref": "uuid.json"
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "offer",
+        "number",
+        "proof",
+        "policy",
+        "credential",
+        "partnership",
+        "testimonial",
+        "claim_of_belief",
+        "date"
+      ]
+    },
+    "source": {
+      "oneOf": [
+        {
+          "const": "user_statement"
+        },
+        {
+          "$ref": "context-snapshot-source-locator.json"
+        }
+      ]
+    },
+    "status": {
+      "const": "confirmed"
+    },
+    "public_use": {
+      "const": "yes"
+    },
+    "condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "valid_from": {
+      "$ref": "content-date.json"
+    },
+    "valid_to": {
+      "$ref": "content-date.json"
+    },
+    "support_level": {
+      "enum": ["documented", "stated", "aspirational"]
+    },
+    "linked_fields": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "fact_id",
+    "brand_id",
+    "statement",
+    "type",
+    "source",
+    "status",
+    "public_use",
+    "support_level"
+  ],
+  "additionalProperties": false
+}

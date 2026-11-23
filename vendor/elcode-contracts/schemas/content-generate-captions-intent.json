@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-intent.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsIntent",
+  "description": "C0’s resolved or ambiguous interpretation of a caption request.",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "anyOf": [
+        {
+          "$ref": "content-platform.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "format": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "unsupported_language_detected": {
+      "type": "boolean"
+    },
+    "segment_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pillar_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "campaign_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objective_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cta_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "explicit_facts_mentioned": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "constraints_in_request": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "tone_overrides": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "requested_claims": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-intent-requested-claims-item.json"
+      }
+    },
+    "ambiguities": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-captions-intent-ambiguities-item.json"
+      }
+    },
+    "clarifying_question": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "platform",
+    "format",
+    "language",
+    "unsupported_language_detected",
+    "segment_id",
+    "pillar_id",
+    "campaign_id",
+    "objective_id",
+    "cta_id",
+    "topic",
+    "explicit_facts_mentioned",
+    "constraints_in_request",
+    "tone_overrides",
+    "requested_claims",
+    "ambiguities",
+    "clarifying_question",
+    "assumptions"
+  ],
+  "additionalProperties": false
+}

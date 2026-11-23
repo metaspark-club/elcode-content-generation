@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-message.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotMessage",
+  "description": "A key message in the brand strategy package.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "supporting_sentence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audience": {
+      "type": "array",
+      "items": {
+        "$ref": "content-id.json"
+      }
+    },
+    "linked_proof": {
+      "type": "array",
+      "items": {
+        "$ref": "content-fact-id.json"
+      }
+    }
+  },
+  "required": ["id", "message"],
+  "additionalProperties": false
+}

@@ -1,0 +1,28 @@
+{
+  "id": "layer_headline",
+  "type": "text",
+  "role": "headline",
+  "bbox": {
+    "x": 100,
+    "y": 140,
+    "w": 875,
+    "h": 190
+  },
+  "props": {
+    "text": "Need different skills for one project?",
+    "font_family": "Inter",
+    "font_weight": 600,
+    "font_size": 58,
+    "colour": "#161616",
+    "align": "left",
+    "opacity": 1
+  },
+  "last_changed_by": "ai",
+  "provenance": {
+    "node": "compose",
+    "model": "deterministic",
+    "seed": null,
+    "prompt": null,
+    "bundle_version": 2
+  }
+}

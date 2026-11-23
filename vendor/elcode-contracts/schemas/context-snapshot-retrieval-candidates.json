@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-retrieval-candidates.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotRetrievalCandidates",
+  "description": "About 20 eligible candidates per type before reranking; not a wire limit.",
+  "type": "object",
+  "properties": {
+    "facts": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-fact.json"
+      }
+    },
+    "passages": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-passage.json"
+      }
+    },
+    "photos": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-photo.json"
+      }
+    },
+    "logos": {
+      "type": "array",
+      "items": {
+        "$ref": "context-snapshot-logo.json"
+      }
+    }
+  },
+  "required": ["facts", "passages", "photos", "logos"],
+  "additionalProperties": false
+}

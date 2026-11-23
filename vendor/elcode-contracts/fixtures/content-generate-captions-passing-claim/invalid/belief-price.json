@@ -1,0 +1,8 @@
+{
+  "span": "The discovery workshop costs 1500.50 EGP.",
+  "type": "price",
+  "verdict": "belief_ok",
+  "fact_id": null,
+  "fix": "keep",
+  "suggested_rewrite": null
+}

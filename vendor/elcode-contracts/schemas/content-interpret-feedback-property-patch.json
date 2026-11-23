@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-property-patch.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackPropertyPatch",
+  "description": "An allowlisted patch for a design layer; the app decides whether to apply it.",
+  "type": "object",
+  "properties": {
+    "layer_id": {
+      "$ref": "content-id.json"
+    },
+    "set": {
+      "$ref": "content-interpret-feedback-property-patch-set.json"
+    }
+  },
+  "required": ["layer_id", "set"],
+  "additionalProperties": false
+}

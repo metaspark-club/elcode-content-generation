@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-segment-voc-phrases-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotSegmentVocPhrasesItem",
+  "description": "The phrases entry used by the context snapshot.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_id": {
+      "$ref": "content-id.json"
+    }
+  },
+  "required": ["text", "evidence_id"],
+  "additionalProperties": false
+}

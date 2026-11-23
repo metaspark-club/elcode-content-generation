@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-property-patch-set.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackPropertyPatchSet",
+  "description": "Editable properties addressed by the patch. Semantic rule: At least one property must be supplied.",
+  "type": "object",
+  "properties": {
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "font_size": {
+      "type": "number",
+      "minimum": 1
+    },
+    "colour": {
+      "$ref": "content-hex-colour.json"
+    },
+    "fill": {
+      "$ref": "content-hex-colour.json"
+    },
+    "align": {
+      "enum": ["left", "center", "right"]
+    },
+    "x": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1079
+    },
+    "y": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1349
+    },
+    "w": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1080
+    },
+    "h": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1350
+    }
+  },
+  "required": [],
+  "additionalProperties": false,
+  "minProperties": 1
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-error.json",
+  "x-schema-version": 2,
+  "title": "ApiError",
+  "description": "Public HTTP API error envelope for the web app. Separate from the AI-service error schema. Only DEPENDENCIES_UNAVAILABLE may carry details, containing the readiness report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "request_id"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$",
+              "description": "Known public codes: NOT_FOUND, BAD_REQUEST, REVISION_CONFLICT, IDEMPOTENCY_CONFLICT, OPERATION_FINISHED, BRAND_EXISTS, DEPENDENCIES_UNAVAILABLE, INTERNAL_SERVER_ERROR, PAYLOAD_TOO_LARGE, HTTP_ERROR. Framework HTTP status names may also be returned. New codes may be added in a minor release."
+            },
+            "message": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "The accepted X-Request-Id header or a generated UUID."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message", "request_id", "details"],
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "DEPENDENCIES_UNAVAILABLE"
+            },
+            "message": {
+              "type": "string"
+            },
+            "request_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$",
+              "description": "The accepted X-Request-Id header or a generated UUID."
+            },
+            "details": {
+              "$ref": "api-health-ready.json"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

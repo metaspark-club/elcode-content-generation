@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-brand-list.json",
+  "x-schema-version": 1,
+  "title": "ApiBrandList",
+  "description": "Public HTTP API list of every brand in the workspace, ordered by name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["brands"],
+  "properties": {
+    "brands": { "type": "array", "items": { "$ref": "api-brand.json" } }
+  }
+}

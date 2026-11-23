@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-rewrite-caption-field-input.json",
+  "x-schema-version": 1,
+  "title": "ContentRewriteCaptionFieldInput",
+  "description": "PROVISIONAL — Rewrite one caption field or one poster text layer, with exact revision pins. Semantic rule: The request’s depends_on must contain package_version and caption_revision entries; it must contain a design_revision entry for a layer target and must not contain one for a caption target. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
+  "oneOf": [
+    {
+      "$ref": "content-rewrite-caption-field-input-caption.json"
+    },
+    {
+      "$ref": "content-rewrite-caption-field-input-layer.json"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "candidate": "A1",
+  "claims": [
+    {
+      "span": "The discovery workshop costs 1500.50 EGP.",
+      "type": "price",
+      "verdict": "supported",
+      "price_index": 0,
+      "fix": "keep",
+      "suggested_rewrite": null
+    },
+    {
+      "span": "Follow-up sessions cost 500 EGP.",
+      "type": "price",
+      "verdict": "unsupported",
+      "fact_id": null,
+      "fix": "remove",
+      "suggested_rewrite": null
+    }
+  ],
+  "pass": false
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-vision-score-checks-calm-regions-clear.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftVisionScoreChecksCalmRegionsClear",
+  "description": "The clear record used by the generate visual draft operation.",
+  "type": "object",
+  "properties": {
+    "clear": {
+      "type": "boolean"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": ["clear", "issues"],
+  "additionalProperties": false
+}

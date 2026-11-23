@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-stats.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5Stats",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "average_length": {
+      "type": "number",
+      "minimum": 0
+    },
+    "sentence_length": {
+      "type": "number",
+      "minimum": 0
+    },
+    "emoji_rate": {
+      "type": "number",
+      "minimum": 0
+    },
+    "hashtag_count": {
+      "type": "number",
+      "minimum": 0
+    },
+    "question_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "exclamation_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "we_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "reading_level": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

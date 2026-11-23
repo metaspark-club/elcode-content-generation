@@ -1,0 +1,7 @@
+{
+  "node": "copywriter",
+  "prompt": "caption.copywriter@1.0.0",
+  "model": "text-main-2026-11",
+  "output_schema": "0.1.0",
+  "attempts": 0
+}

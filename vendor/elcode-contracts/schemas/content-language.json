@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-language.json",
+  "x-schema-version": 1,
+  "title": "ContentLanguage",
+  "description": "Language supported by the content operations.",
+  "type": "string",
+  "enum": ["en"]
+}

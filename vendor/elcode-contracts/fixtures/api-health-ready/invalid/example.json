@@ -1,0 +1,8 @@
+{
+  "status": "not_ready",
+  "dependencies": {
+    "postgres": "up",
+    "redis": "missing",
+    "s3": "up"
+  }
+}

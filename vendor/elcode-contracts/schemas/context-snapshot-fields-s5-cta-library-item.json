@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-s5-cta-library-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsS5CtaLibraryItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "when": {
+      "type": "string",
+      "minLength": 1
+    },
+    "strength": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["text"],
+  "additionalProperties": false
+}

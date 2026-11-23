@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-output-needs-input.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsOutputNeedsInput",
+  "description": "Missing brand package fields reported before any caption proposal is produced. A failed operation uses the envelope error and reports these keys in details.needs_input.",
+  "type": "object",
+  "properties": {
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {
+        "$ref": "content-needs-input-item.json"
+      },
+      "minItems": 1
+    },
+    "injection_suspected": {
+      "type": "boolean",
+      "description": "Whether prompt injection was suspected in untrusted input."
+    }
+  },
+  "required": ["warnings", "needs_input", "injection_suspected"],
+  "additionalProperties": false
+}

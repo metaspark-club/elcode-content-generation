@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-angle.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsAngle",
+  "description": "A creative angle the strategist can use for a caption proposal.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hook_style": {
+      "enum": ["question", "bold_claim", "story", "number", "contrarian", "direct"]
+    },
+    "emotional_lever": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "approach": {
+      "type": "string",
+      "pattern": "^\\s*\\S+(?:\\s+\\S+){0,29}\\s*$"
+    },
+    "allowed_fact_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "content-fact-id.json"
+      },
+      "uniqueItems": true
+    },
+    "must_avoid": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "hook_style",
+    "emotional_lever",
+    "approach",
+    "allowed_fact_ids",
+    "must_avoid"
+  ],
+  "additionalProperties": false
+}

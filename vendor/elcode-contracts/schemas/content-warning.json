@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-warning.json",
+  "x-schema-version": 1,
+  "title": "ContentWarning",
+  "description": "A non-empty warning about a content operation or proposal.",
+  "type": "string",
+  "minLength": 1
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-platform.json",
+  "x-schema-version": 1,
+  "title": "ContentPlatform",
+  "description": "Channel supported by the content contracts.",
+  "enum": ["linkedin", "instagram"]
+}

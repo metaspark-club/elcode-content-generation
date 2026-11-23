@@ -1,0 +1,11 @@
+{
+  "fact_id": "fact_elcode_002",
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "statement": "Example",
+  "type": "offer",
+  "source": "user_statement",
+  "status": "confirmed",
+  "public_use": "conditional",
+  "support_level": "documented",
+  "condition": "Example"
+}

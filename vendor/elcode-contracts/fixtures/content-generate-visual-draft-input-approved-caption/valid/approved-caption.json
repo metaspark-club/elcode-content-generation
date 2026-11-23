@@ -1,0 +1,10 @@
+{
+  "post_id": "post_elcode_demo",
+  "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+  "claims_used": [
+    {
+      "fact_id": "fact_elcode_005",
+      "text_span": "We assemble and coordinate a multidisciplinary team for you."
+    }
+  ]
+}

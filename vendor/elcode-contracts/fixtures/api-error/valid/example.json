@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Operation not found",
+    "request_id": "operation-missing"
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "options": [
+    {
+      "text": "Need more than one skill?",
+      "claims_used": [],
+      "why": "Shortens the original question."
+    },
+    {
+      "text": "Need a mix of skills?",
+      "claims_used": [],
+      "why": "Keeps the tone conversational."
+    },
+    {
+      "text": "Does this take a team?",
+      "claims_used": [],
+      "why": "Makes the question more direct."
+    }
+  ],
+  "warnings": [],
+  "lint": [
+    {
+      "option_index": 1,
+      "findings": [],
+      "pass": true
+    },
+    {
+      "option_index": 2,
+      "findings": [],
+      "pass": true
+    },
+    {
+      "option_index": 3,
+      "findings": [],
+      "pass": true
+    }
+  ],
+  "audits": [
+    {
+      "candidate": "1",
+      "claims": [],
+      "pass": true
+    },
+    {
+      "candidate": "2",
+      "claims": [],
+      "pass": true
+    },
+    {
+      "candidate": "3",
+      "claims": [],
+      "pass": true
+    }
+  ],
+  "needs_input": [],
+  "injection_suspected": false
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-poster-slot.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftPosterSlot",
+  "description": "Proposed poster text and the approved-caption span it came from. Semantic rule: When modified is true and meaning_risk is low or medium, review_required must be true.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "source_span": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modified": {
+      "type": "boolean"
+    },
+    "meaning_risk": {
+      "enum": ["none", "low", "medium"]
+    },
+    "review_required": {
+      "type": "boolean"
+    }
+  },
+  "required": ["text", "source_span", "modified", "meaning_risk", "review_required"],
+  "additionalProperties": false
+}

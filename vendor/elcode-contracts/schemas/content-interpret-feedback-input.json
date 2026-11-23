@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-interpret-feedback-input.json",
+  "x-schema-version": 1,
+  "title": "ContentInterpretFeedbackInput",
+  "description": "PROVISIONAL — Interpret a comment against a pinned caption or design, without applying edits. Semantic rule: The request’s depends_on must contain a caption_revision entry and, when gate is canvas, a design_revision entry. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
+  "type": "object",
+  "properties": {
+    "comment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gate": {
+      "enum": ["caption", "canvas"]
+    },
+    "remember_ticked": {
+      "type": "boolean"
+    },
+    "design_summary": {
+      "type": "array",
+      "items": {
+        "$ref": "content-interpret-feedback-input-design-summary-item.json"
+      }
+    },
+    "recent_diff": {
+      "type": "array",
+      "items": {
+        "$ref": "content-interpret-feedback-input-recent-diff-item.json"
+      }
+    },
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "$ref": "content-language.json"
+    },
+    "snapshot": {
+      "$ref": "context-snapshot.json"
+    }
+  },
+  "required": [
+    "comment",
+    "gate",
+    "remember_ticked",
+    "design_summary",
+    "recent_diff",
+    "caption",
+    "language",
+    "snapshot"
+  ],
+  "additionalProperties": false
+}

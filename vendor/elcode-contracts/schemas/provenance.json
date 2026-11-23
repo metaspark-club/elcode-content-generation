@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "provenance.json",
+  "x-schema-version": 2,
+  "title": "Provenance",
+  "description": "What produced a result. Stored with every proposal. prompt_version and model summarise the run; calls lists every model call, so a multi-step pipeline can be reproduced and debugged.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["prompt_version", "model", "pipeline_version"],
+  "properties": {
+    "prompt_version": {
+      "description": "Version of the prompt used, or null when no prompt was involved.",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "model": {
+      "description": "Model name and version, or null when no model was involved.",
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "pipeline_version": {
+      "description": "Version of the AI service pipeline that ran the operation.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "calls": {
+      "description": "Optional. One entry per model call, in order, including repair attempts summarised by attempts.",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "provenance-call.json"
+      }
+    },
+    "snapshot": {
+      "$ref": "provenance-snapshot.json"
+    },
+    "seeds": {
+      "description": "Optional. Seeds of the generated images the result uses.",
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

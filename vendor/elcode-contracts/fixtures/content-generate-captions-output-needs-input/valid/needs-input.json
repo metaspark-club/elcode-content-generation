@@ -1,0 +1,5 @@
+{
+  "warnings": [],
+  "needs_input": ["s3.segments", "p.facts"],
+  "injection_suspected": false
+}

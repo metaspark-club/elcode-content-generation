@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-rewrite-caption-field-lint-findings-item.json",
+  "x-schema-version": 1,
+  "title": "ContentRewriteCaptionFieldLintFindingsItem",
+  "description": "The findings entry used by the rewrite caption field operation.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "$ref": "content-id.json"
+    },
+    "severity": {
+      "const": "soft"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["code", "severity", "message"],
+  "additionalProperties": false
+}

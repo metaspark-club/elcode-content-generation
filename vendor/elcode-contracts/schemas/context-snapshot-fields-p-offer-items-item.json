@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "context-snapshot-fields-p-offer-items-item.json",
+  "x-schema-version": 1,
+  "title": "ContextSnapshotFieldsPOfferItemsItem",
+  "description": "Values for this brand strategy field in the context snapshot.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "content-id.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": ["live", "beta", "planned"]
+    },
+    "prices_public": {
+      "type": "boolean"
+    },
+    "link": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fact_ids": {
+      "type": "array",
+      "items": {
+        "$ref": "content-fact-id.json"
+      }
+    }
+  },
+  "required": ["id", "name", "description", "status"],
+  "additionalProperties": false
+}

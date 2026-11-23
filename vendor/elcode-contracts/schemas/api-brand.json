@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "api-brand.json",
+  "x-schema-version": 1,
+  "title": "ApiBrand",
+  "description": "Public HTTP API brand workspace (D-25).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "slug", "name", "created_at"],
+  "properties": {
+    "id": { "$ref": "uuid.json" },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}

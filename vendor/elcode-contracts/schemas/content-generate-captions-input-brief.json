@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-captions-input-brief.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateCaptionsInputBrief",
+  "description": "The structured brief supplied by the app for caption generation.\nSemantic rule: Prices are given per post and are the only source that may support a price in a caption.",
+  "type": "object",
+  "properties": {
+    "platform": {
+      "$ref": "content-platform.json"
+    },
+    "format": {
+      "type": "string",
+      "minLength": 1
+    },
+    "segment_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "pillar_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "campaign_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "objective_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cta_id": {
+      "anyOf": [
+        {
+          "$ref": "content-id.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prices": {
+      "type": "array",
+      "items": {
+        "$ref": "content-price.json"
+      },
+      "minItems": 1,
+      "maxItems": 20
+    }
+  },
+  "required": ["platform", "segment_id", "pillar_id", "objective_id"],
+  "additionalProperties": false
+}
