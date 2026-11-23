@@ -20,6 +20,8 @@ from content_gen.ports.image import (
     ImageOutput,
     ImagePort,
     ImageWorkerUnavailable,
+    MatteImageRequest,
+    SegmentImageRequest,
     UpscaleImageRequest,
 )
 
@@ -44,6 +46,12 @@ class ScriptedWorker:
 
     async def upscale(self, req: UpscaleImageRequest) -> str:
         return "j1"
+
+    async def segment(self, req: SegmentImageRequest) -> str:
+        raise AssertionError("Unexpected segmentation job")
+
+    async def matte(self, req: MatteImageRequest) -> str:
+        raise AssertionError("Unexpected matting job")
 
     async def job(self, job_id: str) -> ImageJob:
         return ImageJob("succeeded", self.outputs)

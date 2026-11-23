@@ -8,6 +8,15 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 
+class Cutout(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    needed: bool
+    asset_id: str | None
+    reason: Annotated[str, Field(max_length=300, min_length=1)]
+
+
 class PaletteItem(RootModel[str]):
     root: Annotated[str, Field(pattern="^#[0-9a-fA-F]{6}$")]
 
@@ -59,7 +68,7 @@ class Box(BaseModel):
 
 class V1ArtDirectorModelOutput(BaseModel):
     """
-    INTERNAL — not an app contract. The raw V1 model answer (doc 12 V1). Code adds the template-derived text_regions, calm_regions and logo_zone, the cutout plan (always off until the Later phase, #95) and aspect, then checks the background prompt rules before building the v1_art_direction contract shape.
+    INTERNAL — not an app contract. The raw V1 model answer (doc 12 V1). Code adds the template-derived text_regions, calm_regions, logo_zone and aspect and checks the background prompt and cut-out plan before building the v1_art_direction contract shape.
     """
 
     model_config = ConfigDict(
@@ -68,6 +77,7 @@ class V1ArtDirectorModelOutput(BaseModel):
     template_id: Annotated[str, Field(min_length=1)]
     focal_point: Point
     subject_box: Box | None
+    cutout: Cutout
     background: Background
     scrim: Scrim
     alt_text_draft: Annotated[str, Field(max_length=300, min_length=1)]

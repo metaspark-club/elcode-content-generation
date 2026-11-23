@@ -19,6 +19,9 @@ from content_gen.ports.image import (
     ImageIdempotencyConflict,
     ImageJob,
     ImageOutput,
+    ImageWorkerUnavailable,
+    SegmentImageRequest,
+    SubjectBox,
     UpscaleImageRequest,
 )
 
@@ -53,6 +56,7 @@ async def _terminal(worker: SovereignImageClient, job_id: str) -> ImageJob:
         "provider-429",
         "cancel-running-job",
         "upscale-local",
+        "segment-unavailable",  # #95: no provider call is made.
     ],
 )
 def test_sovereign_image_scenario(
@@ -108,6 +112,17 @@ def test_sovereign_image_scenario(
                 client=client,
             )
             try:
+                if scenario == "segment-unavailable":
+                    with pytest.raises(
+                        ImageWorkerUnavailable, match="Segmentation is not available"
+                    ):
+                        await worker.segment(
+                            SegmentImageRequest(
+                                "r3", "source.png", SubjectBox(0, 0, 1, 1), "masks/"
+                            )
+                        )
+                    assert requests == []
+                    return
                 if scenario == "upscale-local":
                     await store.put("source.png", encoded, "image/png")
                     job_id = await worker.upscale(UpscaleImageRequest("r2", "source.png", "large/"))

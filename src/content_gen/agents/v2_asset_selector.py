@@ -70,6 +70,7 @@ def _brief(inp: AssetSelectionInput) -> str:
     background = mapping(inp.art_direction["background"])
     scrim = mapping(inp.art_direction["scrim"])
     layout = mapping(inp.art_direction["layout_intent"])
+    cutout = mapping(inp.art_direction.get("cutout"))
     return "\n".join(
         (
             f"Caption: {inp.caption}",
@@ -77,6 +78,7 @@ def _brief(inp: AssetSelectionInput) -> str:
             f"Palette: {', '.join(strings(background['palette']))}",
             f"Scrim needed: {'yes' if scrim['needed'] else 'no'}",
             f"Logo zone: {layout['logo_zone']}",
+            f"Cut-out photo: {cutout.get('asset_id') if cutout.get('needed') else 'none'}",
         )
     )
 
@@ -118,7 +120,7 @@ async def select_assets(
             {"ranked": [], "logo_choice": _default_logo(snapshot, logo_ids)}, warnings, 0
         )
 
-    prompt = prompts.resolve("visual.asset_selector@1.0.0")
+    prompt = prompts.latest("visual.asset_selector")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")

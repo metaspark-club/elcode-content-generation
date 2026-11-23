@@ -13,10 +13,20 @@ from content_gen.adapters.real.image_worker import (
     ImageWorkerProtocolError,
     ImageWorkerUnavailable,
 )
-from content_gen.ports.image import GenerateImageRequest, ImageJob, ImageOutput, UpscaleImageRequest
+from content_gen.ports.image import (
+    GenerateImageRequest,
+    ImageJob,
+    ImageOutput,
+    MatteImageRequest,
+    SegmentImageRequest,
+    SubjectBox,
+    UpscaleImageRequest,
+)
 
 _GENERATE = GenerateImageRequest("r1", "Quiet landscape", (11, 22), ("#aabbcc",), "images/")
 _UPSCALE = UpscaleImageRequest("r2", "images/11.png", "large/")
+_SEGMENT = SegmentImageRequest("r3", "photos/source.png", SubjectBox(0.1, 0.2, 0.5, 0.6), "masks/")
+_MATTE = MatteImageRequest("r4", "photos/source.png", "masks/subject.png", "masks/")
 _OUTPUTS = (
     ImageOutput(11, "images/11.png", 216, 270, "worker", "v1", 20),
     ImageOutput(22, "images/22.png", 216, 270, "worker", "v1", 20),
@@ -33,6 +43,9 @@ _JOB_BODY: dict[str, object] = {
         ("generate-body", "generate", 202, {"job_id": "j1"}, None),
         ("generate-refs", "generate", 202, {"job_id": "j1"}, None),
         ("upscale-body", "upscale", 202, {"job_id": "j1"}, None),
+        ("segment-accepted", "segment", 202, {"job_id": "j1"}, None),  # #95
+        ("matte-accepted", "matte", 202, {"job_id": "j1"}, None),  # #95
+        ("segment-error-mapping", "segment", 503, {"error": "t0k"}, ImageWorkerUnavailable),  # #95
         ("auth", "generate", 202, {"job_id": "j1"}, None),
         ("job-ok", "job", 200, _JOB_BODY, None),
         ("job-malformed", "job", 200, {**_JOB_BODY, "status": "done"}, ImageWorkerProtocolError),
@@ -76,6 +89,10 @@ def test_image_worker_contract(
                     return await worker.generate(req)
                 if call == "upscale":
                     return await worker.upscale(_UPSCALE)
+                if call == "segment":
+                    return await worker.segment(_SEGMENT)
+                if call == "matte":
+                    return await worker.matte(_MATTE)
                 if call == "job":
                     return await worker.job("a/b")
                 await worker.cancel("a/b")
@@ -88,7 +105,7 @@ def test_image_worker_contract(
                 assert "t0k" not in repr(exc.value)
             else:
                 result = await invoke()
-                if call in {"generate", "upscale"}:
+                if call in {"generate", "upscale", "segment", "matte"}:
                     assert result == "j1"
                 elif call == "job":
                     assert result == ImageJob("succeeded", _OUTPUTS)
@@ -102,7 +119,7 @@ def test_image_worker_contract(
         request = requests[0]
         assert request.headers.get("Authorization") == (f"Bearer {token}" if token else None)
         suffix = "jobs/a%2Fb" + ("/cancel" if call == "cancel" else "")
-        path = call if call in {"generate", "upscale"} else suffix
+        path = call if call in {"generate", "upscale", "segment", "matte"} else suffix
         assert request.url.raw_path == f"/v1/images/{path}".encode()
         assert request.method == ("GET" if call == "job" else "POST")
         if call == "generate":
@@ -124,6 +141,21 @@ def test_image_worker_contract(
                 "output_prefix": "large/",
                 "width": 1080,
                 "height": 1350,
+            }
+
+        elif call == "segment":
+            assert json.loads(request.content) == {
+                "request_id": "r3",
+                "source_key": "photos/source.png",
+                "box": {"x": 0.1, "y": 0.2, "w": 0.5, "h": 0.6},
+                "output_prefix": "masks/",
+            }
+        elif call == "matte":
+            assert json.loads(request.content) == {
+                "request_id": "r4",
+                "source_key": "photos/source.png",
+                "mask_key": "masks/subject.png",
+                "output_prefix": "masks/",
             }
 
     asyncio.run(run())

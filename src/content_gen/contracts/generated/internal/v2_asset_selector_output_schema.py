@@ -13,14 +13,14 @@ class RankedItem(BaseModel):
         extra="forbid",
     )
     id: Annotated[str, Field(min_length=1)]
-    use: Literal["hero", "supporting", "reject"]
+    use: Literal["hero", "supporting", "cutout", "reject"]
     reason: Annotated[str, Field(max_length=120, min_length=1)]
     fit: Annotated[float, Field(ge=0.0, le=1.0)]
 
 
 class V2AssetSelectorModelOutput(BaseModel):
     """
-    INTERNAL — not an app contract. The raw V2 model answer (doc 12 V2). Code forces flagged candidates to reject, rejects cutout use (Later, #95), orders the ranking and builds the v2_asset_selection contract shape.
+    INTERNAL — not an app contract. The raw V2 model answer (doc 12 V2). Code forces flagged candidates to reject, orders the ranking and builds the v2_asset_selection contract shape.
     """
 
     model_config = ConfigDict(

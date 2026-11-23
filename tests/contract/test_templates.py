@@ -21,15 +21,16 @@ TEMPLATES = [
     ("template_split_block_v1", ["asset", "generate"], True),
     ("template_statement_v1", ["generate", "asset"], False),
     ("template_cta_forward_v1", ["generate", "asset"], False),
+    ("template_cutout_hero_v1", ["generate"], False),  # #95: template and slot schema.
 ]
 
 
 def test_catalogue_order_and_version() -> None:
-    """#69 / #26: publish exactly the six pilot IDs in the agreed order."""
+    """#69 / #26: publish the pilot IDs in order followed by the #95 cut-out template."""
     catalogue = load_catalogue()
     assert catalogue.version == "templates_v1"
     assert list(catalogue.templates) == [template_id for template_id, _, _ in TEMPLATES]
-    assert len(catalogue.templates) == 6
+    assert len(catalogue.templates) == 7
 
 
 @pytest.mark.parametrize(("template_id", "modes", "has_photo_panel"), TEMPLATES)
@@ -45,6 +46,9 @@ def test_template_contract(template_id: str, modes: list[str], *, has_photo_pane
     assert template.preferred_background_mode == modes[0]
     assert (template.photo_slot is not None) == has_photo_panel
     assert (template.panel is not None) == has_photo_panel
+    if template_id == "template_cutout_hero_v1":
+        assert template.cutout_slot is not None
+        assert template.cutout_slot.fit == "contain"
 
 
 def test_cta_forward_requires_cta() -> None:

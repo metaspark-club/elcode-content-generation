@@ -68,6 +68,16 @@
         { "type": "null" }
       ]
     },
+    "cutout_slot": {
+      "description": "Where a masked subject photo sits over the background.",
+      "type": "object",
+      "properties": {
+        "bbox": { "$ref": "#/$defs/bbox" },
+        "fit": { "const": "contain" }
+      },
+      "required": ["bbox", "fit"],
+      "additionalProperties": false
+    },
     "panel": {
       "description": "A solid colour block behind text (split colour block, caption strip). colour_role names a brand s6.colours role.",
       "anyOf": [

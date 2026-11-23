@@ -17,6 +17,8 @@ from content_gen.ports.image import (
     ImageWorkerError,
     ImageWorkerProtocolError,
     ImageWorkerUnavailable,
+    MatteImageRequest,
+    SegmentImageRequest,
     UpscaleImageRequest,
 )
 
@@ -132,6 +134,18 @@ class HttpImageWorker:
     async def upscale(self, req: UpscaleImageRequest) -> str:
         response = await self._request(
             "POST", "/v1/images/upscale", 202, node="image.upscale", body=asdict(req)
+        )
+        return _parse(response, _AcceptedBody).job_id
+
+    async def segment(self, req: SegmentImageRequest) -> str:
+        response = await self._request(
+            "POST", "/v1/images/segment", 202, node="image.segment", body=asdict(req)
+        )
+        return _parse(response, _AcceptedBody).job_id
+
+    async def matte(self, req: MatteImageRequest) -> str:
+        response = await self._request(
+            "POST", "/v1/images/matte", 202, node="image.matte", body=asdict(req)
         )
         return _parse(response, _AcceptedBody).job_id
 

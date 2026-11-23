@@ -13,7 +13,7 @@ from content_gen.evals.sets import load_set
         ("non_english", 20),
         ("sparse", 20),
         ("multi_brand", 20),
-        ("visual", 30),
+        ("visual", 33),  # #95 adds three cut-out cases.
     ],
 )
 def test_draft_set(name: str, count: int) -> None:

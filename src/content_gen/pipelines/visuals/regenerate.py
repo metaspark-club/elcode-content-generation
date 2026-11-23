@@ -4,7 +4,8 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import cast
 
-from content_gen.agents.v1_art_director import ArtDirectionInput
+from content_gen.agents.v1_art_director import ArtDirectionInput, ExistingCutout
+from content_gen.contracts.generated.internal.poster_template_schema import Bbox
 from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .background import art_direction, generate_background
@@ -90,6 +91,15 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
     if not existing_library_assets_in_scope(layers, run.snapshot):
         raise VisualInputError("Design asset is outside the snapshot scope")
     caption, poster = _rebuild_copy(layers)
+    cutout = next((layer for layer in layers if layer["role"] == "cutout"), None)
+    existing_cutout = (
+        ExistingCutout(
+            Bbox.model_validate(cutout["bbox"]),
+            " ".join(str(mapping(cutout["props"]).get("alt", "Brand photo")).split()[:25]),
+        )
+        if cutout is not None
+        else None
+    )
     inp = ArtDirectionInput(
         caption,
         poster,
@@ -99,6 +109,7 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         template.template_id,
         request.constraint,
         request.language,
+        existing_cutout=existing_cutout,
     )
     bg = await generate_background(run, inp, await art_direction(run, inp))
 

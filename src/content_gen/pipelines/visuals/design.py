@@ -15,6 +15,10 @@ def generated_prefix(brand_id: str, operation_id: str) -> str:
     return f"generated/{brand_id}/{operation_id}"
 
 
+def cutout_prefix(brand_id: str) -> str:
+    return generated_prefix(brand_id, "cutouts")
+
+
 def asset_id(key: str) -> str:
     return "asset_gen_" + sha256(key.encode()).hexdigest()[:20]
 
@@ -42,6 +46,9 @@ def existing_library_assets_in_scope(
     photos.update(sequence(fields.get("s6.photo_library")))
     logo_rows = (*records(candidates.get("logos")), *records(fields.get("s6.logos")))
     images = {"logo": {logo["asset_id"] for logo in logo_rows}, "photo": photos}
+    cutout_photos = {
+        row["asset_id"]: row for row in photo_rows if row.get("brand_id") == snapshot["brand_id"]
+    }
     masks = {
         (role, row["asset_id"], row["mask_asset_id"])
         for role, rows in (("photo", photo_rows), ("logo", logo_rows))
@@ -57,7 +64,14 @@ def existing_library_assets_in_scope(
             asset = props["asset_id"]
             if allowed is not None and asset not in allowed:
                 return False
-            if "mask_asset_id" in props and (role, asset, props["mask_asset_id"]) not in masks:
+            if role == "cutout":
+                photo = cutout_photos.get(asset)
+                mask = props.get("mask_asset_id")
+                if photo is None or not isinstance(mask, str):
+                    return False
+                if photo.get("mask_asset_id") != mask:
+                    return False
+            elif "mask_asset_id" in props and (role, asset, props["mask_asset_id"]) not in masks:
                 return False
         if (
             layer["type"] == "text"

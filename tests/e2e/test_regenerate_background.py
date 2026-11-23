@@ -13,9 +13,10 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
 
-from .caption_scripts import load_snapshot, pin_snapshot
+from .caption_scripts import FIXTURES, load_snapshot, pin_snapshot
 from .caption_scripts import registries as shared_registries
 from .visual_scripts import (
+    CUTOUT_TEMPLATE,
     HEADLINE,
     LOGO,
     NOPE,
@@ -51,6 +52,7 @@ ROWS = (
     Row("happy"),  # #147: replace the shared fixture's background without changing other layers.
     Row("user-edits-kept", user_edit=True),  # #78 / doc 12 QA: never fix a user layer.
     Row("failure-keeps-background", fail=True),  # #78 / #31: preserve the entire document.
+    Row("cutout-kept-on-regenerate", template=CUTOUT_TEMPLATE),  # #95: only replace background.
     Row("unknown-template", template=NOPE),  # #78 / #69: reject unknown design templates.
     # #160: scope secondary references even when the primary photo is approved.
     Row("foreign-photo-mask", foreign_asset="mask"),
@@ -91,6 +93,17 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
             headline = next(layer for layer in layers if layer["role"] == "headline")
             headline["last_changed_by"] = "user"
             cast(dict[str, object], headline["props"]).update(colour="#F26A1B", font_size=70)
+        if row.template == CUTOUT_TEMPLATE:
+            fixture = fixture_request("generate_visual_draft", "cutout")
+            brand_snapshot = dict(mapping(mapping(fixture["input"])["snapshot"]))
+            prior = json.loads((FIXTURES / "generate_visual_draft/cutout.result.json").read_bytes())
+            document = cast(dict[str, object], prior["output"]["design_document"])
+            layers = cast(list[dict[str, object]], document["layers"])
+            linked_photo = cast(
+                dict[str, object],
+                records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0],
+            )
+            linked_photo["mask_asset_id"] = mapping(layers[1]["props"])["mask_asset_id"]
         if row.foreign_asset == "mask":
             photo = records(mapping(brand_snapshot["retrieval_candidates"])["photos"])[0]
             logo = next(layer for layer in layers if layer["role"] == "logo")
@@ -120,7 +133,7 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     original_layers = records(original["layers"])
 
     snapshot = mapping(data["snapshot"])
-    model = FakeLLM({V1: [direction_reply(TEMPLATE, snapshot)]} if row.template != NOPE else {})
+    model = FakeLLM({V1: [direction_reply(row.template, snapshot)]} if row.template != NOPE else {})
     vision = FakeVisionLLM({V3: passing_scores()} if not row.fail and row.template != NOPE else {})
     worker = VisualWorker(fail=row.fail)
     result = VisualHarness(model, vision, worker).submit(request, registries)
@@ -154,3 +167,6 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")
     assert str(data["constraint_text"]) in user
+    if row.template == CUTOUT_TEMPLATE:
+        assert "<existing_cutout>" in user
+        assert str(mapping(original_layers[1]["props"])["alt"]) in user

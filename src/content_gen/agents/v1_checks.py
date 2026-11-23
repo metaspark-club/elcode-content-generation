@@ -4,11 +4,14 @@ import re
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
 
+from content_gen.agents.v2_checks import hard_reject
 from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
 from content_gen.contracts.generated.internal.v1_art_director_output_schema import (
     Box,
+    Cutout,
     V1ArtDirectorModelOutput,
 )
+from content_gen.ports.image import SubjectBox
 from content_gen.prompts.blocks.core import mapping, records, strings
 
 _COMMON_RGB = {
@@ -119,6 +122,51 @@ def _overlaps(box: Box, region: Bbox) -> bool:
     ) < min(box.y + box.h, (region.y + region.h) / 1350)
 
 
+def cutout_plan(
+    draft: V1ArtDirectorModelOutput, template: PosterTemplate, snapshot: Mapping[str, object]
+) -> tuple[Cutout, str | None]:
+    """Drop an unusable cut-out without spending the prompt repair budget."""
+    plan = draft.cutout
+    if not plan.needed:
+        return Cutout(needed=False, asset_id=None, reason=plan.reason), None
+
+    def drop(reason: str) -> tuple[Cutout, str]:
+        return Cutout(needed=False, asset_id=None, reason=reason), f"cutout_dropped:{reason}"
+
+    photos = records(mapping(snapshot.get("retrieval_candidates")).get("photos"))
+    photo = next(
+        (
+            row
+            for row in photos
+            if row.get("asset_id") == plan.asset_id
+            and row.get("kind") == "photo"
+            and row.get("brand_id") == snapshot.get("brand_id")
+        ),
+        None,
+    )
+    if photo is None:
+        return drop("photo_out_of_scope")
+    if reason := hard_reject(photo):
+        return drop(reason)
+    if photo.get("people_consent") not in ("yes", "not_applicable"):
+        return drop("consent_required")
+    if template.cutout_slot is None:
+        return drop("template_has_no_cutout_slot")
+    box = draft.subject_box
+    if box is None:
+        return drop("subject_box_missing")
+    try:
+        SubjectBox(box.x, box.y, box.w, box.h)
+    except ValueError:
+        return drop("subject_box_out_of_bounds_or_empty")
+    if any(
+        _overlaps(box, region)
+        for region in (*(slot.bbox for slot in template.text_slots), template.logo_zone.bbox)
+    ):
+        return drop("subject_box_overlaps_text_or_logo")
+    return plan, None
+
+
 def _colour_errors(out: V1ArtDirectorModelOutput, text: str, brand: BrandVisual) -> list[str]:
     names = {code: name.casefold() for name, code in brand.colours}
     palette = {c.root.upper() for c in out.background.palette}
@@ -175,7 +223,7 @@ def prompt_errors(
         }
         if parts and parts <= stems:
             errors.append(f"forbidden motif: {motif}")
-    if template and out.subject_box is not None:
+    if template and out.subject_box is not None and not out.cutout.needed:
         regions = [s.bbox for s in template.text_slots] + [template.logo_zone.bbox]
         if any(_overlaps(out.subject_box, r) for r in regions):
             errors.append("subject clear: move the subject outside text slots and logo zone")

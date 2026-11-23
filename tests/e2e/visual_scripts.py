@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from hashlib import sha256
 from io import BytesIO
 from time import monotonic
@@ -21,6 +21,7 @@ from content_gen.adapters.fakes import (
     FakeVisionLLM,
     Reply,
 )
+from content_gen.adapters.fakes.asset_locator import FakeAssetLocator
 from content_gen.adapters.fakes.image import FakeImageWorker, ImageKnobs
 from content_gen.config import Settings
 from content_gen.contracts.shared import operation_schema, validate_shared
@@ -30,7 +31,8 @@ from content_gen.operations.visual_operations import (
     make_regenerate_background_pipeline,
 )
 from content_gen.pipelines.visuals.state import VisualGraphDeps
-from content_gen.ports.image import ImageJob
+from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
+from content_gen.ports.image import ImageJob, SegmentImageRequest
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
@@ -41,6 +43,10 @@ from .caption_scripts import FIXTURES
 
 TEMPLATE = "template_headline_top_v1"
 PHOTO_TEMPLATE = "template_photo_hero_v1"
+CUTOUT_TEMPLATE = "template_cutout_hero_v1"
+PHOTO_KEY = "photos/elcode/source.png"
+MASK = "asset_elcode_photo_mask"
+SUBJECT_BOX = {"x": 0.22, "y": 0.33, "w": 0.55, "h": 0.45}
 PHOTO = "asset_elcode_photo_01"
 LOGO = "asset_elcode_logo"
 BLOOM_LOGO = "asset_bloom_logo_wordmark_rye"
@@ -55,10 +61,10 @@ V3 = "visual.vision_critic"
 V4 = "visual.alt_text_writer"
 
 
-def fixture_request(operation: str) -> dict[str, object]:
+def fixture_request(operation: str, case: str = "happy_path") -> dict[str, object]:
     request = cast(
         dict[str, object],
-        json.loads((FIXTURES / operation / "happy_path.request.json").read_bytes()),
+        json.loads((FIXTURES / operation / f"{case}.request.json").read_bytes()),
     )
     request["request_id"] = str(uuid4())
     return request
@@ -85,7 +91,14 @@ def poster_reply(headline: str) -> Reply:
     )
 
 
-def direction_reply(template: str, snapshot: Mapping[str, object], *, bloom: bool = False) -> Reply:
+def direction_reply(
+    template: str,
+    snapshot: Mapping[str, object],
+    *,
+    bloom: bool = False,
+    cutout: str | None = None,
+    overlaps_text: bool = False,
+) -> Reply:
     if bloom:
         out = draft(
             "A folded linen cloth rests on an Oat Milk (#F3E5CB) surface. "
@@ -100,10 +113,20 @@ def direction_reply(template: str, snapshot: Mapping[str, object], *, bloom: boo
         colours = records(mapping(snapshot["fields"])["s6.colours"])
         grey = next(str(colour["name"]) for colour in colours if colour["hex"] == TONE)
         out = draft(PROMPT.replace("warm light grey", grey.lower()), template=template)
-    return Reply.json(out.model_dump(mode="json"))
+    value = out.model_dump(mode="json")
+    if cutout:
+        value.update(
+            cutout={"needed": True, "asset_id": cutout, "reason": "The photo carries the message."},
+            subject_box={**SUBJECT_BOX, "y": 0.12} if overlaps_text else SUBJECT_BOX,
+            scrim={"needed": True, "colour": TONE, "opacity": 0.4},
+        )
+    return Reply.json(value)
 
 
-def assets_reply(snapshot: Mapping[str, object], logo: str, hero: str | None) -> Reply:
+def assets_reply(
+    snapshot: Mapping[str, object], logo: str, hero: str | None, *, cutout: str | None = None
+) -> Reply:
+    usable = {hero: "hero", cutout: "cutout"} if cutout else {hero: "hero"}
     photos = records(mapping(snapshot["retrieval_candidates"])["photos"])
     return Reply.json(
         {
@@ -111,14 +134,21 @@ def assets_reply(snapshot: Mapping[str, object], logo: str, hero: str | None) ->
             "ranked": [
                 {
                     "id": photo["asset_id"],
-                    "fit": 1 if photo["asset_id"] == hero else 0,
-                    "use": "hero" if photo["asset_id"] == hero else "reject",
-                    "reason": "Fits the visual brief" if photo["asset_id"] == hero else "Skip",
+                    "fit": 1 if photo["asset_id"] in usable else 0,
+                    "use": usable.get(str(photo["asset_id"]), "reject"),
+                    "reason": "Fits the visual brief" if photo["asset_id"] in usable else "Skip",
                 }
                 for photo in photos
             ],
         }
     )
+
+
+def locate_test_photo(worker: FakeImageWorker, brand_id: str) -> FakeAssetLocator:
+    with Image.new("RGB", (80, 100), "grey") as image, BytesIO() as buffer:
+        image.save(buffer, format="PNG")
+        worker.objects[PHOTO_KEY] = buffer.getvalue()
+    return FakeAssetLocator({(brand_id, PHOTO): PHOTO_KEY})
 
 
 def passing_scores() -> list[Reply]:
@@ -132,12 +162,20 @@ async def no_wait(_seconds: float) -> None:
 class VisualWorker(FakeImageWorker):
     """Script OCR using actual output keys; optionally send a real cancel during a poll."""
 
-    def __init__(self, *, reject_rounds: tuple[int, ...] = (), fail: bool = False) -> None:
+    def __init__(
+        self, *, reject_rounds: tuple[int, ...] = (), fail: bool = False, segment_fail: bool = False
+    ) -> None:
         super().__init__(ImageKnobs(steps_until_done=1, fail="gpu oom" if fail else None))
         self.ocr = FakeOcr()
         self.reject_rounds = reject_rounds
+        self.segment_fail = segment_fail
         self.on_poll: Callable[[], Awaitable[None]] | None = None
         self.cancelled = False
+
+    async def segment(self, req: SegmentImageRequest) -> str:
+        if self.segment_fail:
+            self.knobs_by_request[req.request_id] = ImageKnobs(fail="segmentation unavailable")
+        return await super().segment(req)
 
     async def job(self, job_id: str) -> ImageJob:
         job = await super().job(job_id)
@@ -159,6 +197,7 @@ class VisualHarness:
     model: FakeLLM
     vision: FakeVisionLLM
     worker: VisualWorker
+    locator: AssetLocatorPort = field(default_factory=NoAssetLocator)
 
     def submit(
         self,
@@ -183,6 +222,7 @@ class VisualHarness:
             prompts=registries[0],
             models=registries[1],
             sleep=no_wait,
+            asset_locator=self.locator,
         )
         app = create_app(
             Settings(auth_disabled=True, environment="local", store_backend="memory"),

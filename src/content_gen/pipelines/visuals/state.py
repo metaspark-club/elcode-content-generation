@@ -10,8 +10,9 @@ from content_gen.operations.models import ErrorCode
 from content_gen.operations.provenance import RecordingModelPort, RecordingVisionModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import StageContext
+from content_gen.ports.asset_locator import AssetLocatorPort
 from content_gen.ports.font_metrics import FontMetricsPort
-from content_gen.ports.image import ImagePort
+from content_gen.ports.image import ImageOutput, ImagePort, ImageRequest
 from content_gen.ports.model import (
     ChatMessage,
     ImageInput,
@@ -27,6 +28,8 @@ from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
+from .image_jobs import run_image_job
+
 BackgroundMode = Literal["generate", "asset", "solid"]
 
 
@@ -40,6 +43,7 @@ class VisualGraphDeps:
     metrics: FontMetricsPort
     prompts: PromptRegistry
     models: ModelRegistry
+    asset_locator: AssetLocatorPort
     image_timeout_s: float = 120.0
     poll_interval_s: float = 1.0
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
@@ -152,6 +156,18 @@ class VisualRun:
     async def checkpoint(self) -> None:
         if self._current_stage is not None:
             await self.ctx.stage(self._current_stage, self._done, len(self.stages))
+
+    async def image_job(self, request: ImageRequest) -> tuple[ImageOutput, ...]:
+        return (
+            await run_image_job(
+                self.deps.image,
+                request,
+                check_cancelled=self.checkpoint,
+                timeout_s=self.deps.image_timeout_s,
+                poll_interval_s=self.deps.poll_interval_s,
+                sleep=self.deps.sleep,
+            )
+        ).outputs
 
     @asynccontextmanager
     async def _logical_call(self, node: str) -> AsyncIterator[None]:

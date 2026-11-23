@@ -1,13 +1,14 @@
 """V0-V4 inside one visual draft operation (#78)."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from itertools import pairwise
-from typing import TypedDict, cast
+from typing import Literal, TypedDict, cast
 
 from langgraph.graph import END, START, StateGraph
 
 from content_gen.agents.v0_poster_copy import PosterCopyInput, V0Result, plan_poster_copy
-from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result
+from content_gen.agents.v1_art_director import ArtDirectionInput, ExistingCutout, V1Result
 from content_gen.agents.v2_asset_selector import AssetSelectionInput, V2Result, select_assets
 from content_gen.agents.v2_checks import selected_photos_in_scope
 from content_gen.agents.v4_alt_text import AltTextInput, write_alt_text
@@ -16,14 +17,17 @@ from content_gen.prompts.blocks.core import eligible, mapping, records, strings
 
 from .background import BackgroundResult, art_direction, choose_background
 from .composer import ComposeInput, compose
+from .image_jobs import asset_receipt
 from .qa import QaFixResult, auto_fix
 from .state import VisualDraftRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
+from .subject import CutoutResult, prepare_cutout
 from .templates import TemplateNotFound, default_catalogue
 
 DRAFT_STAGES = (
     "poster_copy_planner",
     "art_director",
     "asset_selector",
+    "subject_cutout",
     "image_generation",
     "vision_critic",
     "compose",
@@ -37,6 +41,7 @@ class _State(TypedDict, total=False):
     direction_input: ArtDirectionInput
     direction: V1Result
     assets: V2Result
+    cutout: CutoutResult
     background: BackgroundResult
     document: dict[str, object]
     qa: QaFixResult
@@ -153,10 +158,30 @@ class _VisualDraft:
         )
         return {"assets": result}
 
+    async def subject(self, state: _State) -> _State:
+        return {"cutout": await prepare_cutout(self.run, state["direction"], state["assets"])}
+
     async def background(self, state: _State) -> _State:
-        result = await choose_background(
-            self.run, state["direction_input"], state["direction"], state["assets"].hero_asset_id
-        )
+        inp, direction = state["direction_input"], state["direction"]
+        cutout = state.get("cutout")
+        if cutout and cutout.warning:
+            direction = replace(
+                direction,
+                output={
+                    **direction.output,
+                    "cutout": {
+                        "needed": False,
+                        "asset_id": None,
+                        "reason": cutout.warning.partition(":")[2] or cutout.warning,
+                    },
+                },
+            )
+        hero = state["assets"].hero_asset_id
+        if cutout and cutout.layer and (slot := direction.template.cutout_slot) is not None:
+            inp = replace(inp, existing_cutout=ExistingCutout(slot.bbox, cutout.layer.alt))
+            if hero == cutout.layer.asset_id:
+                hero = None
+        result = await choose_background(self.run, inp, direction, hero)
         return {"background": result}
 
     async def compose(self, state: _State) -> _State:
@@ -174,6 +199,7 @@ class _VisualDraft:
                 state["assets"].output,
                 bg.choice,
                 self.request.language,
+                state.get("cutout", CutoutResult()).layer,
             ),
             self.run.snapshot,
         )
@@ -208,6 +234,10 @@ class _VisualDraft:
             valid=lambda result: not result.fallback_used,
         )
         await self.run.checkpoint()
+        cutout = state.get("cutout", CutoutResult())
+        assets = bg.assets_for(fixed.document)
+        if cutout.mask is not None:
+            assets.append(asset_receipt(cutout.mask))
         return {
             "result": VisualResult(
                 output={
@@ -217,11 +247,12 @@ class _VisualDraft:
                     "vision_scores": bg.vision_scores,
                     "alt_text": alt.alt_text,
                     "background_fallback_used": bg.fallback_used,
-                    "generated_assets": bg.assets_for(fixed.document),
+                    "generated_assets": assets,
                 },
                 warnings=(
                     *strings(direction["warnings"]),
                     *state["assets"].warnings,
+                    *((cutout.warning,) if cutout.warning else ()),
                     *bg.warnings,
                     *fixed.warnings,
                     *alt.warnings,
@@ -230,6 +261,12 @@ class _VisualDraft:
                 injection_suspected=poster.injection_suspected or bg.direction.injection_suspected,
             )
         }
+
+
+def _subject_route(state: _State) -> Literal["subject_cutout", "background"]:
+    return (
+        "subject_cutout" if mapping(state["direction"].output["cutout"])["needed"] else "background"
+    )
 
 
 async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> VisualResult:
@@ -241,7 +278,10 @@ async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> Visua
     graph.add_node("poster_copy_planner", nodes.poster_copy)
     graph.add_node("art_director", nodes.direct)
     graph.add_node("asset_selector", nodes.select)
+    graph.add_node("subject_cutout", nodes.subject)
     graph.add_node("background", nodes.background)
+    graph.add_conditional_edges("asset_selector", _subject_route)
+    graph.add_edge("subject_cutout", "background")
     graph.add_node("compose", nodes.compose)
     graph.add_node("qa", nodes.qa)
     graph.add_node("alt_text_writer", nodes.alt_text)
@@ -250,13 +290,15 @@ async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> Visua
         "poster_copy_planner",
         "art_director",
         "asset_selector",
+    )
+    compose_path = (
         "background",
         "compose",
         "qa",
         "alt_text_writer",
         END,
     )
-    for start, end in pairwise(path):
+    for start, end in (*pairwise(path), *pairwise(compose_path)):
         graph.add_edge(start, end)
     final = await graph.compile().ainvoke({})
     return cast(VisualResult, final["result"])

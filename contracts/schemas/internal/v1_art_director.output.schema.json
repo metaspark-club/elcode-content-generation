@@ -2,12 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://elcode.dev/contracts/content/0.1.0/internal/v1_art_director.output.schema.json",
   "title": "V1 art director model output",
-  "description": "INTERNAL — not an app contract. The raw V1 model answer (doc 12 V1). Code adds the template-derived text_regions, calm_regions and logo_zone, the cutout plan (always off until the Later phase, #95) and aspect, then checks the background prompt rules before building the v1_art_direction contract shape.",
+  "description": "INTERNAL — not an app contract. The raw V1 model answer (doc 12 V1). Code adds the template-derived text_regions, calm_regions, logo_zone and aspect and checks the background prompt and cut-out plan before building the v1_art_direction contract shape.",
   "type": "object",
   "properties": {
     "template_id": { "type": "string", "minLength": 1 },
     "focal_point": { "$ref": "#/$defs/point" },
     "subject_box": { "anyOf": [{ "$ref": "#/$defs/box" }, { "type": "null" }] },
+    "cutout": {
+      "type": "object",
+      "properties": {
+        "needed": { "type": "boolean" },
+        "asset_id": { "type": ["string", "null"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 300 }
+      },
+      "required": ["needed", "asset_id", "reason"],
+      "additionalProperties": false
+    },
     "background": {
       "type": "object",
       "properties": {
@@ -43,6 +53,7 @@
     "template_id",
     "focal_point",
     "subject_box",
+    "cutout",
     "background",
     "scrim",
     "alt_text_draft",

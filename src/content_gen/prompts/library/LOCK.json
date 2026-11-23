@@ -13,7 +13,9 @@
   "revision.feedback_interpreter@1.0.0": "1ad14298ee2b745cd1bf587dd93fb2b28f4c412947ce1363ff9c4765cf4ced42",
   "visual.alt_text_writer@1.0.0": "34b587b75f4afae46537d7b055332c64b0e1d01254bf58faeafd01c22ded5eed",
   "visual.art_director@1.0.0": "270e3ec600b12dd5ef88d1b27a7b6f45d33ca249f11a7074b35463d3f1113aad",
+  "visual.art_director@1.1.0": "74895e7595b7c0e11c631f95cc31ee53b9d479601fac144cb6288b083f7fe3bb",
   "visual.asset_selector@1.0.0": "9aaf2657706e14929af8a56307064aa75e43156ff5d2e062b865b5bdedc42a6a",
+  "visual.asset_selector@1.1.0": "3c295c9ddea2e365a888a32b4580b979df5b55ebe653a653ab11ef0ae25c61b2",
   "visual.poster_copy_planner@1.0.0": "d3120447f2ef293df6f58891e5ccd5f046f0270b075fefa475f4d160ff887dde",
   "visual.vision_critic@1.0.0": "c9e416d4f204322733699ccf897e208df4cf93c3958428d05a42812dc1d8ecc6"
 }

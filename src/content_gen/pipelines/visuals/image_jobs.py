@@ -14,9 +14,13 @@ from content_gen.ports.image import (
     GenerateImageRequest,
     ImageOutput,
     ImagePort,
+    ImageRequest,
     ImageWorkerError,
+    SegmentImageRequest,
     UpscaleImageRequest,
 )
+
+from .design import asset_id
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +61,21 @@ class ImageJobTimeout(Exception):  # noqa: N818
         super().__init__(f"Image job {job_id} timed out")
 
 
+IMAGE_JOB_FAILURES = (ImageJobFailed, ImageJobTimeout, ImageWorkerError)
+
+
+def asset_receipt(image: ImageOutput) -> dict[str, object]:
+    return {
+        "asset_id": asset_id(image.s3_key),
+        "s3_key": image.s3_key,
+        "seed": image.seed,
+        "model": image.model,
+        "model_version": image.model_version,
+        "width": image.width,
+        "height": image.height,
+    }
+
+
 def derive_seeds(request_id: str, count: int) -> tuple[int, ...]:
     """Derive 2..4 distinct 31-bit seeds; collisions consume the next SHA-256 index."""
     if type(count) is not int or not 2 <= count <= 4:
@@ -74,24 +93,33 @@ def derive_seeds(request_id: str, count: int) -> tuple[int, ...]:
 
 def _validate_outputs(
     job_id: str,
-    req: GenerateImageRequest | UpscaleImageRequest,
+    req: ImageRequest,
     outputs: tuple[ImageOutput, ...],
 ) -> None:
     if isinstance(req, GenerateImageRequest):
         if len(outputs) != len(req.seeds) or {out.seed for out in outputs} != set(req.seeds):
             raise ImageJobFailed(job_id, "Output seeds do not match the request")
-    elif len(outputs) != 1 or (outputs[0].width, outputs[0].height) != (1080, 1350):
-        raise ImageJobFailed(job_id, "Upscale outputs must contain one 1080 by 1350 image")
+    elif isinstance(req, UpscaleImageRequest):
+        if len(outputs) != 1 or (outputs[0].width, outputs[0].height) != (1080, 1350):
+            raise ImageJobFailed(job_id, "Upscale outputs must contain one 1080 by 1350 image")
+    elif len(outputs) != 1 or outputs[0].seed != 0:
+        raise ImageJobFailed(job_id, "Mask jobs must return one image with seed 0")
     for output in outputs:
         if not output.s3_key.startswith(req.output_prefix.rstrip("/") + "/"):
             raise ImageJobFailed(job_id, "Output key is outside the requested prefix")
+        if not isinstance(req, GenerateImageRequest | UpscaleImageRequest):
+            suffix = output.s3_key.removeprefix(req.output_prefix.rstrip("/") + "/")
+            if "\\" in suffix or any(part in {"", ".", ".."} for part in suffix.split("/")):
+                raise ImageJobFailed(job_id, "Mask key is outside the requested prefix")
+        if output.width <= 0 or output.height <= 0:
+            raise ImageJobFailed(job_id, "Output dimensions must be positive")
         if not output.model or not output.model_version or output.steps < 0:
             raise ImageJobFailed(job_id, "Output model provenance is missing or invalid")
 
 
 async def run_image_job(
     port: ImagePort,
-    submit: GenerateImageRequest | UpscaleImageRequest,
+    submit: ImageRequest,
     *,
     check_cancelled: Callable[[], Awaitable[None]],
     timeout_s: float = 120.0,
@@ -109,9 +137,15 @@ async def run_image_job(
     if isinstance(submit, GenerateImageRequest):
         job_id = await port.generate(submit)
         node = "image.generate"
-    else:
+    elif isinstance(submit, UpscaleImageRequest):
         job_id = await port.upscale(submit)
         node = "image.upscale"
+    elif isinstance(submit, SegmentImageRequest):
+        job_id = await port.segment(submit)
+        node = "image.segment"
+    else:
+        job_id = await port.matte(submit)
+        node = "image.matte"
     while True:
         try:
             await check_cancelled()

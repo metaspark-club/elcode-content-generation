@@ -74,6 +74,18 @@ class PhotoSlot(BaseModel):
     fit: Literal["cover", "contain"]
 
 
+class CutoutSlot(BaseModel):
+    """
+    Where a masked subject photo sits over the background.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: Bbox
+    fit: Literal["contain"]
+
+
 class Panel(BaseModel):
     """
     A solid colour block behind text (split colour block, caption strip). colour_role names a brand s6.colours role.
@@ -126,6 +138,10 @@ class PosterTemplate(BaseModel):
             description="Where a selected brand photo sits when it is not the full background (photo-hero, split). Null when the photo, if any, is the full-bleed background."
         ),
     ]
+    cutout_slot: Annotated[
+        CutoutSlot | None,
+        Field(description="Where a masked subject photo sits over the background."),
+    ] = None
     panel: Annotated[
         Panel | None,
         Field(

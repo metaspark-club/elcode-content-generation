@@ -57,7 +57,7 @@ def hard_reject(photo: Mapping[str, object]) -> str | None:
 def _order(item: RankedItem) -> tuple[int, float]:
     if item.use == "hero":
         return (0, 0)
-    if item.use == "supporting":
+    if item.use in ("supporting", "cutout"):
         return (1, -item.fit)
     return (2, 0)
 
@@ -96,8 +96,10 @@ def finalize(
                 hero = selected
 
     final = [
-        item.model_copy(update={"use": "hero" if item is hero else "supporting"})
-        if item.use != "reject"
+        item.model_copy(update={"use": "hero"})
+        if item is hero
+        else item.model_copy(update={"use": "supporting"})
+        if item.use == "hero"
         else item
         for item in ranked
     ]

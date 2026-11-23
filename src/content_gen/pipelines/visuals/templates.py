@@ -59,7 +59,7 @@ def _inside(inner: Bbox, outer: Bbox) -> bool:
     )
 
 
-def _intersects(a: Bbox, b: Bbox) -> bool:
+def boxes_intersect(a: Bbox, b: Bbox) -> bool:
     return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 
 
@@ -85,6 +85,11 @@ def check_template(t: PosterTemplate) -> list[str]:
     rects.extend((f"text_safe_zones[{i}]", rect) for i, rect in enumerate(t.text_safe_zones))
     if t.photo_slot is not None:
         rects.append(("photo_slot", t.photo_slot.bbox))
+    if t.cutout_slot is not None:
+        rects.append(("cutout_slot", t.cutout_slot.bbox))
+        for name, rect in [*text_rects, ("logo_zone", logo)]:
+            if boxes_intersect(t.cutout_slot.bbox, rect):
+                report("cutout", f"cutout_slot intersects {name}")
     if t.panel is not None:
         rects.append(("panel", t.panel.bbox))
     if t.scrim.bbox is not None:
@@ -109,10 +114,10 @@ def check_template(t: PosterTemplate) -> list[str]:
             report("roles", "headline must have required=true")
 
     for (a_name, a), (b_name, b) in combinations(text_rects, 2):
-        if _intersects(a, b):
+        if boxes_intersect(a, b):
             report("no overlap", f"{a_name} intersects {b_name}")
     for name, rect in text_rects:
-        if _intersects(rect, logo):
+        if boxes_intersect(rect, logo):
             report("no overlap", f"{name} intersects logo_zone")
 
     safe_zones = list(t.text_safe_zones)
@@ -138,7 +143,7 @@ def check_template(t: PosterTemplate) -> list[str]:
         if t.panel is not None:
             photo_exclusions.append(("panel", t.panel.bbox))
         for name, rect in photo_exclusions:
-            if _intersects(t.photo_slot.bbox, rect):
+            if boxes_intersect(t.photo_slot.bbox, rect):
                 report("photo", f"photo_slot intersects {name}")
 
     if (t.scrim.mode == "none") != (t.scrim.bbox is None):
