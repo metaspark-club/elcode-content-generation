@@ -31,6 +31,7 @@ from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, mapping, records, strings
 from content_gen.prompts.structured import StructuredOutputError
 from content_gen.prompts.untrusted import apply_injection_findings, detect_instructions
+from content_gen.prompts.views import ContextBudgetError
 
 
 @dataclass(frozen=True)
@@ -228,12 +229,18 @@ async def _checked_rewrite(
             ),
         )
 
-    async def verify(posts: CaptionSet) -> C6Result:
+    async def verify(posts: CaptionSet, audited_posts: CaptionSet) -> C6Result:
         return await deps.call(
             ctx,
             "audit",
             lambda model: audit_claims(
-                posts, snapshot, model=model, prompts=deps.prompts, models=deps.models
+                posts,
+                snapshot,
+                model=model,
+                prompts=deps.prompts,
+                models=deps.models,
+                original=inp.caption if audited_posts != posts else None,
+                projection=audited_posts,
             ),
         )
 
@@ -281,8 +288,12 @@ async def _checked_rewrite(
                         for post, option in zip(posts.candidates, draft.options, strict=True)
                     ),
                 )
+                if audited_posts != posts and scope.blocked_text(inp.caption):
+                    return failure("invalid_output", "Cannot audit withheld text")
             try:
-                audit = await verify(audited_posts)
+                audit = await verify(posts, audited_posts)
+            except ContextBudgetError as exc:
+                return failure("invalid_output", str(exc))
             except SchemaValidationError:
                 return failure("invalid_output", "Invalid claim audit")
             if all(audit.passed.values()):

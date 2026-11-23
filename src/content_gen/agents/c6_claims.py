@@ -63,6 +63,7 @@ def _task(
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
     price_block: str,
+    original: str | None,
 ) -> str:
     candidates: list[str] = []
     detections: list[str] = []
@@ -90,6 +91,11 @@ def _task(
             candidates="\n".join(candidates),
             detected_spans="\n".join(detections),
             brief_prices=price_block,
+            original_caption=(
+                wrap_untrusted("document", original, attrs={"id": "original"})
+                if original is not None
+                else "none"
+            ),
         )
     )
 
@@ -143,11 +149,17 @@ async def audit_claims(
     prompts: PromptRegistry,
     models: ModelRegistry,
     prices: Sequence[BriefPrice] = (),
+    original: str | None = None,
+    projection: CaptionSet | None = None,
 ) -> C6Result:
-    prompt = prompts.resolve("caption.claim_auditor@1.1.0")
+    prompt = prompts.resolve(
+        "caption.claim_auditor@1.1.0" if original is None else "caption.claim_auditor@1.2.0"
+    )
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)
-    candidates = {c.angle_id: c for c in captions.candidates}
+    # The rewrite projection exempts inherited prices while preserving span offsets.
+    audit_captions = captions if projection is None else projection
+    candidates = {c.angle_id: c for c in audit_captions.candidates}
     detected = {angle: audit_detections(c) for angle, c in candidates.items()}
     if any(
         ctx.blocked_text(text)
@@ -158,7 +170,7 @@ async def audit_claims(
     # Budget an upper bound including all citations. Then narrow the task to
     # aliases actually emitted after budget trimming (never add new content).
     price_block = render_prices(prices, ctx)
-    task = _task(prompt.user_template, captions, detected, ctx.fact_ids, price_block)
+    task = _task(prompt.user_template, captions, detected, ctx.fact_ids, price_block, original)
     context = compile_context(
         "C6", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA
     )
@@ -171,6 +183,7 @@ async def audit_claims(
         detected,
         {real: alias for alias, real in public.items()},
         price_block,
+        original,
     )
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)

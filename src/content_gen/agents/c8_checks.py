@@ -34,7 +34,7 @@ def field_errors(
 
 
 def rewrite_audit_text(caption: str, current_text: str, replacement: str) -> str:
-    """Keep C6 offsets while omitting exact price tokens outside the edited field."""
+    """Preserve offsets while exempting inherited prices from C6 receipt validation."""
     prefix, _, suffix = caption.partition(current_text)
     proposed = prefix + replacement + suffix
     start = len(prefix)

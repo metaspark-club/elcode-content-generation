@@ -135,16 +135,11 @@ def field_citations(
     post: str, projection: str, claims: Sequence[Mapping[str, object]], start: int, length: int
 ) -> list[ClaimUse] | None:
     """Keep only the supported fact occurrences inside a rewrite's changed field."""
-    locations = _locate(post, claims)
-    if locations != _locate(projection, claims):
-        return None
     citations = []
-    for claim, bounds in zip(claims, locations, strict=True):
-        if (
-            bounds is not None
-            and claim["verdict"] == "supported"
-            and claim.get("fact_id") is not None
-        ):
+    for claim, bounds in zip(claims, _locate(projection, claims), strict=True):
+        if bounds is None or post[bounds[0] : bounds[1]] != claim["span"]:
+            return None
+        if claim["verdict"] == "supported" and claim.get("fact_id") is not None:
             a, b = max(start, bounds[0]), min(start + length, bounds[1])
             if a < b:
                 citations.append(ClaimUse(str(claim["fact_id"]), post[a:b]))

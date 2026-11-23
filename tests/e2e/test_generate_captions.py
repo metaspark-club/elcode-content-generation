@@ -1,5 +1,6 @@
 """#66 operation scenarios: the HTTP contract around the C0-C7 caption graph."""
 
+import asyncio
 import json
 from dataclasses import dataclass, replace
 from time import monotonic
@@ -13,6 +14,9 @@ from content_gen.adapters.fakes import FakeLLM, HashEmbedder
 from content_gen.config import Settings
 from content_gen.contracts.shared import validate_shared
 from content_gen.main import create_app
+from content_gen.operations.runner import OperationRunner, Pipeline, RunnerConfig
+from content_gen.operations.serialization import result_body, status_body
+from content_gen.operations.store import InMemoryOperationStore
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.untrusted import wrap_untrusted
@@ -43,6 +47,7 @@ SPARSE_WARNING = "No approved voice samples are available."
 SPARSE_NEEDS_INPUT = "s5.samples.golden"
 REVISION = "Lead with a friendlier, more direct invitation."
 RAW_REQUEST = "Write about our Cairo office hours. No emojis, please."
+WITHHELD_SPONSOR = "The starter course has an unpublished sponsor"
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,9 @@ ROWS = (
     Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="invalid_output"),
     # #148 / D-23: brief prices have their own receipt and stay out of claims_used.
     Row("brief-price-supported", button=True, brief_price=True, rounds=(Round(price="EGP 450"),)),
+    # #159: a shared item name is safe, but putting the withheld statement in a brief is not.
+    Row("brief-price-shared-item-name", button=True, brief_price=True),
+    Row("brief-price-withheld-item", button=True, brief_price=True, error="invalid_request"),
     # #148 / D-23: a different currency triggers lint repair even at the same amount.
     Row(
         "brief-price-wrong-currency",
@@ -153,6 +161,28 @@ def _assert_bloom_isolation(result: dict[str, object]) -> None:
     assert not {identifier for identifier in forbidden if identifier in serialized}
 
 
+async def _run_stored_request(request: dict[str, object], pipeline: Pipeline) -> dict[str, object]:
+    # A legacy snapshot can contain private facts that the current HTTP schema rejects.
+    store = InMemoryOperationStore()
+    record, _ = await store.create_or_get(
+        str(request["request_id"]),
+        str(request["input_hash"]),
+        WIRE_OPERATION,
+        str(request["brand_id"]),
+        request,
+    )
+    runner = OperationRunner(store, {WIRE_OPERATION: pipeline}, RunnerConfig(workers=1))
+    await runner.start()
+    try:
+        runner.schedule(record.operation_id)
+        await runner.drain()
+    finally:
+        await runner.stop()
+    finished = await store.get(record.operation_id)
+    assert finished is not None
+    return result_body(finished) if finished.status == "succeeded" else status_body(finished)
+
+
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
 def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
     """#66: run the operation through the real transport, runner, and graph with fake ports."""
@@ -183,6 +213,11 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
         brief.update(selection)
         if row.brief_price:
             brief["prices"] = [{"item": "Starter course", "amount": 450, "currency": "EGP"}]
+        if row.name in ("brief-price-shared-item-name", "brief-price-withheld-item"):
+            ledger = cast(list[dict[str, object]], snapshot["fact_ledger"])
+            ledger[3].update(statement=WITHHELD_SPONSOR, public_use="no")
+            if row.name == "brief-price-withheld-item":
+                cast(list[dict[str, object]], brief["prices"])[0]["item"] = WITHHELD_SPONSOR
         brand = replace(ELCODE, selection=selection, cta_alias="CTA4")
     else:
         data = {"language": row.language, "user_request": row.request_text}
@@ -198,11 +233,11 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     script = (
         {}
-        if row.error and row.name != "too-few"
+        if row.error and row.name not in ("too-few", "brief-price-withheld-item")
         else caption_script(
             snapshot,
             button=row.button,
-            rounds=row.rounds,
+            rounds=() if row.name == "brief-price-withheld-item" else row.rounds,
             reaudit=row.reaudit,
             clarify=row.name == "clarify",
             warnings=(SPARSE_WARNING,) if row.name == "sparse" else (),
@@ -246,14 +281,33 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             assert "invalid_request" in rejected.text
             assert not model.calls
             return
-        result = _submit(client, request)
+        if row.name in ("brief-price-shared-item-name", "brief-price-withheld-item"):
+            result = asyncio.run(
+                _run_stored_request(request, make_generate_captions_pipeline(deps))
+            )
+        else:
+            result = _submit(client, request)
+    if row.name == "brief-price-shared-item-name":
+        assert "output" in result, result.get("error")
+        assert any(
+            f"0 | 450 EGP | {wrap_untrusted('note', json.dumps('Starter course'))}"
+            in message.content
+            for call in model.calls
+            for message in call.messages
+        )
     model.assert_exhausted()
 
     if row.error is not None:
         assert result["state"] == "failed"
         assert "output" not in result
         assert cast(dict[str, object], result["error"])["code"] == row.error
-        if row.name != "too-few":
+        if row.name == "brief-price-withheld-item":
+            assert all(
+                WITHHELD_SPONSOR not in message.content
+                for call in model.calls
+                for message in call.messages
+            )
+        elif row.name != "too-few":
             assert not model.calls
         return
 

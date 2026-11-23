@@ -58,6 +58,13 @@ class Check:
         Check("5-case-sensitive-span", source="a team"),
         Check("6-new-number-token", "12%", "12 teams", source="12"),
         Check("150-new-price-on-known-number", "450 USD", "450 customers", source="450"),
+        # #159: an approved seat count cannot become a hyphenated price in V0.
+        Check(
+            "159-hyphenated-price",
+            "450-dollar course",
+            "Our dollar budgeting course has 450 seats,",
+            source="450",
+        ),
         Check("7-new-offer-term", "EXCLUSIVE", source="team"),
         Check("8-word-cap", cap=1),
         Check("valid-exact-max-chars", "a" * 38, "a" * 38, valid=True),

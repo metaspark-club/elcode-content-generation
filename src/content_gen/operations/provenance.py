@@ -27,6 +27,7 @@ from content_gen.ports.model import (
     VisionModelPort,
 )
 from content_gen.prompts.blocks.core import mapping, records
+from content_gen.prompts.core_rules import CORE_RULES, CORE_RULES_REF
 from content_gen.prompts.structured import StructuredOutputError, StructuredResult
 
 logger = logging.getLogger(__name__)
@@ -256,6 +257,20 @@ def _input_hash(messages: Sequence[ChatMessage], schema: Mapping[str, object] | 
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _call_params(call: ModelCall, messages: Sequence[ChatMessage]) -> dict[str, object]:
+    params: dict[str, object] = {
+        "temperature": call.temperature,
+        "top_p": call.top_p,
+        "max_tokens": call.max_tokens,
+        "reasoning": call.reasoning,
+    }
+    if messages and messages[0].role == "system":
+        system = messages[0].content
+        if system == CORE_RULES or system.startswith(CORE_RULES + "\n\n"):
+            params["core_rules_ref"] = CORE_RULES_REF
+    return params
+
+
 class RecordingModelPort:
     """Place inside RetryingModelPort to capture every physical send."""
 
@@ -291,12 +306,7 @@ class RecordingModelPort:
             model_name=call.model_name,
             seed=call.seed,
             input_hash=_input_hash(messages, json_schema),
-            params={
-                "temperature": call.temperature,
-                "top_p": call.top_p,
-                "max_tokens": call.max_tokens,
-                "reasoning": call.reasoning,
-            },
+            params=_call_params(call, messages),
             status="ok",
             attempt=1,
             transport_attempt=1,
@@ -374,12 +384,7 @@ class RecordingVisionModelPort:
             model_name=call.model_name,
             seed=call.seed,
             input_hash=sha256(vision_input.encode()).hexdigest(),
-            params={
-                "temperature": call.temperature,
-                "top_p": call.top_p,
-                "max_tokens": call.max_tokens,
-                "reasoning": call.reasoning,
-            },
+            params=_call_params(call, messages),
             status="ok",
             attempt=1,
             transport_attempt=1,

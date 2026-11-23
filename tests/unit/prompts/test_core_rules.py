@@ -1,20 +1,40 @@
 """CORE_RULES, untrusted-data wrapping and injection handling (#54; doc 12 §1.1-1.4, §3.3, §3.4)."""
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
 
+from content_gen.adapters.fakes.embedding import HashEmbedder
+from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.contracts.shared import validate_shared
+from content_gen.operations.generate_captions import (
+    CaptionOperationDeps,
+    make_generate_captions_pipeline,
+)
+from content_gen.operations.provenance import (
+    InMemoryProvenanceSink,
+    ProvenanceRecorder,
+    RecordingModelPort,
+)
+from content_gen.ports.model import ChatMessage, ModelCall
 from content_gen.prompts.assemble import PromptAssemblyError, PromptParts, assemble
 from content_gen.prompts.blocks import Rendered
-from content_gen.prompts.core_rules import CORE_RULES, CORE_RULES_HASH, FINAL_REMINDER
+from content_gen.prompts.core_rules import (
+    CORE_RULES,
+    CORE_RULES_HASH,
+    CORE_RULES_REF,
+    FINAL_REMINDER,
+)
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.untrusted import (
     apply_injection_findings,
     detect_instructions,
     wrap_untrusted,
 )
+from tests.e2e.caption_scripts import ENGLISH, caption_script, pin_snapshot
+from tests.e2e.test_clarify import load_fixture, registries, running_operation
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
 SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}}
@@ -82,6 +102,60 @@ def test_assembly_order_and_system_isolation() -> None:
     assert order == sorted(order)
     assert user.content.index("<output_schema>") > order[-1]
     assert user.content.endswith(FINAL_REMINDER)
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected"),
+    [
+        pytest.param(assemble(_parts()), CORE_RULES_REF, id="core-rules-provenance"),
+        pytest.param([ChatMessage("system", "Plain system message.")], None, id="no-core-rules"),
+    ],
+)
+def test_recorded_core_rules(messages: list[ChatMessage], expected: str | None) -> None:
+    """#159: a call's provenance identifies the core rules actually sent with its prompt."""
+    prompt = _prompt()
+    sink = InMemoryProvenanceSink()
+    recorder = ProvenanceRecorder("operation", {}, sink)
+    call = ModelCall("C1", prompt.ref, "text-main", "fake", 0, 1, 1000, None, False)
+
+    async def run() -> None:
+        async def checkpoint() -> None:
+            pass
+
+        fake = FakeLLM({prompt.prompt_id: [Reply.json({"ok": True})]})
+        model = RecordingModelPort(fake, recorder, node="strategist", checkpoint=checkpoint)
+        async with recorder.logical_call():
+            await model.chat(call, messages, SCHEMA)
+
+    asyncio.run(run())
+    (record,) = sink.records["operation"]
+    assert record.prompt_ref == prompt.ref
+    assert record.params.get("core_rules_ref") == expected
+
+
+def test_generation_keeps_claim_auditor_version() -> None:
+    """#159: caption generation keeps the brief-price prompt and its provenance."""
+    snapshot = load_fixture("context_snapshot/elcode_full.json")
+    request = load_fixture("generate_captions/happy_path.request.json")
+    request["input"] = {"language": "en", "user_request": ENGLISH}
+    pin_snapshot(request, snapshot)
+    model = FakeLLM(caption_script(snapshot))
+    prompts, models = registries()
+    pipeline = make_generate_captions_pipeline(
+        CaptionOperationDeps(model=model, prompts=prompts, models=models, embedder=HashEmbedder())
+    )
+
+    async def run() -> None:
+        _, record, ctx = await running_operation(request)
+        result = await pipeline(record, ctx)
+        assert result.state == "succeeded", result.error
+
+    asyncio.run(run())
+    (audit_call,) = [
+        call for call in model.calls if call.call.prompt_ref.startswith("caption.claim_auditor@")
+    ]
+    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.1.0"
+    assert "<original_caption>" not in audit_call.messages[-1].content
 
 
 @pytest.mark.parametrize(
