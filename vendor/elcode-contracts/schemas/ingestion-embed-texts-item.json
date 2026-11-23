@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-embed-texts-item.json",
+  "x-schema-version": 1,
+  "title": "IngestionEmbedTextsItem",
+  "description": "One record to turn into an embedding.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["item_id", "type", "fields"],
+  "properties": {
+    "item_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "enum": ["passage", "evidence", "photo_description", "asset_record", "answer", "fact"]
+    },
+    "fields": {
+      "$ref": "ingestion-embed-texts-fields.json"
+    }
+  }
+}

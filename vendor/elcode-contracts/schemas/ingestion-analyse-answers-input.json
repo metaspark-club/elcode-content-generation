@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-input.json",
+  "x-schema-version": 2,
+  "title": "IngestionAnalyseAnswersInput",
+  "description": "Input of ingestion.analyse_answers. Semantic rule: The request’s depends_on must contain exactly one answer_revision entry for each answer. Each entry’s record_id must equal that answer’s answer_id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answers"],
+  "properties": {
+    "answers": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-analyse-answers-answer.json"
+      },
+      "minItems": 1,
+      "maxItems": 20
+    }
+  }
+}

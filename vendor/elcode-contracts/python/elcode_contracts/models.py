@@ -14,6 +14,7 @@ from pydantic import (
     StrictBool,
     StrictInt,
     StrictStr,
+    constr,
 )
 
 
@@ -2248,6 +2249,432 @@ class ErrorInfo(BaseModel):
     """
 
 
+class Kind(StrEnum):
+    factual = "factual"
+    number = "number"
+    superlative = "superlative"
+    comparison = "comparison"
+
+
+class Reason(StrEnum):
+    missing_detail = "missing_detail"
+    vague = "vague"
+    off_topic = "off_topic"
+    unverifiable = "unverifiable"
+
+
+class PageCount(RootModel[StrictInt]):
+    root: StrictInt = Field(None, ge=1)
+
+
+class DocumentType(StrEnum):
+    brand_guidelines = "brand_guidelines"
+    pitch_deck = "pitch_deck"
+    website_copy = "website_copy"
+    past_social_posts = "past_social_posts"
+    analytics_export = "analytics_export"
+    customer_feedback = "customer_feedback"
+    competitor_material = "competitor_material"
+    research_report = "research_report"
+    pricing = "pricing"
+    legal_compliance = "legal_compliance"
+    internal_notes = "internal_notes"
+    other = "other"
+
+
+class Language(StrEnum):
+    en = "en"
+    other = "other"
+
+
+class IngestionClassifySourceSectionHint(BaseModel):
+    """
+    A context snapshot field prefix likely to be covered in the source.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field_prefix: StrictStr
+    relevance: float = Field(..., ge=0.0, le=1.0)
+
+
+class MediaType(StrEnum):
+    image_jpeg = "image/jpeg"
+    image_png = "image/png"
+    image_webp = "image/webp"
+
+
+class IngestionDescribePhotoPeople(BaseModel):
+    """
+    People visible or potentially present in the photo.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    count: StrictInt = Field(..., ge=0)
+    faces_visible: StrictBool
+    minors_possible: StrictBool
+
+
+class IngestionDescribePhotoQuality(BaseModel):
+    """
+    Photo quality checks and any issues found.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    sharp: StrictBool
+    resolution_ok: StrictBool
+    issues: list[StrictStr]
+
+
+class Use(StrEnum):
+    background = "background"
+    cutout = "cutout"
+    proof = "proof"
+    gallery = "gallery"
+
+
+class IngestionDescribePhotoSuggestedUse(BaseModel):
+    """
+    A proposed use of the photo under a brand content pillar.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    pillar: StrictStr
+    use: Use
+    reason: StrictStr
+
+
+class Severity(StrEnum):
+    material = "material"
+    minor = "minor"
+
+
+class IngestionDetectConflictsConflict(BaseModel):
+    """
+    An inconsistency between two or more source statements.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ids: list[StrictStr] = Field(..., min_length=2)
+    topic: StrictStr = Field(..., min_length=1)
+    explanation: StrictStr = Field(..., min_length=1)
+    severity: Severity
+    suggested_question: StrictStr = Field(..., min_length=1)
+
+
+class IngestionDetectConflictsStatement(BaseModel):
+    """
+    A source statement to compare with related statements.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: StrictStr = Field(..., min_length=1)
+    text: StrictStr = Field(..., min_length=1)
+    source: StrictStr = Field(..., min_length=1)
+    date: StrictStr | None = None
+
+
+class IngestionDocumentLocator(BaseModel):
+    """
+    Where a passage appears in the parsed document.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    page: StrictInt | None = None
+    page_end: StrictInt | None = None
+    heading_path: list[StrictStr] | None = []
+    paragraph: StrictInt | None = None
+    table: StrictInt | None = None
+
+
+class IngestionDocumentPassage(BaseModel):
+    """
+    A passage in the order it appears in the parsed document.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ordinal: StrictInt = Field(..., ge=1)
+    text: StrictStr = Field(..., min_length=1)
+    language: StrictStr
+    locator: IngestionDocumentLocator
+
+
+class IngestionEmbedTextsFields(
+    RootModel[dict[constr(pattern=r"^", strict=True), StrictStr | list[StrictStr]]]
+):
+    root: dict[constr(pattern=r"^", strict=True), StrictStr | list[StrictStr]] = Field(
+        ..., title="IngestionEmbedTextsFields"
+    )
+    """
+    A map of named fields used to build the embedding text. Each value is a string or a list of strings.
+    """
+
+
+class Type8(StrEnum):
+    passage = "passage"
+    evidence = "evidence"
+    photo_description = "photo_description"
+    asset_record = "asset_record"
+    answer = "answer"
+    fact = "fact"
+
+
+class IngestionEmbedTextsItem(BaseModel):
+    """
+    One record to turn into an embedding.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: StrictStr = Field(..., min_length=1)
+    type: Type8
+    fields: IngestionEmbedTextsFields
+
+
+class IngestionEmbedTextsResult(BaseModel):
+    """
+    The text and fixed-length bge-m3 embedding for one supplied record.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    item_id: StrictStr
+    text: StrictStr
+    """
+    The exact text that was embedded.
+    """
+    vector: list[float] = Field(..., max_length=1024, min_length=1024)
+
+
+class Type9(StrEnum):
+    offer = "offer"
+    number = "number"
+    proof = "proof"
+    policy = "policy"
+    credential = "credential"
+    partnership = "partnership"
+    testimonial = "testimonial"
+    claim_of_belief = "claim_of_belief"
+    date = "date"
+    quotation = "quotation"
+    slogan = "slogan"
+    instruction_like = "instruction_like"
+
+
+class SupportLevel2(StrEnum):
+    documented = "documented"
+    stated = "stated"
+    aspirational = "aspirational"
+
+
+class Sensitivity(StrEnum):
+    public = "public"
+    internal = "internal"
+    unknown = "unknown"
+
+
+class IngestionFieldKey(RootModel[StrictStr]):
+    root: StrictStr = Field(
+        ...,
+        pattern="^[ps][0-9a-z_]*(\\.[a-z0-9_]+(\\[\\])?)+$",
+        title="IngestionFieldKey",
+    )
+    """
+    A dotted context snapshot field key.
+    """
+
+
+class IngestionFileUrl(RootModel[StrictStr]):
+    root: StrictStr = Field(
+        ...,
+        pattern="^[hH][tT][tT][pP][sS]://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\\.?|\\[[A-Fa-f0-9:.]+\\])(?::[0-9]+)?(?:/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*)?(?:\\?(?:(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})|\\?)*)?$",
+        title="IngestionFileUrl",
+    )
+    """
+    An absolute HTTPS URL signed by the app for short-lived access to a source file. Semantic rule: The URL must be signed, unexpired and point to the pinned source revision.
+    """
+
+
+class IngestionGenerateQuestionsConflict(BaseModel):
+    """
+    A source conflict that may need a follow-up question.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    ids: list[StrictStr] = Field(..., min_length=2)
+    topic: StrictStr
+    explanation: StrictStr
+    suggested_question: StrictStr | None = ""
+
+
+class IngestionGenerateQuestionsGap(BaseModel):
+    """
+    A ranked gap or unresolved field in the draft brand package.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    rank: StrictInt = Field(..., ge=1)
+    field_key: IngestionFieldKey
+    why_it_matters: StrictStr = Field(..., min_length=1)
+    known_context: StrictStr | None = ""
+
+
+class IngestionGenerateQuestionsInput(BaseModel):
+    """
+    Input of ingestion.generate_questions. Semantic rule: The request’s depends_on has no required entries. Pin to be settled with the API owner; follow-up questions are asked while the package is still a draft.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    brand_summary: StrictStr = Field(..., max_length=2000)
+    gaps: list[IngestionGenerateQuestionsGap] = Field(..., max_length=10, min_length=1)
+    conflicts: list[IngestionGenerateQuestionsConflict] | None = Field(
+        [], max_length=10, validate_default=True
+    )
+    already_asked: list[StrictStr] | None = Field([], max_length=5)
+
+
+class AnswerType(StrEnum):
+    short = "short"
+    long = "long"
+    choice = "choice"
+    upload = "upload"
+
+
+class IngestionGenerateQuestionsQuestion(BaseModel):
+    """
+    A follow-up question about one or more draft brand package fields.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field_keys: list[IngestionFieldKey] = Field(..., min_length=1)
+    text: StrictStr = Field(..., min_length=1)
+    answer_type: AnswerType
+    options: list[StrictStr]
+    needed_for: StrictStr = Field(..., min_length=1)
+    skippable: StrictBool
+
+
+class IngestionParseDocumentOutput(BaseModel):
+    """
+    The parsed passages and document metadata. Text coverage is a fraction from 0 to 1.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passages: list[IngestionDocumentPassage]
+    language: StrictStr
+    parser: StrictStr
+    page_count: StrictInt | None
+    text_coverage: float = Field(..., ge=0.0, le=1.0)
+
+
+class IngestionPassageLabel(RootModel[StrictStr]):
+    root: StrictStr = Field(..., pattern="^P[0-9]+$", title="IngestionPassageLabel")
+    """
+    A label assigned to a passage in the request.
+    """
+
+
+class IngestionScreenPassagesItem(BaseModel):
+    """
+    Screening result for one labelled passage.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passage: IngestionPassageLabel
+    instruction_like: StrictBool
+    quote: StrictStr | None
+    confidence: float = Field(..., ge=0.0, le=1.0)
+
+
+class IngestionScreenPassagesOutput(BaseModel):
+    """
+    The screening results for the supplied passages.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    results: list[IngestionScreenPassagesItem]
+
+
+class IngestionSuggestAnswersEvidence(BaseModel):
+    """
+    A supporting source excerpt supplied to the answer suggester.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    id: StrictStr = Field(..., min_length=1)
+    text: StrictStr = Field(..., min_length=1)
+    quote: StrictStr = Field(..., min_length=1)
+    source: StrictStr = Field(..., min_length=1)
+
+
+class AnswerType1(StrEnum):
+    short = "short"
+    long = "long"
+    choice = "choice"
+
+
+class IngestionSuggestAnswersQuestion(BaseModel):
+    """
+    An existing question the service can try to answer from evidence.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field_key: IngestionFieldKey
+    question: StrictStr = Field(..., min_length=1)
+    answer_type: AnswerType1
+    options: list[StrictStr] | None = []
+
+
+class IngestionSuggestAnswersSuggestion(BaseModel):
+    """
+    A proposed answer with supporting evidence IDs.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    field_key: IngestionFieldKey
+    answer: StrictStr = Field(..., min_length=1)
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    supporting_ids: list[StrictStr] = Field(..., min_length=1)
+    rationale: StrictStr = Field(..., min_length=1)
+
+
 class InputHash(RootModel[StrictStr]):
     root: StrictStr = Field(..., pattern="^sha256:[0-9a-f]{64}$", title="InputHash")
     """
@@ -2299,6 +2726,16 @@ class OperationType(StrEnum):
     content_generate_visual_draft = "content.generate_visual_draft"
     content_regenerate_background = "content.regenerate_background"
     content_interpret_feedback = "content.interpret_feedback"
+    ingestion_parse_document = "ingestion.parse_document"
+    ingestion_screen_passages = "ingestion.screen_passages"
+    ingestion_classify_source = "ingestion.classify_source"
+    ingestion_extract_evidence = "ingestion.extract_evidence"
+    ingestion_describe_photo = "ingestion.describe_photo"
+    ingestion_embed_texts = "ingestion.embed_texts"
+    ingestion_detect_conflicts = "ingestion.detect_conflicts"
+    ingestion_generate_questions = "ingestion.generate_questions"
+    ingestion_analyse_answers = "ingestion.analyse_answers"
+    ingestion_suggest_answers = "ingestion.suggest_answers"
 
 
 class ProvenanceCall(BaseModel):
@@ -3483,6 +3920,378 @@ class DesignLayer(RootModel[DesignLayerImage | DesignLayerText | DesignLayerShap
     """
 
 
+class IngestionAnalyseAnswersAnswer(BaseModel):
+    """
+    A brand user's answer to a question about a context snapshot field.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer_id: Uuid
+    """
+    Identifies this exact revision of the answer: the API stores one row per answer revision, so an edited answer has a new answer_id.
+    """
+    field_key: IngestionFieldKey
+    question: StrictStr = Field(..., min_length=1)
+    answer_text: StrictStr = Field(..., min_length=1)
+
+
+class IngestionAnalyseAnswersClaim(BaseModel):
+    """
+    A claim identified in one answer, with its evidence requirement.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer_id: Uuid
+    text: StrictStr = Field(..., min_length=1)
+    quote: StrictStr = Field(..., min_length=1)
+    kind: Kind
+    needs_evidence: StrictBool
+
+
+class IngestionAnalyseAnswersGap(BaseModel):
+    """
+    A detail the answer leaves unresolved.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer_id: Uuid
+    field_key: IngestionFieldKey
+    reason: Reason
+    detail: StrictStr = Field(..., min_length=1)
+
+
+class IngestionAnalyseAnswersInput(BaseModel):
+    """
+    Input of ingestion.analyse_answers. Semantic rule: The request’s depends_on must contain exactly one answer_revision entry for each answer. Each entry’s record_id must equal that answer’s answer_id.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answers: list[IngestionAnalyseAnswersAnswer] = Field(
+        ..., max_length=20, min_length=1
+    )
+
+
+class IngestionAnalyseAnswersStatement(BaseModel):
+    """
+    A statement grounded in one answer.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    answer_id: Uuid
+    text: StrictStr = Field(..., min_length=1)
+    quote: StrictStr = Field(..., min_length=1)
+
+
+class IngestionClassifySourceOutput(BaseModel):
+    """
+    Document type, readability, language and hints about relevant sections.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    document_type: DocumentType
+    language: Language
+    language_supported: StrictBool
+    readable: StrictBool
+    quality: float = Field(..., ge=0.0, le=1.0)
+    section_hints: list[IngestionClassifySourceSectionHint]
+    contains_instruction_like_text: StrictBool
+    notes: StrictStr = Field(..., max_length=200)
+
+
+class IngestionDescribePhotoInput(BaseModel):
+    """
+    Input of ingestion.describe_photo. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source_revision_id: Uuid
+    """
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
+    """
+    file_url: IngestionFileUrl
+    media_type: MediaType
+    file_name: StrictStr | None = None
+    caption: StrictStr | None = None
+    mood_words: list[StrictStr] | None = []
+    """
+    Brand vocabulary only.
+    """
+    pillar_names: list[StrictStr] | None = []
+    """
+    Brand vocabulary only.
+    """
+
+
+class IngestionDescribePhotoOutput(BaseModel):
+    """
+    A photo description, quality checks and suggested uses for brand content.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    description: StrictStr = Field(..., min_length=1)
+    subjects: list[StrictStr]
+    setting: StrictStr
+    mood: list[StrictStr]
+    occasions: list[StrictStr]
+    dominant_colours: list[StrictStr]
+    text_in_image: StrictStr | None
+    people: IngestionDescribePhotoPeople
+    quality: IngestionDescribePhotoQuality
+    suggested_uses: list[IngestionDescribePhotoSuggestedUse]
+    tags: list[StrictStr]
+    brand_fit_notes: StrictStr = Field(..., max_length=200)
+    review_flags: list[StrictStr]
+
+
+class IngestionDetectConflictsClusterResult(BaseModel):
+    """
+    The detected conflicts and consistent statement IDs for one cluster.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cluster_id: StrictStr
+    conflicts: list[IngestionDetectConflictsConflict]
+    consistent: list[StrictStr]
+
+
+class IngestionDetectConflictsCluster(BaseModel):
+    """
+    A group of statements on a shared topic.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cluster_id: StrictStr = Field(..., min_length=1)
+    statements: list[IngestionDetectConflictsStatement] = Field(
+        ..., max_length=8, min_length=2
+    )
+
+
+class IngestionDetectConflictsInput(BaseModel):
+    """
+    Input of ingestion.detect_conflicts. Semantic rule: The request’s depends_on must contain a source_revision entry for the source revision behind each statement supplied. A conflict is only valid for the revisions it was found in, so a result that arrives late can be kept as an older result.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    clusters: list[IngestionDetectConflictsCluster] = Field(
+        ..., max_length=10, min_length=1
+    )
+
+
+class IngestionDetectConflictsOutput(BaseModel):
+    """
+    Conflict detection results by statement cluster.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    results: list[IngestionDetectConflictsClusterResult]
+
+
+class IngestionEmbedTextsInput(BaseModel):
+    """
+    Input of ingestion.embed_texts. Semantic rule: The request’s depends_on has no required entries.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: list[IngestionEmbedTextsItem] = Field(..., max_length=64, min_length=1)
+
+
+class IngestionEmbedTextsOutput(BaseModel):
+    """
+    The bge-m3 embedding dimensions and results for the supplied records.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dimensions: Literal[1024]
+    results: list[IngestionEmbedTextsResult]
+
+
+class IngestionExtractEvidenceFieldHint(BaseModel):
+    """
+    A likely context snapshot field for the extracted evidence.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    key: IngestionFieldKey
+    confidence: float = Field(..., ge=0.0, le=1.0)
+
+
+class IngestionExtractEvidenceItem(BaseModel):
+    """
+    An item of evidence extracted from a labelled passage. Semantic rule: The service verifies that quote is an exact substring of the passage and at most 25 words. Semantic rule: Only set condition, valid_from and valid_to when the document states them.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passage: IngestionPassageLabel
+    text: StrictStr = Field(..., min_length=1)
+    quote: StrictStr = Field(..., min_length=1)
+    type: Type9
+    support_level: SupportLevel2
+    condition: StrictStr | None = Field(None, min_length=1)
+    valid_from: ContentDate | None = None
+    valid_to: ContentDate | None = None
+    entities: list[StrictStr]
+    field_hints: list[IngestionExtractEvidenceFieldHint]
+    sensitivity: Sensitivity
+    confidence: float = Field(..., ge=0.0, le=1.0)
+
+
+class IngestionExtractEvidenceOutput(BaseModel):
+    """
+    Verified evidence and the count of items dropped during quote verification.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    items: list[IngestionExtractEvidenceItem]
+    dropped_items: StrictInt = Field(..., ge=0)
+
+
+class IngestionExtractEvidencePassage(BaseModel):
+    """
+    A passage with an optional locator for evidence extraction.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label: IngestionPassageLabel
+    text: StrictStr = Field(..., min_length=1)
+    locator: StrictStr | None = ""
+
+
+class IngestionGenerateQuestionsOutput(BaseModel):
+    """
+    Up to three follow-up questions for the draft brand package.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    questions: list[IngestionGenerateQuestionsQuestion] = Field(..., max_length=3)
+
+
+class IngestionLabelledPassage(BaseModel):
+    """
+    A passage labelled for screening or source classification.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    label: IngestionPassageLabel
+    text: StrictStr = Field(..., min_length=1)
+
+
+class IngestionParseDocumentFile(BaseModel):
+    """
+    A document fetched from a signed file URL.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source_revision_id: Uuid
+    """
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
+    """
+    file_url: IngestionFileUrl
+    mime_type: StrictStr = Field(..., min_length=1)
+    file_name: StrictStr | None = None
+
+
+class IngestionParseDocumentText(BaseModel):
+    """
+    Replacement text attached to a source revision.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    source_revision_id: Uuid
+    """
+    UUID of the source revision; equals the record_id of the request's source_revision pin.
+    """
+    text: StrictStr = Field(..., min_length=1)
+    file_name: StrictStr | None = None
+
+
+class IngestionScreenPassagesInput(BaseModel):
+    """
+    Input of ingestion.screen_passages. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passages: list[IngestionLabelledPassage] = Field(..., max_length=20, min_length=1)
+
+
+class IngestionSuggestAnswersInput(BaseModel):
+    """
+    Input of ingestion.suggest_answers. Semantic rule: The request’s depends_on must contain a source_revision entry for the source revision behind each evidence item supplied. The suggestions are only as fresh as these pins, so a result that arrives late can be kept as an older suggestion.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    questions: list[IngestionSuggestAnswersQuestion] = Field(
+        ..., max_length=5, min_length=1
+    )
+    evidence: list[IngestionSuggestAnswersEvidence] = Field(
+        ..., max_length=40, min_length=1
+    )
+    known_gaps: list[IngestionFieldKey] | None = None
+    """
+    Field keys the user marked Decide later.
+    """
+
+
+class IngestionSuggestAnswersOutput(BaseModel):
+    """
+    Verified suggestions, unanswered field keys and the count of dropped suggestions. Semantic rule: Include every input known_gaps key in unanswerable and leave it out of suggestions.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    suggestions: list[IngestionSuggestAnswersSuggestion]
+    unanswerable: list[IngestionFieldKey]
+    dropped_suggestions: StrictInt = Field(..., ge=0)
+
+
 class OperationResult(BaseModel):
     """
     Response of GET /v1/operations/{id}/result once the operation has succeeded.
@@ -3824,6 +4633,63 @@ class DesignDocument(BaseModel):
     canvas: DesignCanvas
     tokens_ref: ContentId
     layers: list[DesignLayer] = Field(..., min_length=1)
+
+
+class IngestionAnalyseAnswersOutput(BaseModel):
+    """
+    Verified statements, claims and gaps from the answers, plus the number of items dropped during verification.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    statements: list[IngestionAnalyseAnswersStatement]
+    claims: list[IngestionAnalyseAnswersClaim]
+    gaps: list[IngestionAnalyseAnswersGap]
+    dropped_items: StrictInt = Field(..., ge=0)
+
+
+class IngestionClassifySourceInput(BaseModel):
+    """
+    Input of ingestion.classify_source. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    upload_slot: StrictStr | None
+    file_name: StrictStr
+    page_count: PageCount | None = None
+    outline: list[StrictStr]
+    passages: list[IngestionLabelledPassage] = Field(..., min_length=1)
+
+
+class IngestionExtractEvidenceInput(BaseModel):
+    """
+    Input of ingestion.extract_evidence. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    passages: list[IngestionExtractEvidencePassage] = Field(
+        ..., max_length=6, min_length=1
+    )
+    section_hints: list[StrictStr] | None = []
+    """
+    Field-key prefixes from source classification.
+    """
+
+
+class IngestionParseDocumentInput(
+    RootModel[IngestionParseDocumentFile | IngestionParseDocumentText]
+):
+    root: IngestionParseDocumentFile | IngestionParseDocumentText = Field(
+        ..., title="IngestionParseDocumentInput"
+    )
+    """
+    Input of ingestion.parse_document. A source revision supplies either a signed document URL with its MIME type or replacement text. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.
+    """
 
 
 class OperationRequest(BaseModel):

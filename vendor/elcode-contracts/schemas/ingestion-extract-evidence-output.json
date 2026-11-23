@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-extract-evidence-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionExtractEvidenceOutput",
+  "description": "Verified evidence and the count of items dropped during quote verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "dropped_items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-extract-evidence-item.json"
+      }
+    },
+    "dropped_items": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

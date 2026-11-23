@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-screen-passages-item.json",
+  "x-schema-version": 1,
+  "title": "IngestionScreenPassagesItem",
+  "description": "Screening result for one labelled passage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passage", "instruction_like", "quote", "confidence"],
+  "properties": {
+    "passage": {
+      "$ref": "ingestion-passage-label.json"
+    },
+    "instruction_like": {
+      "type": "boolean"
+    },
+    "quote": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

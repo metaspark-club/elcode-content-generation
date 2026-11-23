@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-suggest-answers-suggestion.json",
+  "x-schema-version": 1,
+  "title": "IngestionSuggestAnswersSuggestion",
+  "description": "A proposed answer with supporting evidence IDs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["field_key", "answer", "confidence", "supporting_ids", "rationale"],
+  "properties": {
+    "field_key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "answer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "supporting_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "rationale": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

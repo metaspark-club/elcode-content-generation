@@ -1,0 +1,29 @@
+{
+  "description": "Three lavender soap bars sit on a slate tray.",
+  "subjects": ["lavender soap bars", "slate tray"],
+  "setting": "Bathroom countertop",
+  "mood": ["calm"],
+  "occasions": [],
+  "dominant_colours": ["lavender", "charcoal"],
+  "text_in_image": null,
+  "people": {
+    "count": 0,
+    "faces_visible": false,
+    "minors_possible": false
+  },
+  "quality": {
+    "sharp": true,
+    "resolution_ok": true,
+    "issues": []
+  },
+  "suggested_uses": [
+    {
+      "pillar": "Everyday routines",
+      "use": "gallery",
+      "reason": "The top-down composition shows the full collection."
+    }
+  ],
+  "tags": ["soap", "lavender"],
+  "brand_fit_notes": "The slate tray fits the earthy visual direction.",
+  "review_flags": []
+}

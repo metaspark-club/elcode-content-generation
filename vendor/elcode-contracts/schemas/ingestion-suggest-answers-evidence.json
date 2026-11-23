@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-suggest-answers-evidence.json",
+  "x-schema-version": 1,
+  "title": "IngestionSuggestAnswersEvidence",
+  "description": "A supporting source excerpt supplied to the answer suggester.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "quote", "source"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

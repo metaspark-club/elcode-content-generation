@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-classify-source-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionClassifySourceInput",
+  "description": "Input of ingestion.classify_source. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["upload_slot", "file_name", "outline", "passages"],
+  "properties": {
+    "upload_slot": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "file_name": {
+      "type": "string"
+    },
+    "page_count": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "outline": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "passages": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-labelled-passage.json"
+      },
+      "minItems": 1
+    }
+  }
+}

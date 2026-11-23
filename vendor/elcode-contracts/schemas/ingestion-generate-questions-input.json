@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-generate-questions-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionGenerateQuestionsInput",
+  "description": "Input of ingestion.generate_questions. Semantic rule: The request’s depends_on has no required entries. Pin to be settled with the API owner; follow-up questions are asked while the package is still a draft.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["brand_summary", "gaps"],
+  "properties": {
+    "brand_summary": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-generate-questions-gap.json"
+      },
+      "minItems": 1,
+      "maxItems": 10
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-generate-questions-conflict.json"
+      },
+      "maxItems": 10,
+      "default": []
+    },
+    "already_asked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 5,
+      "default": []
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-detect-conflicts-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionDetectConflictsOutput",
+  "description": "Conflict detection results by statement cluster.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["results"],
+  "properties": {
+    "results": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-detect-conflicts-cluster-result.json"
+      }
+    }
+  }
+}

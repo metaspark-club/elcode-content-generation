@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-generate-questions-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionGenerateQuestionsOutput",
+  "description": "Up to three follow-up questions for the draft brand package.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questions"],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-generate-questions-question.json"
+      },
+      "maxItems": 3
+    }
+  }
+}

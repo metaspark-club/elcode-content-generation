@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-generate-questions-gap.json",
+  "x-schema-version": 1,
+  "title": "IngestionGenerateQuestionsGap",
+  "description": "A ranked gap or unresolved field in the draft brand package.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rank", "field_key", "why_it_matters"],
+  "properties": {
+    "rank": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "field_key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "why_it_matters": {
+      "type": "string",
+      "minLength": 1
+    },
+    "known_context": {
+      "type": "string",
+      "default": ""
+    }
+  }
+}

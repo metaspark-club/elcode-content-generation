@@ -1,0 +1,10 @@
+{
+  "passages": [
+    {
+      "label": "P1",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    }
+  ],
+  "section_hints": ["p"]
+}

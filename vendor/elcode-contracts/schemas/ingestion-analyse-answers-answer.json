@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-answer.json",
+  "x-schema-version": 1,
+  "title": "IngestionAnalyseAnswersAnswer",
+  "description": "A brand user's answer to a question about a context snapshot field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_id", "field_key", "question", "answer_text"],
+  "properties": {
+    "answer_id": {
+      "description": "Identifies this exact revision of the answer: the API stores one row per answer revision, so an edited answer has a new answer_id.",
+      "$ref": "uuid.json"
+    },
+    "field_key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "answer_text": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

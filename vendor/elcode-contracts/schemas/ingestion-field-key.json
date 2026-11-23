@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-field-key.json",
+  "x-schema-version": 1,
+  "title": "IngestionFieldKey",
+  "description": "A dotted context snapshot field key.",
+  "type": "string",
+  "pattern": "^[ps][0-9a-z_]*(\\.[a-z0-9_]+(\\[\\])?)+$"
+}

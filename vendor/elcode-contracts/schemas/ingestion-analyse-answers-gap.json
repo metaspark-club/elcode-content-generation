@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-analyse-answers-gap.json",
+  "x-schema-version": 1,
+  "title": "IngestionAnalyseAnswersGap",
+  "description": "A detail the answer leaves unresolved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_id", "field_key", "reason", "detail"],
+  "properties": {
+    "answer_id": {
+      "$ref": "uuid.json"
+    },
+    "field_key": {
+      "$ref": "ingestion-field-key.json"
+    },
+    "reason": {
+      "type": "string",
+      "enum": ["missing_detail", "vague", "off_topic", "unverifiable"]
+    },
+    "detail": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

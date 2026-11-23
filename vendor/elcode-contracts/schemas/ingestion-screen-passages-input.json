@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-screen-passages-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionScreenPassagesInput",
+  "description": "Input of ingestion.screen_passages. Semantic rule: The request’s depends_on must contain a source_revision entry for the source.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["passages"],
+  "properties": {
+    "passages": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-labelled-passage.json"
+      },
+      "minItems": 1,
+      "maxItems": 20
+    }
+  }
+}

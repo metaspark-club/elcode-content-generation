@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-detect-conflicts-statement.json",
+  "x-schema-version": 1,
+  "title": "IngestionDetectConflictsStatement",
+  "description": "A source statement to compare with related statements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "text", "source"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  }
+}

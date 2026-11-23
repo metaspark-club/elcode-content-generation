@@ -1,0 +1,9 @@
+{
+  "source_revision_id": "src_nile_soap_photo_r01",
+  "file_url": "https://files.example.test/nile-soap/lavender-bars.webp?expires=300&signature=fixture",
+  "media_type": "image/webp",
+  "file_name": "lavender-bars.webp",
+  "caption": "Lavender bar collection",
+  "mood_words": ["calm", "earthy"],
+  "pillar_names": ["Everyday routines"]
+}

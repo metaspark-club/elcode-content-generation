@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-file-url.json",
+  "x-schema-version": 1,
+  "title": "IngestionFileUrl",
+  "description": "An absolute HTTPS URL signed by the app for short-lived access to a source file. Semantic rule: The URL must be signed, unexpired and point to the pinned source revision.",
+  "type": "string",
+  "pattern": "^[hH][tT][tT][pP][sS]://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\\.?|\\[[A-Fa-f0-9:.]+\\])(?::[0-9]+)?(?:/(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})*)?(?:\\?(?:(?:[A-Za-z0-9._~!$&'()*+,;=:@/-]|%[0-9A-Fa-f]{2})|\\?)*)?$"
+}

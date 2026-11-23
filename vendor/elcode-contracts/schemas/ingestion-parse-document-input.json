@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-parse-document-input.json",
+  "x-schema-version": 2,
+  "title": "IngestionParseDocumentInput",
+  "description": "Input of ingestion.parse_document. A source revision supplies either a signed document URL with its MIME type or replacement text. Semantic rule: The request’s depends_on must contain a source_revision entry for the source. The entry must identify the revision named by source_revision_id.",
+  "oneOf": [
+    {
+      "$ref": "ingestion-parse-document-file.json"
+    },
+    {
+      "$ref": "ingestion-parse-document-text.json"
+    }
+  ]
+}

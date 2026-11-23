@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-parse-document-text.json",
+  "x-schema-version": 2,
+  "title": "IngestionParseDocumentText",
+  "description": "Replacement text attached to a source revision.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source_revision_id", "text"],
+  "properties": {
+    "source_revision_id": {
+      "description": "UUID of the source revision; equals the record_id of the request's source_revision pin.",
+      "$ref": "uuid.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "file_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  }
+}

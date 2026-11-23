@@ -1,0 +1,39 @@
+{
+  "passages": [
+    {
+      "label": "P1",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P2",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P3",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P4",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P5",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P6",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    },
+    {
+      "label": "P7",
+      "text": "Nile Soap Co. accepts returns within 30 days for unopened bars.",
+      "locator": "Page 2, Returns"
+    }
+  ]
+}

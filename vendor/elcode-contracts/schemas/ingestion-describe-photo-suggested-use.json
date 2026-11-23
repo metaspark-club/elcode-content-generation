@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-describe-photo-suggested-use.json",
+  "x-schema-version": 1,
+  "title": "IngestionDescribePhotoSuggestedUse",
+  "description": "A proposed use of the photo under a brand content pillar.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pillar", "use", "reason"],
+  "properties": {
+    "pillar": {
+      "type": "string"
+    },
+    "use": {
+      "type": "string",
+      "enum": ["background", "cutout", "proof", "gallery"]
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

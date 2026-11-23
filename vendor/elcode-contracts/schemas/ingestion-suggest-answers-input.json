@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-suggest-answers-input.json",
+  "x-schema-version": 1,
+  "title": "IngestionSuggestAnswersInput",
+  "description": "Input of ingestion.suggest_answers. Semantic rule: The request’s depends_on must contain a source_revision entry for the source revision behind each evidence item supplied. The suggestions are only as fresh as these pins, so a result that arrives late can be kept as an older suggestion.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questions", "evidence"],
+  "properties": {
+    "questions": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-suggest-answers-question.json"
+      },
+      "minItems": 1,
+      "maxItems": 5
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-suggest-answers-evidence.json"
+      },
+      "minItems": 1,
+      "maxItems": 40
+    },
+    "known_gaps": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-field-key.json"
+      },
+      "description": "Field keys the user marked Decide later."
+    }
+  }
+}

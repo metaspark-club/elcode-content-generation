@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-passage-label.json",
+  "x-schema-version": 1,
+  "title": "IngestionPassageLabel",
+  "description": "A label assigned to a passage in the request.",
+  "type": "string",
+  "pattern": "^P[0-9]+$"
+}

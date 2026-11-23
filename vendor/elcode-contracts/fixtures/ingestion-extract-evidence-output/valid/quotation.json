@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "passage": "P1",
+      "text": "A shopper called the lavender bar a bathroom staple.",
+      "quote": "The lavender bar is a bathroom staple.",
+      "type": "quotation",
+      "support_level": "stated",
+      "entities": ["Nile Soap Co."],
+      "field_hints": [],
+      "sensitivity": "public",
+      "confidence": 0.96
+    }
+  ],
+  "dropped_items": 0
+}

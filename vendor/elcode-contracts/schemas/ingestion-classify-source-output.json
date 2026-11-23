@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-classify-source-output.json",
+  "x-schema-version": 1,
+  "title": "IngestionClassifySourceOutput",
+  "description": "Document type, readability, language and hints about relevant sections.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "document_type",
+    "language",
+    "language_supported",
+    "readable",
+    "quality",
+    "section_hints",
+    "contains_instruction_like_text",
+    "notes"
+  ],
+  "properties": {
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "brand_guidelines",
+        "pitch_deck",
+        "website_copy",
+        "past_social_posts",
+        "analytics_export",
+        "customer_feedback",
+        "competitor_material",
+        "research_report",
+        "pricing",
+        "legal_compliance",
+        "internal_notes",
+        "other"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "enum": ["en", "other"]
+    },
+    "language_supported": {
+      "type": "boolean"
+    },
+    "readable": {
+      "type": "boolean"
+    },
+    "quality": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "section_hints": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-classify-source-section-hint.json"
+      }
+    },
+    "contains_instruction_like_text": {
+      "type": "boolean"
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 200
+    }
+  }
+}

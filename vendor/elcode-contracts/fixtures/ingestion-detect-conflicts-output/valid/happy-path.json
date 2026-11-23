@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "cluster_id": "returns",
+      "conflicts": [
+        {
+          "ids": ["returns-01", "returns-02"],
+          "topic": "Return window",
+          "explanation": "The sources give different deadlines for unopened-bar returns.",
+          "severity": "material",
+          "suggested_question": "How many days do customers have to return unopened bars?"
+        }
+      ],
+      "consistent": []
+    }
+  ]
+}

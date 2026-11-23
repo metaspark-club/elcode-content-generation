@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-embed-texts-fields.json",
+  "x-schema-version": 1,
+  "title": "IngestionEmbedTextsFields",
+  "description": "A map of named fields used to build the embedding text. Each value is a string or a list of strings.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    }
+  }
+}

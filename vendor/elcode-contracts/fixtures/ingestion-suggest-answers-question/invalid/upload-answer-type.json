@@ -1,0 +1,6 @@
+{
+  "field_key": "p.constraints.legal",
+  "question": "How many days do customers have to return unopened soap bars?",
+  "answer_type": "upload",
+  "options": ["14 days", "30 days"]
+}

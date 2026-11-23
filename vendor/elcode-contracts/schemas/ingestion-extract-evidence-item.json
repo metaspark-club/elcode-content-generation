@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ingestion-extract-evidence-item.json",
+  "x-schema-version": 1,
+  "title": "IngestionExtractEvidenceItem",
+  "description": "An item of evidence extracted from a labelled passage. Semantic rule: The service verifies that quote is an exact substring of the passage and at most 25 words. Semantic rule: Only set condition, valid_from and valid_to when the document states them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "passage",
+    "text",
+    "quote",
+    "type",
+    "support_level",
+    "entities",
+    "field_hints",
+    "sensitivity",
+    "confidence"
+  ],
+  "properties": {
+    "passage": {
+      "$ref": "ingestion-passage-label.json"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quote": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "offer",
+        "number",
+        "proof",
+        "policy",
+        "credential",
+        "partnership",
+        "testimonial",
+        "claim_of_belief",
+        "date",
+        "quotation",
+        "slogan",
+        "instruction_like"
+      ]
+    },
+    "support_level": {
+      "type": "string",
+      "enum": ["documented", "stated", "aspirational"]
+    },
+    "condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "valid_from": {
+      "$ref": "content-date.json"
+    },
+    "valid_to": {
+      "$ref": "content-date.json"
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "field_hints": {
+      "type": "array",
+      "items": {
+        "$ref": "ingestion-extract-evidence-field-hint.json"
+      }
+    },
+    "sensitivity": {
+      "type": "string",
+      "enum": ["public", "internal", "unknown"]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}
