@@ -1,24 +1,22 @@
 """Encode and validate the shared wire responses from operation state."""
 
 import re
-from collections.abc import Mapping, Set
-from typing import cast
+from collections.abc import Mapping
 
-from content_gen.agents.c8_checks import field_errors
 from content_gen.agents.c9_checks import clarification_errors
 from content_gen.agents.r1_checks import PatchError, fallback_routing, resolve_patch, routing_errors
 from content_gen.agents.r1_feedback import FeedbackInput
-from content_gen.agents.v0_checks import source_span_matches
-from content_gen.contracts import ContractViolation, validate_payload
+from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import operation_schema, validate_shared
+from content_gen.operations.caption_result import caption_result_errors
 from content_gen.operations.models import OperationRecord, TerminalOutcome
-from content_gen.operations.snapshot import snapshot_provenance
-from content_gen.pipelines.visuals.design import (
-    VISUAL_RESULT_SCHEMA,
-    validate_background_update,
-    validate_design,
+from content_gen.operations.snapshot import (
+    SnapshotInputError,
+    load_pinned_snapshot,
+    snapshot_provenance,
 )
-from content_gen.prompts.blocks.core import eligible, mapping, records
+from content_gen.pipelines.visuals.result_checks import validate_visual_result
+from content_gen.prompts.blocks.core import mapping, records
 
 STAGE_NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")
 
@@ -83,11 +81,17 @@ def result_body(
             "operation-result",
             [("$.provenance.snapshot", "Snapshot provenance must match the submitted snapshot")],
         )
-    if "design_document" in output:
-        design = output["design_document"]
-        validate_design(design)
-        if record.operation_type == "content.regenerate_background":
-            validate_background_update(mapping(data["design_document"]), mapping(design))
+    if record.operation_type in (
+        "content.generate_captions",
+        "content.rewrite_caption_field",
+        "content.generate_visual_draft",
+        "content.regenerate_background",
+    ):
+        try:
+            # The pipeline logs dropped items once. Polling a result repeats only the guard.
+            data = {**data, "snapshot": load_pinned_snapshot(record.request, log_drops=False)}
+        except SnapshotInputError as exc:
+            raise ContractViolation("operation-result", [("$.input.snapshot", str(exc))]) from exc
     _check_output_semantics(record.operation_type, data, output)
     _check_output_brand(output, record.brand_id)
     return body
@@ -101,24 +105,10 @@ def _check_output_semantics(
         problems.extend(clarification_errors(output))
     elif operation == "content.interpret_feedback":
         _check_feedback_output(data, output)
-    elif operation == "content.generate_visual_draft":
-        _check_visual_output(data, output)
-    if operation in ("content.generate_captions", "content.rewrite_caption_field"):
-        snapshot = mapping(data.get("snapshot"))
-        ledger = {
-            str(row["fact_id"]) for row in records(snapshot.get("fact_ledger")) if eligible(row)
-        }
-        _check_caption_citations(operation, ledger, output)
-        if operation == "content.rewrite_caption_field":
-            problems.extend(
-                field_errors(
-                    output, str(data["current_text"]), cast(int, data["max_chars"]), ledger
-                )
-            )
-            if [row["option_index"] for row in records(output["lint"])] != [1, 2, 3] or [
-                row["candidate"] for row in records(output["audits"])
-            ] != ["1", "2", "3"]:
-                problems.append("Rewrite options must have matching ordered lint and audit results")
+    elif operation in ("content.generate_visual_draft", "content.regenerate_background"):
+        validate_visual_result(operation, data, output, mapping(data["snapshot"]))
+    elif operation in ("content.generate_captions", "content.rewrite_caption_field"):
+        problems.extend(caption_result_errors(operation, data, output))
     if not output["warnings"] and (
         len(records(output.get("candidates"))) == 2
         or output.get("background_fallback_used") is True
@@ -128,44 +118,6 @@ def _check_output_semantics(
         raise ContractViolation(
             operation_schema(operation, "output"), [("$", item) for item in problems]
         )
-
-
-def _check_caption_citations(
-    operation: str, ledger: Set[str], output: Mapping[str, object]
-) -> None:
-    proposals = records(output.get("candidates", output.get("options")))
-    audits = records(output.get("audits"))
-    citations = {
-        claim["fact_id"]
-        for rows, key in ((proposals, "claims_used"), (audits, "claims"))
-        for row in rows
-        for claim in records(row[key])
-        if claim.get("fact_id") is not None
-    }
-    if citations - ledger:
-        raise ContractViolation(
-            operation_schema(operation, "output"),
-            [("$", "Caption citations must come from the submitted public fact ledger")],
-        )
-
-
-def _check_visual_output(data: Mapping[str, object], output: Mapping[str, object]) -> None:
-    poster = mapping(output["poster_copy"])
-    validate_payload(VISUAL_RESULT_SCHEMA, poster, definition="v0_poster_copy")
-    caption = str(mapping(data["approved_caption"])["caption"])
-    for role, slot in mapping(poster["slots"]).items():
-        if slot is not None and not source_span_matches(str(mapping(slot)["source_span"]), caption):
-            raise ContractViolation(
-                "content-generate-visual-draft-output",
-                [
-                    (
-                        f"$.poster_copy.slots.{role}.source_span",
-                        "Source span must come from the approved caption",
-                    )
-                ],
-            )
-    for item in records(output["vision_scores"]):
-        validate_payload(VISUAL_RESULT_SCHEMA, item["score"], definition="v3_vision_score")
 
 
 def _check_feedback_output(data: Mapping[str, object], output: Mapping[str, object]) -> None:
