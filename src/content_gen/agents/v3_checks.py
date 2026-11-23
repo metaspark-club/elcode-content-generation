@@ -76,6 +76,17 @@ def code_score(signals: CodeSignals, brand: BrandVisual | None = None) -> dict[s
     }
 
 
+def passing_score(score: V3VisionScore) -> bool:
+    checks = score.checks
+    return (
+        score.pass_
+        and not checks.baked_text.found
+        and checks.calm_regions_clear.clear
+        and not checks.forbidden_motif.found
+        and score.overall >= 70
+    )
+
+
 def apply_auto_fails(
     score: Mapping[str, object], signals: CodeSignals, brand: BrandVisual
 ) -> dict[str, object]:
@@ -89,13 +100,7 @@ def apply_auto_fails(
     if issues := _issues(signals):
         checks.calm_regions_clear.clear = False
         checks.calm_regions_clear.issues.extend(Issue(root=i) for i in issues)
-    out.pass_ = (
-        out.pass_
-        and not checks.baked_text.found
-        and checks.calm_regions_clear.clear
-        and not checks.forbidden_motif.found
-        and out.overall >= 70
-    )
+    out.pass_ = passing_score(out)
     if out.pass_:
         out.retry_advice = None
     elif out.retry_advice is None:

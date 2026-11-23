@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from content_gen.agents.v0_checks import finalize, slot_errors
+from content_gen.agents.v0_checks import finalize, poster_word_cap, slot_errors
 from content_gen.contracts.boundary import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
@@ -15,7 +15,6 @@ from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
-from content_gen.prompts.blocks.core import mapping
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import StructuredOutputError, call_structured
 from content_gen.prompts.untrusted import detect_instructions, wrap_untrusted
@@ -72,11 +71,7 @@ async def plan_poster_copy(
     if inp.language != "en":
         raise V0Error("unsupported_language", "Poster copy requires an English caption.")
     suspected = detect_instructions("approved_caption", inp.caption) is not None
-    word_cap = inp.template.max_total_words
-    fields = mapping(snapshot.get("fields"))
-    brand_cap = mapping(fields.get("s6.layout.hierarchy")).get("max_words")
-    if type(brand_cap) is int and brand_cap > 0:
-        word_cap = min(word_cap, brand_cap)
+    word_cap = poster_word_cap(inp.template, snapshot)
 
     prompt = prompts.resolve("visual.poster_copy_planner@1.0.0")
     task = (

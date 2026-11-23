@@ -5,10 +5,11 @@ from copy import deepcopy
 from typing import cast
 
 from content_gen.agents.v1_art_director import ArtDirectionInput
-from content_gen.prompts.blocks.core import mapping, records, sequence, strings
+from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .background import art_direction, generate_background
 from .composer import GeneratedBackground
+from .design import existing_library_assets_in_scope
 from .qa import check_design
 from .state import RegenerateRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
 from .templates import TemplateNotFound, default_catalogue
@@ -43,25 +44,6 @@ def _rebuild_copy(layers: list[Mapping[str, object]]) -> tuple[str, dict[str, ob
         "meaning_risk": "none",
         "notes": "Rebuilt from the current design.",
     }
-
-
-def _check_existing_assets(layers: list[Mapping[str, object]], run: VisualRun) -> None:
-    # The app owns the pinned design and its previously generated background. Check
-    # brand-library layers against the snapshot; never resolve the old background key.
-    candidates = mapping(run.snapshot.get("retrieval_candidates"))
-    fields = mapping(run.snapshot.get("fields"))
-    photos = {p["asset_id"] for p in records(candidates.get("photos"))}
-    photos.update(sequence(fields.get("s6.photo_library")))
-    logos = {
-        logo["asset_id"]
-        for logo in (*records(candidates.get("logos")), *records(fields.get("s6.logos")))
-    }
-    for layer in layers[1:]:
-        if layer["type"] != "image":
-            continue
-        allowed = {"logo": logos, "photo": photos}.get(str(layer["role"]))
-        if allowed is not None and mapping(layer["props"])["asset_id"] not in allowed:
-            raise VisualInputError("Design photo or logo is outside the snapshot scope")
 
 
 def _replace_layer(
@@ -105,7 +87,8 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         or len({layer["id"] for layer in layers}) != len(layers)
     ):
         raise VisualInputError("Design requires a first background layer and unique layer IDs")
-    _check_existing_assets(layers, run)
+    if not existing_library_assets_in_scope(layers, run.snapshot):
+        raise VisualInputError("Design photo or logo is outside the snapshot scope")
     caption, poster = _rebuild_copy(layers)
     inp = ArtDirectionInput(
         caption,
