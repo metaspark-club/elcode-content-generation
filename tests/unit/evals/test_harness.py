@@ -16,11 +16,8 @@ from content_gen.evals.sets import load_set
 SMOKE = Path(__file__).resolve().parents[3] / "evals" / "sets" / "smoke.jsonl"
 
 
-def reports(runs_dir: Path) -> list[Report]:
-    return [
-        Report.model_validate_json(path.read_text("utf-8"))
-        for path in sorted((runs_dir / "smoke").glob("*/report.json"))
-    ]
+def latest_report(runs_dir: Path) -> Path:
+    return max((runs_dir / "smoke").glob("*/report.json"))
 
 
 def test_smoke(tmp_path: Path) -> None:
@@ -46,7 +43,7 @@ def test_smoke(tmp_path: Path) -> None:
         check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    report = reports(runs_dir)[0]
+    report = Report.model_validate_json(latest_report(runs_dir).read_bytes())
     cases = load_set(SMOKE).cases
     assert len(report.cases) == len(cases) == 6
     assert {row.id: row.status for row in report.cases} == {
@@ -81,7 +78,8 @@ def test_regression(tmp_path: Path) -> None:
     args = ["run", "smoke", "--backend", "fake", "--runs-dir", str(runs_dir)]
     assert main(args) == 0
     assert main(args) == 0
-    second = reports(runs_dir)[1]
+    baseline_path = latest_report(runs_dir)
+    second = Report.model_validate_json(baseline_path.read_bytes())
     assert second.diff is not None
     assert second.diff.regressions == second.diff.improvements == []
     for metric, delta in second.diff.metrics.items():
@@ -90,13 +88,21 @@ def test_regression(tmp_path: Path) -> None:
         if delta.pass_rate_delta is not None:
             assert delta.pass_rate_delta == 0
 
+    # #156: preserve pre-#147 reports while comparing their six historical operation names.
+    legacy = json.loads(baseline_path.read_bytes())
+    for case in legacy["cases"]:
+        case["operation_type"] = case["operation_type"].removeprefix("content.")
+    original = json.dumps(legacy, indent=2).encode("utf-8")
+    baseline_path.write_bytes(original)
+
     lines = [json.loads(line) for line in SMOKE.read_text("utf-8").splitlines()]
     lines[0]["expect"]["state"] = "failed"
     modified = tmp_path / "smoke.jsonl"
     modified.write_text("\n".join(json.dumps(line) for line in lines) + "\n", "utf-8")
     args[1] = str(modified)
     assert main([*args, "--fail-on-regression"]) == 1
-    third = reports(runs_dir)[2]
+    assert baseline_path.read_bytes() == original
+    third = Report.model_validate_json(latest_report(runs_dir).read_bytes())
     assert third.diff is not None
     assert third.diff.regressions == [lines[0]["id"]]
     assert third.diff.improvements == []

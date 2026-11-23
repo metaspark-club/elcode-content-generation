@@ -9,6 +9,7 @@ from statistics import mean
 from pydantic import BaseModel, ConfigDict
 
 from content_gen.evals.runner import CaseRun
+from content_gen.evals.sets import JSON_OBJECT
 
 
 class Aggregate(BaseModel):
@@ -148,6 +149,24 @@ def render_markdown(report: Report) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _read_baseline(path: Path) -> Report:
+    data = JSON_OBJECT.validate_json(path.read_bytes())
+    cases = data.get("cases")
+    if isinstance(cases, list):
+        # Contracts 0.3.0 added a namespace to these six operation names in #147.
+        for case in cases:
+            if isinstance(case, dict) and case.get("operation_type") in (
+                "generate_captions",
+                "rewrite_caption_field",
+                "clarify",
+                "generate_visual_draft",
+                "regenerate_background",
+                "interpret_feedback",
+            ):
+                case["operation_type"] = f"content.{case['operation_type']}"
+    return Report.model_validate(data)
+
+
 def write_report(
     *, set_name: str, backend: str, started_at: datetime, cases: list[CaseRun], runs_dir: Path
 ) -> Report:
@@ -163,11 +182,7 @@ def write_report(
     if not output.resolve().is_relative_to(root):
         raise ValueError("Report path escapes runs-dir")
     previous_paths = sorted(directory.glob("*/report.json"))
-    previous = (
-        Report.model_validate_json(previous_paths[-1].read_text("utf-8"))
-        if previous_paths
-        else None
-    )
+    previous = _read_baseline(previous_paths[-1]) if previous_paths else None
     report = Report(
         set=set_name,
         backend=backend,
