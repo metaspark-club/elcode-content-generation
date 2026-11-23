@@ -11,7 +11,7 @@ The `--timeout` flag sets the per-case polling deadline in seconds (default 30).
 
 Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
-`expect` (required `status`; optional `error_code`, `warnings_include`, `claim_traps`),
+`expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`),
 and optional `tags`. Validation errors include the line number. The file stem names
 the set; reuse it to compare an edited set with its previous run.
 
@@ -20,6 +20,7 @@ Reports are Markdown and JSON under `evals/runs/<set>/<UTC timestamp>/`, or unde
 deltas plus pass→fail/fail→pass case IDs. Unscored metrics have a null pass rate.
 Claim-trap recall is inapplicable until audits exist; otherwise a trap is caught
 when flagged unsupported/partial or absent from delivered captions/options.
+Pillar accuracy (`pillar_match`) counts successful caption runs with an expected pillar.
 
 Add pluggable rubric/code scorers with `content_gen.evals.scorers.register`:
 `(case, result) -> ScoreRow | None`. `None` means inapplicable.
@@ -41,6 +42,15 @@ real pipelines, not the current fake stubs.
 | `sparse` | 20 | Low voice confidence and missing required facts |
 | `multi_brand` | 20 | ElCode and Bloom Bakery, 10 briefs each |
 | `visual` | 30 | Palettes, forbidden motifs and text-safe zones |
+
+## Private brand sets
+
+Keep real brand material in the gitignored `evals/private/<brand>/` directory.
+Never commit it or paste it into issues. For approved live evaluations, run:
+
+```bash
+uv run evals run evals/private/el_os_sports/golden.jsonl --backend live --models config/models.sovereign.toml
+```
 
 ## Comparing models (SovereignEG)
 

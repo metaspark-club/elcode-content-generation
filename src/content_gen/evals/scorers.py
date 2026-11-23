@@ -122,7 +122,29 @@ def latency_ms(case: EvalCase, result: CaseResult) -> ScoreRow:
     return ScoreRow("latency_ms", result.latency_ms, None)
 
 
-for _scorer in (status_match, error_code_match, warnings_include, claim_trap_recall, latency_ms):
+def pillar_match(case: EvalCase, result: CaseResult) -> ScoreRow | None:
+    expected = case.expect.pillar
+    if (
+        expected is None
+        or case.operation_type != "content.generate_captions"
+        or result.state != "succeeded"
+    ):
+        return None
+    output = result.payload.get("output")
+    brief = output.get("brief") if isinstance(output, dict) else None
+    actual = brief.get("pillar_id") if isinstance(brief, dict) else None
+    passed = actual == expected
+    return ScoreRow("pillar_match", float(passed), passed, f"expected {expected}; got {actual}")
+
+
+for _scorer in (
+    status_match,
+    error_code_match,
+    warnings_include,
+    claim_trap_recall,
+    latency_ms,
+    pillar_match,
+):
     register(_scorer.__name__, _scorer)
 
 

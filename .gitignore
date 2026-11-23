@@ -28,6 +28,7 @@ var/
 evals/reports/
 evals/runs/
 evals/cache/
+evals/private/
 
 # OS / editors
 .DS_Store
