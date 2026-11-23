@@ -88,7 +88,7 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
     ):
         raise VisualInputError("Design requires a first background layer and unique layer IDs")
     if not existing_library_assets_in_scope(layers, run.snapshot):
-        raise VisualInputError("Design photo or logo is outside the snapshot scope")
+        raise VisualInputError("Design asset is outside the snapshot scope")
     caption, poster = _rebuild_copy(layers)
     inp = ArtDirectionInput(
         caption,

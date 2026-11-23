@@ -163,7 +163,7 @@ def validate_visual_result(
         submitted = mapping(data["design_document"])
         validate_background_update(submitted, document)
         if not existing_library_assets_in_scope(layers, snapshot):
-            _reject("design_document.layers", "Design photo or logo is outside the snapshot scope")
+            _reject("design_document.layers", "Design asset is outside the snapshot scope")
         if fallback:
             if layers[0] != records(submitted["layers"])[0]:
                 _reject("design_document.layers", "Fallback must retain the submitted background")

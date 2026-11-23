@@ -26,6 +26,7 @@ from content_gen.agents.c6_claims import (
 from content_gen.agents.c7_rank import VoiceScore, rank_and_pick
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.contracts.boundary import contract_registry
+from content_gen.operations.caption_result import AuditedCaption
 from content_gen.operations.provenance import RecordingModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import StageContext
@@ -486,12 +487,15 @@ class _CaptionGraph:
             c = item.candidate
             assert_displayable(c, audits[item.angle_id])
             candidates.append(
-                {
-                    **asdict(c),
-                    "hashtags": list(c.hashtags),
-                    "claims_used": [asdict(claim) for claim in c.claims_used],
-                    "assumptions": list(c.assumptions),
-                }
+                AuditedCaption(
+                    {
+                        **asdict(c),
+                        "hashtags": list(c.hashtags),
+                        "claims_used": [asdict(claim) for claim in c.claims_used],
+                        "assumptions": list(c.assumptions),
+                    },
+                    audits[item.angle_id],
+                )
             )
         output: dict[str, object] = {
             "intent": state["intent"].intent,
