@@ -29,6 +29,7 @@ class TerminalOutcome:
     output: dict[str, object] | None = None
     error: dict[str, object] | None = None
     provenance: dict[str, object] = field(default_factory=dict)
+    receipts: dict[str, str] = field(default_factory=dict)
 
 
 def operation_error(

@@ -83,20 +83,23 @@ Scenario = Callable[[OperationStore], Coroutine[None, None, None]]
 
 
 async def happy_path(store: OperationStore) -> None:
-    """#39/#28: stages are persisted while running; the result is contract-valid."""
+    """#39/#28: persist stages and a valid result. #160: preserve caption audit receipts."""
     seen: list[tuple[str, int, int]] = []
+    record = await _submit(store)
+    expected = run_stub(record)
 
     async def pipeline(record: OperationRecord, ctx: StageContext) -> TerminalOutcome:
         await ctx.stage("strategist", 1, 2)
         live = await _final(store, record.operation_id)
         seen.append((live.stage, live.progress.done, live.progress.total))
         assert live.status == "running"
-        return run_stub(record)
+        return expected
 
-    record = await _submit(store)
     await _run_one(store, _runner(store, pipeline), record)
     final = await _final(store, record.operation_id)
     assert final.status == "succeeded"
+    assert final.outcome is not None
+    assert final.outcome.receipts == expected.receipts
     assert seen == [("strategist", 1, 2)]
     assert final.attempts == 1
 

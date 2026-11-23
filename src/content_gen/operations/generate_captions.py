@@ -9,12 +9,8 @@ from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOu
 from content_gen.operations.outcome import succeeded
 from content_gen.operations.runner import Pipeline, StageContext
 from content_gen.operations.snapshot import SnapshotInputError, load_pinned_snapshot
-from content_gen.pipelines.captions import (
-    CaptionGraphDeps,
-    CaptionGraphResult,
-    CaptionRequest,
-    run_caption_graph,
-)
+from content_gen.pipelines.captions import CaptionGraphDeps, CaptionRequest, run_caption_graph
+from content_gen.pipelines.captions.graph import CaptionGraphOutcome
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.blocks.prices import WithheldPriceItemError
 
@@ -22,13 +18,15 @@ _BUTTON_PINS = ("segment_id", "pillar_id", "campaign_id", "objective_id", "cta_i
 CaptionOperationDeps = CaptionGraphDeps
 
 
-def _invalid_request(message: str) -> CaptionGraphResult:
-    return CaptionGraphResult("failed", error_code=ErrorCode.INVALID_REQUEST, error_message=message)
+def _invalid_request(message: str) -> CaptionGraphOutcome:
+    return CaptionGraphOutcome(
+        "failed", error_code=ErrorCode.INVALID_REQUEST, error_message=message
+    )
 
 
 async def _generate(
     record: OperationRecord, ctx: StageContext, deps: CaptionOperationDeps
-) -> CaptionGraphResult:
+) -> CaptionGraphOutcome:
     # The API validated the stored request against the operation schema.
     request = record.request
     try:
@@ -82,6 +80,7 @@ def make_generate_captions_pipeline(deps: CaptionOperationDeps) -> Pipeline:
                 warnings=graph.warnings,
                 needs_input=graph.needs_input,
                 injection_suspected=graph.injection_suspected,
+                receipts=graph.receipts,
             )
         code = (
             ErrorCode.UNSUPPORTED_LANGUAGE

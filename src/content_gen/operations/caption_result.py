@@ -29,8 +29,6 @@ from content_gen.prompts.blocks.core import (
 )
 from content_gen.prompts.blocks.retrieved import assets, evidence, fact_ledger
 
-CAPTION_AUDIT_RECEIPTS = "_caption_audit_receipts"
-
 
 def _caption_audit_receipt(candidate: Mapping[str, object], audit: Mapping[str, object]) -> str:
     payload = (candidate["caption"], candidate["claims_used"], audit["claims"])
@@ -42,22 +40,6 @@ def caption_audit_receipts(output: Mapping[str, object]) -> dict[str, str]:
     return {
         str(row["angle_id"]): _caption_audit_receipt(row, audits[row["angle_id"]])
         for row in records(output.get("candidates"))
-    }
-
-
-class AuditedCaption(dict[str, object]):
-    """Carry the receipt alongside a caption's contract fields until it is stored."""
-
-    def __init__(self, candidate: dict[str, object], audit: Mapping[str, object]) -> None:
-        super().__init__(candidate)
-        self.audit_receipt = _caption_audit_receipt(candidate, audit)
-
-
-def carried_audit_receipts(output: Mapping[str, object]) -> dict[str, str]:
-    return {
-        str(row["angle_id"]): row.audit_receipt
-        for row in records(output.get("candidates"))
-        if isinstance(row, AuditedCaption)
     }
 
 

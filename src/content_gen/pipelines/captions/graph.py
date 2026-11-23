@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, field, replace
 from functools import cache
 from statistics import fmean
 from typing import Literal, Protocol, cast
@@ -26,7 +26,7 @@ from content_gen.agents.c6_claims import (
 from content_gen.agents.c7_rank import VoiceScore, rank_and_pick
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.contracts.boundary import contract_registry
-from content_gen.operations.caption_result import AuditedCaption
+from content_gen.operations.caption_result import caption_audit_receipts
 from content_gen.operations.provenance import RecordingModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import StageContext
@@ -54,6 +54,11 @@ _OUTPUT_REF = (
     "https://elcode.dev/contracts/content/0.1.0/operations/"
     "generate_captions.result.schema.json#/properties/output"
 )
+
+
+@dataclass(frozen=True)
+class CaptionGraphOutcome(CaptionGraphResult):
+    receipts: dict[str, str] = field(default_factory=dict)
 
 
 @cache
@@ -169,10 +174,10 @@ class _CaptionGraph:
             ),
         )
         if result.status == "clarify":
-            return {"result": CaptionGraphResult("clarify", {"intent": result.intent})}
+            return {"result": CaptionGraphOutcome("clarify", {"intent": result.intent})}
         if result.status == "unsupported_language":
             return {
-                "result": CaptionGraphResult(
+                "result": CaptionGraphOutcome(
                     "unsupported_language",
                     error_code="unsupported_language",
                     error_message="Only English caption requests are supported",
@@ -470,7 +475,7 @@ class _CaptionGraph:
         needs = tuple(dict.fromkeys((*plan.needs_input, *settled.captions.needs_input)))
         if result.status == "failed":
             return {
-                "result": CaptionGraphResult(
+                "result": CaptionGraphOutcome(
                     "failed",
                     warnings=warnings,
                     needs_input=needs,
@@ -487,15 +492,12 @@ class _CaptionGraph:
             c = item.candidate
             assert_displayable(c, audits[item.angle_id])
             candidates.append(
-                AuditedCaption(
-                    {
-                        **asdict(c),
-                        "hashtags": list(c.hashtags),
-                        "claims_used": [asdict(claim) for claim in c.claims_used],
-                        "assumptions": list(c.assumptions),
-                    },
-                    audits[item.angle_id],
-                )
+                {
+                    **asdict(c),
+                    "hashtags": list(c.hashtags),
+                    "claims_used": [asdict(claim) for claim in c.claims_used],
+                    "assumptions": list(c.assumptions),
+                }
             )
         output: dict[str, object] = {
             "intent": state["intent"].intent,
@@ -509,11 +511,15 @@ class _CaptionGraph:
         }
         if prior:
             output["prior_audits"] = prior
-        return {"result": CaptionGraphResult("ready", output, warnings, needs)}
+        return {
+            "result": CaptionGraphOutcome(
+                "ready", output, warnings, needs, receipts=caption_audit_receipts(output)
+            )
+        }
 
 
-def _invalid_request(message: str) -> CaptionGraphResult:
-    return CaptionGraphResult("failed", error_code="invalid_request", error_message=message)
+def _invalid_request(message: str) -> CaptionGraphOutcome:
+    return CaptionGraphOutcome("failed", error_code="invalid_request", error_message=message)
 
 
 def _after_intent(state: CaptionState) -> Literal["strategist", "__end__"]:
@@ -530,7 +536,7 @@ def _after_critics(state: CaptionState) -> Literal["copywriter", "rank"]:
 
 async def run_caption_graph(
     request: CaptionRequest, deps: CaptionGraphDeps, ctx: StageContext
-) -> CaptionGraphResult:
+) -> CaptionGraphOutcome:
     """Run one caption proposal graph; the operation runner owns timeouts and finalization."""
     if not request.brand_id or request.snapshot.get("brand_id") != request.brand_id:
         return _invalid_request("Snapshot brand does not match the request")
@@ -572,11 +578,11 @@ async def run_caption_graph(
     progress = RunProgress()
     try:
         final = await graph.compile().ainvoke({"progress": progress, "prices": request.prices})
-        result: CaptionGraphResult = final["result"]
+        result: CaptionGraphOutcome = final["result"]
         if result.output is not None:
             _output_validator().validate(result.output)
     except (StructuredOutputError, ValidationError):
-        result = CaptionGraphResult(
+        result = CaptionGraphOutcome(
             "failed", error_code="invalid_output", error_message="Caption graph output is invalid"
         )
     envelope = apply_injection_findings({"warnings": list(result.warnings)}, findings)

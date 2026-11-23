@@ -13,7 +13,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
-from content_gen.operations.caption_result import CAPTION_AUDIT_RECEIPTS, carried_audit_receipts
 from content_gen.operations.models import (
     TERMINAL_STATUSES,
     OperationRecord,
@@ -89,6 +88,7 @@ def _to_record(row: RowMapping) -> OperationRecord:
             output=cast(dict[str, object] | None, stored.get("output")),
             error=cast(dict[str, object] | None, row["error"]),
             provenance=cast(dict[str, object], stored.get("provenance", {})),
+            receipts=cast(dict[str, str], stored.get("receipts", {})),
         )
     return OperationRecord(
         operation_id=str(row["operation_id"]),
@@ -140,16 +140,13 @@ def _write(conn: Connection, operation_id: UUID, record: OperationRecord) -> Non
             operation_results.delete().where(operation_results.c.operation_id == operation_id)
         )
     else:
-        output = outcome.output
-        if (
-            record.operation_type == "content.generate_captions"
-            and output is not None
-            and (receipts := carried_audit_receipts(output))
-        ):
-            output = {**output, CAPTION_AUDIT_RECEIPTS: receipts}
         stmt = insert(operation_results).values(
             operation_id=operation_id,
-            result={"output": output, "provenance": outcome.provenance},
+            result={
+                "output": outcome.output,
+                "provenance": outcome.provenance,
+                "receipts": outcome.receipts,
+            },
             error=outcome.error,
         )
         conn.execute(

@@ -1,28 +1,20 @@
 """Encode and validate the shared wire responses from operation state."""
 
-import json
 import re
 from collections.abc import Mapping
-from dataclasses import replace
 
 from content_gen.agents.c9_checks import clarification_errors
 from content_gen.agents.r1_checks import PatchError, fallback_routing, resolve_patch, routing_errors
 from content_gen.agents.r1_feedback import FeedbackInput
 from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import operation_schema, validate_shared
-from content_gen.operations.caption_result import (
-    CAPTION_AUDIT_RECEIPTS,
-    caption_audit_receipts,
-    caption_result_errors,
-    carried_audit_receipts,
-)
+from content_gen.operations.caption_result import caption_audit_receipts, caption_result_errors
 from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.snapshot import (
     SnapshotInputError,
     load_pinned_snapshot,
     snapshot_provenance,
 )
-from content_gen.operations.stubs import FIXTURES, run_stub
 from content_gen.pipelines.visuals.result_checks import validate_visual_result
 from content_gen.prompts.blocks.core import mapping, records
 
@@ -55,24 +47,6 @@ def status_body(record: OperationRecord) -> dict[str, object]:
     return body
 
 
-def _stub_audit_receipts(record: OperationRecord) -> dict[str, str]:
-    output = run_stub(record).output
-    if output is not None:
-        return caption_audit_receipts(output)
-
-    # A fixture-backed pipeline may decorate the stored snapshot for a provenance run.
-    # A unique fixture pinned by the submission can still supply the original audit.
-    keys = ("brand_id", "snapshot_id", "input_hash", "depends_on")
-    matches = []
-    for path in (FIXTURES / "generate_captions").glob("*.request.json"):
-        fixture = mapping(json.loads(path.read_text(encoding="utf-8")))
-        if all(fixture.get(key) == record.request.get(key) for key in keys):
-            matches.append(dict(fixture))
-    if len(matches) == 1:
-        return caption_audit_receipts(mapping(run_stub(replace(record, request=matches[0])).output))
-    return {}
-
-
 def result_body(
     record: OperationRecord, outcome: TerminalOutcome | None = None
 ) -> dict[str, object]:
@@ -89,23 +63,18 @@ def result_body(
         raise ContractViolation(
             "operation-result", [("$", "Result state or identity does not match the submission")]
         )
-    wire_output = outcome.output
-    receipts = None
-    if record.operation_type == "content.generate_captions" and wire_output is not None:
-        wire_output = dict(wire_output)
-        receipts = wire_output.pop(CAPTION_AUDIT_RECEIPTS, None)
     body = {
         **_identity(record),
         "brand_id": record.brand_id,
         "operation_type": record.operation_type,
         "snapshot_id": record.request.get("snapshot_id"),
         "input_hash": record.input_hash,
-        "output": wire_output,
+        "output": outcome.output,
         "provenance": outcome.provenance,
     }
     validate_shared("operation-result", body)
-    validate_shared(operation_schema(record.operation_type, "output"), wire_output)
-    output = mapping(wire_output)
+    validate_shared(operation_schema(record.operation_type, "output"), outcome.output)
+    output = mapping(outcome.output)
     data = mapping(record.request["input"])
     if outcome.provenance.get("snapshot") != snapshot_provenance(mapping(data.get("snapshot"))):
         raise ContractViolation(
@@ -124,17 +93,15 @@ def result_body(
         except SnapshotInputError as exc:
             raise ContractViolation("operation-result", [("$.input.snapshot", str(exc))]) from exc
     _check_output_semantics(record, data, output)
-    if record.operation_type == "content.generate_captions" and "candidates" in output:
-        if outcome.provenance.get("pipeline_version") == "stub-0":
-            # The offline pipeline uses already audited, service-owned fixtures.
-            receipts = _stub_audit_receipts(record)
-        elif receipts is None:
-            receipts = carried_audit_receipts(output)
-        if receipts != caption_audit_receipts(output):
-            raise ContractViolation(
-                "operation-result",
-                [("$.output.candidates", "Captions must match their audit receipts")],
-            )
+    if (
+        record.operation_type == "content.generate_captions"
+        and "candidates" in output
+        and outcome.receipts != caption_audit_receipts(output)
+    ):
+        raise ContractViolation(
+            "operation-result",
+            [("$.output.candidates", "Captions must match their audit receipts")],
+        )
     _check_output_brand(output, record.brand_id)
     return body
 

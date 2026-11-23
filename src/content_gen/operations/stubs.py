@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
+from content_gen.operations.caption_result import caption_audit_receipts
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceRecorder
 from content_gen.pipelines.visuals.design import asset_id
@@ -74,6 +75,7 @@ def run_stub(record: OperationRecord) -> TerminalOutcome:
         "succeeded",
         output=output,
         provenance={"pipeline_version": "stub-0"},
+        receipts=caption_audit_receipts(output) if name == "generate_captions" else {},
     )
 
 
