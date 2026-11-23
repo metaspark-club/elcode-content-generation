@@ -211,13 +211,32 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
         return run_stub(replace(record, request=request_fixture("generate_captions")))
     outcome = run_stub(record)
     assert outcome.output is not None
-    if defect in ("poster-review", "poster-source"):
+    if defect == "uncited-claim":
+        candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
+        text = str(candidate["caption"]).replace("\n\n", "\n\nWe serve 850 clients.\n\n", 1)
+        candidate.update(caption=text, char_count=len(text))
+    elif defect in ("poster-review", "poster-source", "poster-offer"):
         poster = cast(dict[str, object], outcome.output["poster_copy"])
         slots = cast(dict[str, dict[str, object]], poster["slots"])
         if defect == "poster-review":
             slots["cta"].update(meaning_risk="medium", review_required=False)
+        elif defect == "poster-offer":
+            original = str(slots["headline"]["text"])
+            slots["headline"]["text"] = "100% FREE"
+            poster["total_words"] = cast(int, poster["total_words"]) - len(original.split()) + 2
         else:
             slots["headline"]["source_span"] = "Text absent from the approved caption"
+    elif defect in ("foreign-logo", "changed-post"):
+        design = cast(dict[str, object], outcome.output["design_document"])
+        if defect == "changed-post":
+            design["post_id"] = "post_another_draft"
+        else:
+            layers = cast(list[dict[str, object]], design["layers"])
+            logo = next(layer for layer in layers if layer["role"] == "logo")
+            cast(dict[str, object], logo["props"])["asset_id"] = "asset_bloom_logo_wordmark_rye"
+    elif defect == "mismatched-asset-key":
+        receipt = cast(list[dict[str, object]], outcome.output["generated_assets"])[0]
+        receipt["s3_key"] = str(receipt["s3_key"]).replace("upscaled.png", "different.png")
     elif defect == "passing-baked-text":
         scores = cast(list[dict[str, object]], outcome.output["vision_scores"])
         score = cast(dict[str, object], scores[0]["score"])
@@ -253,7 +272,18 @@ def assert_result_failure(client: TestClient, url: str, expected: str) -> None:
     assert client.get(url).json() == body
 
 
+# #150: a replaced pipeline can return a schema-valid result unrelated to the stored request.
+RESULT_DEFECTS = {
+    "uncited-claim": "generate_captions",
+    "poster-offer": "generate_visual_draft",
+    "foreign-logo": "generate_visual_draft",
+    "changed-post": "generate_visual_draft",
+    "mismatched-asset-key": "regenerate_background",
+}
+
+
 SCENARIOS = (
+    *(pytest.param(defect, id=f"150-{defect}") for defect in RESULT_DEFECTS),
     pytest.param("duplicate", id="architecture-7-idempotent-replay"),
     pytest.param("conflict", id="23-idempotency-conflict"),
     pytest.param("missing_brand", id="AGENTS-2-invalid-boundary-with-details"),
@@ -322,7 +352,7 @@ def test_operations_scenario(scenario: str) -> None:
         "feedback-comment": lambda: request_fixture("interpret_feedback"),
         "design-revision": lambda: request_fixture("regenerate_background"),
         "background-numeric-representation": lambda: request_fixture("regenerate_background"),
-    }.get(scenario, request_fixture)()
+    }.get(scenario, lambda: request_fixture(RESULT_DEFECTS.get(scenario, "clarify")))()
     headers = (
         {"Authorization": f"Bearer {SERVICE_SECRET}"}
         if scenario == "bearer-header-rejected"
@@ -423,6 +453,7 @@ def test_operations_scenario(scenario: str) -> None:
             return
 
         invalid_proposals = {
+            **{defect_name: (defect_name,) for defect_name in RESULT_DEFECTS},
             "invalid-visual": ("poster-review", "poster-source", "passing-baked-text"),
             "invalid-route": ("low-confidence", "remember-mismatch", "unresolved-patch"),
             "stub-needs-input": ("", "unscoped-citation"),
