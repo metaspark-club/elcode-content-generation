@@ -157,7 +157,7 @@ async def audit_claims(
         raise ValueError("Cannot audit a caption containing withheld text")
     # Budget an upper bound including all citations. Then narrow the task to
     # aliases actually emitted after budget trimming (never add new content).
-    price_block = render_prices(prices)
+    price_block = render_prices(prices, ctx)
     task = _task(prompt.user_template, captions, detected, ctx.fact_ids, price_block)
     context = compile_context(
         "C6", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA

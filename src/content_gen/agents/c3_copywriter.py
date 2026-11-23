@@ -212,7 +212,7 @@ async def write_captions(
     if not assets.issuperset(picks.asset_ids):
         raise ValueError("Unknown asset_ids in snapshot")
     other_ids = set(picks.passage_ids) | set(picks.asset_ids)
-    price_block = render_prices(prices)
+    price_block = render_prices(prices, ctx)
 
     def task(displays: Mapping[str, str]) -> tuple[str, dict[str, set[str]]]:
         projection, allowed = _brief(plan, ctx, displays)
