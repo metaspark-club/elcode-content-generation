@@ -209,6 +209,9 @@ def blocked_stub(record: OperationRecord) -> TerminalOutcome:
 def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
     if defect == "unscoped-citation":
         return run_stub(replace(record, request=request_fixture("generate_captions")))
+    if defect == "foreign-generated-run":
+        # #150: a valid receipt for another run cannot authorize this design.
+        return run_stub(replace(record, operation_id=str(uuid4())))
     outcome = run_stub(record)
     assert outcome.output is not None
     if defect == "uncited-claim":
@@ -279,6 +282,7 @@ RESULT_DEFECTS = {
     "foreign-logo": "generate_visual_draft",
     "changed-post": "generate_visual_draft",
     "mismatched-asset-key": "regenerate_background",
+    "foreign-generated-run": "regenerate_background",
 }
 
 

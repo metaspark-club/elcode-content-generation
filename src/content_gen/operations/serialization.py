@@ -92,21 +92,24 @@ def result_body(
             data = {**data, "snapshot": load_pinned_snapshot(record.request, log_drops=False)}
         except SnapshotInputError as exc:
             raise ContractViolation("operation-result", [("$.input.snapshot", str(exc))]) from exc
-    _check_output_semantics(record.operation_type, data, output)
+    _check_output_semantics(record, data, output)
     _check_output_brand(output, record.brand_id)
     return body
 
 
 def _check_output_semantics(
-    operation: str, data: Mapping[str, object], output: Mapping[str, object]
+    record: OperationRecord, data: Mapping[str, object], output: Mapping[str, object]
 ) -> None:
+    operation = record.operation_type
     problems: list[str] = []
     if operation == "content.clarify":
         problems.extend(clarification_errors(output))
     elif operation == "content.interpret_feedback":
         _check_feedback_output(data, output)
     elif operation in ("content.generate_visual_draft", "content.regenerate_background"):
-        validate_visual_result(operation, data, output, mapping(data["snapshot"]))
+        validate_visual_result(
+            operation, data, output, mapping(data["snapshot"]), record.operation_id
+        )
     elif operation in ("content.generate_captions", "content.rewrite_caption_field"):
         problems.extend(caption_result_errors(operation, data, output))
     if not output["warnings"] and (

@@ -7,6 +7,7 @@ from typing import cast
 
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceRecorder
+from content_gen.pipelines.visuals.design import asset_id
 from content_gen.prompts.blocks.core import records
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
@@ -14,6 +15,30 @@ FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
 
 def _pins(value: object) -> set[tuple[object, object, object]]:
     return {(pin["record_type"], pin["record_id"], pin["revision"]) for pin in records(value)}
+
+
+def _bind_image_receipts(
+    output: dict[str, object], fixture_operation_id: str, record: OperationRecord
+) -> None:
+    """Rebind the fixture's image-worker outputs to this submitted operation."""
+    old_prefix = f"generated/{record.brand_id}/{fixture_operation_id}/"
+    new_prefix = f"generated/{record.brand_id}/{record.operation_id}/"
+    ids: dict[str, str] = {}
+    for receipt in cast(list[dict[str, object]], output["generated_assets"]):
+        old_key = str(receipt["s3_key"])
+        if not old_key.startswith(old_prefix):
+            raise ValueError("Visual fixture contains an image from a different operation")
+        key = new_prefix + old_key[len(old_prefix) :]
+        identifier = asset_id(key)
+        ids[str(receipt["asset_id"])] = identifier
+        receipt.update(s3_key=key, asset_id=identifier)
+    for score in cast(list[dict[str, object]], output.get("vision_scores", [])):
+        score["asset_id"] = ids[str(score["asset_id"])]
+    design = cast(dict[str, object], output["design_document"])
+    for layer in cast(list[dict[str, object]], design["layers"]):
+        props = cast(dict[str, object], layer["props"])
+        if str(props.get("asset_id")) in ids:
+            props["asset_id"] = ids[str(props["asset_id"])]
 
 
 def run_stub(record: OperationRecord) -> TerminalOutcome:
@@ -42,9 +67,12 @@ def run_stub(record: OperationRecord) -> TerminalOutcome:
         return TerminalOutcome("failed", error=fixture["error"])
     if fixture.get("state") == "cancelled":
         return TerminalOutcome("cancelled")
+    output = cast(dict[str, object], fixture["output"])
+    if "generated_assets" in output:
+        _bind_image_receipts(output, fixture["operation_id"], record)
     return TerminalOutcome(
         "succeeded",
-        output=cast(dict[str, object], fixture["output"]),
+        output=output,
         provenance={"pipeline_version": "stub-0"},
     )
 
