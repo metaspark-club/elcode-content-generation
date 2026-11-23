@@ -2,9 +2,7 @@
 
 Only passages and photos may be synthetic. Fact candidates must exactly match
 confirmed fact ledger entries, and logos are copied unchanged from the snapshot.
-Fixture IDs use namespaces such as ``fact_elcode_*`` and ``asset_bloom_*``;
-``brand_bloom_bakery`` uses the fixture namespace ``bloom``. No retrieval or
-model endpoint is involved. Rank is list order, never an extra schema field.
+No retrieval or model endpoint is involved. Rank is represented by list order.
 """
 
 import hashlib
@@ -55,26 +53,6 @@ def cosine(a: tuple[float, ...], b: tuple[float, ...]) -> float:
     return sum(left * right for left, right in zip(a, b, strict=True)) / denominator
 
 
-def _check_brand(value: object, namespace: str) -> None:
-    """Reject foreign fixture IDs, including nested source/revision/evidence IDs."""
-    if isinstance(value, dict):
-        for key, item in value.items():
-            identifiers: list[object] = []
-            if key.endswith("_id") and key != "brand_id":
-                identifiers = [item]
-            elif key.endswith("_ids") and isinstance(item, list):
-                identifiers = item
-            for identifier in identifiers:
-                if not isinstance(identifier, str) or not re.match(
-                    rf"^[a-z]+_{re.escape(namespace)}(?:_|-d)", identifier
-                ):
-                    raise ValueError(f"ID {identifier!r} is outside fixture brand {namespace!r}")
-            _check_brand(item, namespace)
-    elif isinstance(value, list):
-        for item in value:
-            _check_brand(item, namespace)
-
-
 def _pool(
     originals: list[dict[str, object]], kind: str, per_type: int, seed: int
 ) -> list[dict[str, object]]:
@@ -123,24 +101,22 @@ def generate_candidates(
     asset IDs cannot contain a hyphen; passage distractors use ``-d<n>``.
     Sources and all other references are copied unchanged. Empty types remain
     empty, including minimal brands. Invalid snapshots or output, facts absent
-    from the ledger, foreign namespaces and negative limits raise ValueError.
+    from the ledger, mismatched brand IDs and negative limits raise ValueError.
     The input snapshot is never mutated.
     """
     if per_type < 0:
         raise ValueError("per_type must be nonnegative")
     embedded = deepcopy(dict(snapshot))
     validate_shared("context-snapshot", embedded)
-    brand_id = cast(str, embedded["brand_id"])
-    namespace = FIXTURE_BRANDS.get(brand_id)
-    if namespace is None:
-        raise ValueError("Unknown fixture brand")
+    brand_id = embedded["brand_id"]
     originals = cast(Candidates, embedded["retrieval_candidates"])
-    _check_brand(originals, namespace)
+    ledger = cast(list[dict[str, object]], embedded["fact_ledger"])
+    if any(row["brand_id"] != brand_id for rows in (*originals.values(), ledger) for row in rows):
+        raise ValueError("Fixture item brand ID does not match the snapshot brand ID")
     query = hash_embed(brief)
     result: Candidates = {}
     for kind, (id_key, text_key) in _FIELDS.items():
         pool = _pool(originals[kind], kind, per_type, seed)
-        _check_brand(pool, namespace)
         result[kind] = sorted(
             pool,
             key=lambda item: (
@@ -148,7 +124,6 @@ def generate_candidates(
                 cast(str, item[id_key]),
             ),
         )[:per_type]
-    ledger = cast(list[dict[str, object]], embedded["fact_ledger"])
     if any(fact not in ledger for fact in result["facts"]):
         raise ValueError("Fact candidates must be exact copies of confirmed fact_ledger entries")
     embedded["retrieval_candidates"] = result
