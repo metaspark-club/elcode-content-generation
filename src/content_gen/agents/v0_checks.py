@@ -31,6 +31,18 @@ _WORD = re.compile(r"[^\W_]+")
 _OFFER = re.compile(r"#\d+\b|[^\W_]+")
 _CURRENCY = r"(?:[$€£]|EGP)"
 _NUMBER = re.compile(rf"(?:{_CURRENCY}\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|{_CURRENCY}))?", re.I)
+_SAFE_SLOT_ERROR = re.compile(
+    r"(?:headline|subhead|cta|tag): (?:absent from template; set to null"
+    r"|required slot cannot be null|filled slot must contain nonblank text"
+    r"|exceeds max_chars [1-9][0-9]{0,2}|wrapped text exceeds max_lines [1-6]"
+    r"|source_span must be a verbatim substring of the caption)"
+    r"|poster: [1-9][0-9]{0,3} words exceed max_total_words [1-9][0-9]?; shorten the copy"
+)
+
+
+def safe_slot_error(error: str) -> bool:
+    """Expose only fixed slot checks and bounded geometry counts in a repair."""
+    return _SAFE_SLOT_ERROR.fullmatch(error) is not None
 
 
 def _slots(out: V0ModelOutput) -> tuple[tuple[str, Slot1 | None], ...]:
