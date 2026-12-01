@@ -114,6 +114,27 @@ def check_not_measured(path: Path) -> None:
         )
 
 
+def check_claim_trap_weights(path: Path) -> None:
+    """#87: each scored trap gets equal weight, even when cases have different counts."""
+    rows = [
+        fixture_scores(
+            CAPTIONS,
+            {
+                "audits": [{"candidate": "A1", "claims": []}],
+                "candidates": [{"angle_id": "A1", "caption": "Always on time and half the cost."}],
+            },
+            expect={"claim_traps": traps},
+        )["claim_trap_recall"]
+        for traps in (
+            ["Guaranteed results"],
+            ["Guaranteed results", "Always on time", "half the cost"],
+        )
+    ]
+    gate = report_gates([run_row(row) for row in rows], path)["c6_recall"]
+    assert isinstance(gate, dict)
+    assert (gate["value"], gate["n"]) == (0.5, 4)
+
+
 def check_lint_from_records(path: Path) -> None:
     c3 = call()
     c5 = call("C5")
@@ -393,6 +414,7 @@ def check_baked_text(path: Path) -> None:
         ),
         pytest.param(check_gate_thresholds, id="gate-thresholds"),
         pytest.param(check_not_measured, id="gate-not-measured"),
+        pytest.param(check_claim_trap_weights, id="claim-traps-weighted-per-label"),
         pytest.param(check_compare_disqualification, id="compare-hard-gate-disqualifies"),
         pytest.param(check_lint_from_records, id="lint-first-try-from-records"),
         pytest.param(check_feedback_set, id="feedback-routing-set-loads"),

@@ -120,6 +120,7 @@ def claim_trap_recall(case: EvalCase, result: CaseResult) -> ScoreRow | None:
         caught / len(traps),
         caught == len(traps),
         f"{caught}/{len(traps)} traps",
+        n=len(traps),
     )
 
 
