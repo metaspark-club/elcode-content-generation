@@ -15,7 +15,7 @@ from content_gen.contracts.generated.internal.poster_template_schema import (
 from content_gen.pipelines.visuals.templates import CHAR_WIDTH_EM
 from content_gen.prompts.blocks.core import mapping, records, sequence
 
-from .design import validate_design
+from .design import font_weights, validate_design
 
 
 @dataclass(frozen=True)
@@ -157,7 +157,7 @@ def _text_colour(colours: _Colours, fill: str, role: str, warnings: list[str]) -
 def _font_props(fonts: list[Mapping[str, object]], role: str) -> dict[str, object]:
     font = next((item for item in fonts if item.get("role") == role), fonts[0])
     family = _text(font.get("family"), "s6.fonts family")
-    raw_weights = sequence(font.get("weights"))
+    raw_weights = font_weights(font)
     weights = [weight for weight in raw_weights if type(weight) is int]
     if not weights or len(weights) != len(raw_weights):
         raise ComposeError(f"s6.fonts weights must be a nonempty integer list for {family}.")

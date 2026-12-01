@@ -14,6 +14,11 @@ from content_gen.prompts.blocks.core import mapping, records, sequence
 VISUAL_RESULT_SCHEMA = "schemas/operations/generate_visual_draft.result.schema.json"
 
 
+def font_weights(token: Mapping[str, object]) -> list[object]:
+    """Use normal weight when a brand font token supplies only its family and role."""
+    return sequence(token["weights"]) if "weights" in token else [400]
+
+
 def generated_prefix(brand_id: str, operation_id: str) -> str:
     return f"generated/{brand_id}/{operation_id}"
 
