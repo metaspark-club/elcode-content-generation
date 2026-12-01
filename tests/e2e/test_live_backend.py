@@ -145,9 +145,12 @@ timeout_s = 10.0
     }
     if scenario in worker_errors:
         error_type, message = worker_errors[scenario]
-        with pytest.raises(error_type, match=message) as error, TestClient(create_app(settings)):
+        with (
+            pytest.raises(error_type, match=message) as worker_error,
+            TestClient(create_app(settings)),
+        ):
             pytest.fail("Startup accepted invalid worker configuration")
-        assert "invalid-embedded-credential" not in str(error.value)
+        assert "invalid-embedded-credential" not in str(worker_error.value)
         return
 
     closed: list[LivePipelines] = []
