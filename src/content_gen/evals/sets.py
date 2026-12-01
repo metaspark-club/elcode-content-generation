@@ -23,6 +23,7 @@ _PUBLIC_SYNTHETIC_SETS = frozenset(
         "multi_brand",
         "non_english",
         "sparse",
+        "synthetic_pairs",
         "visual",
     }
 )
@@ -133,6 +134,10 @@ def private_eval_destination(runs_dir: Path | None) -> Path:
 
 def load_set(source: str | Path) -> EvalSet:
     """Load a named repository set or a JSONL path, with line-numbered diagnostics."""
+    if source == "synthetic_pairs":
+        from content_gen.evals.synthetic_pairs import load_synthetic_pairs
+
+        return load_synthetic_pairs()
     path = Path(source)
     if isinstance(source, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", source):
         path = ROOT / "evals" / "sets" / f"{source}.jsonl"

@@ -54,6 +54,26 @@ target, layer role or change attribute. Three ambiguous cases label only scope. 
 default fake backend returns a result for the unchanged fixture and rejects
 modified inputs as fixture misses.
 
+### Paired synthetic briefs and captions (#85)
+
+`synthetic_pairs` adds 22 newly authored synthetic brief/reference pairs. They
+cover five ElCode fixture pillars and three Bloom Bakery fixture pillars across
+Instagram and LinkedIn. Each pair uses its brand's checked-in snapshot with two
+positive voice anchors and one off-brand anchor. These are test references with
+no claim of brand approval. Keep them separate from the private golden cohort.
+
+The [source manifest](reference/synthetic_pairs.jsonl) holds one brief and
+reference caption per line, with its fixture brand, channel, expected pillar and
+reference CTA. The loader submits the open brief and its snapshot. The scorer
+uses the expected pillar, and the reference caption stays available for offline
+review. The tests validate all 22 contracts and reference captions, and run a
+sample per brand through the caption operation with mocked model ports.
+
+```bash
+uv run pytest -q tests/unit/evals/test_synthetic_pairs.py
+uv run evals run synthetic_pairs --case synthetic-bloom-bread-with-soup --backend live --timeout 240
+```
+
 ## Release gates
 
 Run reports and each comparison cell include these doc 12 gates. `n` counts
