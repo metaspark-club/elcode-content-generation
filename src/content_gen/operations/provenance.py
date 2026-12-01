@@ -22,6 +22,7 @@ from content_gen.ports.model import (
     ImageInput,
     ModelCall,
     ModelError,
+    ModelFailureReason,
     ModelPort,
     ModelResponse,
     VisionModelPort,
@@ -284,7 +285,35 @@ def _record_usage(row: LlmCallRecord, response: ModelResponse) -> LlmCallRecord:
             **row.params,
             **({"cost": usage.cost} if usage.cost is not None else {}),
             **({"cached": True} if response.cached else {}),
+            **({"finish_reason": "length"} if response.finish_reason == "length" else {}),
         },
+    )
+
+
+def _record_error(row: LlmCallRecord, exc: BaseException, start: float) -> LlmCallRecord:
+    params = dict(row.params)
+    timed_out = isinstance(exc, TimeoutError)
+    if isinstance(exc, ModelError):
+        timed_out = (
+            exc.reason is ModelFailureReason.TIMEOUT
+            or exc.args == ("timeout",)
+            or isinstance(exc.__cause__, TimeoutError)
+        )
+        if exc.reason is not None:
+            params["model_error_reason"] = exc.reason.value
+            params["retryable"] = exc.retryable
+        if exc.http_status is not None:
+            params["http_status"] = exc.http_status
+    if isinstance(exc, asyncio.CancelledError):
+        error_code = "cancelled"
+    else:
+        error_code = "timeout" if timed_out else "unavailable"
+    return replace(
+        row,
+        status="error",
+        error_code=error_code,
+        latency_ms=int((monotonic() - start) * 1000),
+        params=params,
     )
 
 
@@ -333,19 +362,7 @@ class RecordingModelPort:
         try:
             response = await self._inner.chat(call, messages, json_schema)
         except (Exception, asyncio.CancelledError) as exc:
-            # ModelError has no code yet; FakeLLM's timeout has a stable message.
-            timed_out = isinstance(exc, TimeoutError) or (
-                isinstance(exc, ModelError)
-                and (exc.args == ("timeout",) or isinstance(exc.__cause__, TimeoutError))
-            )
-            self._recorder.record_call(
-                replace(
-                    row,
-                    status="error",
-                    error_code="timeout" if timed_out else "unavailable",
-                    latency_ms=int((monotonic() - start) * 1000),
-                )
-            )
+            self._recorder.record_call(_record_error(row, exc, start))
             raise
         self._recorder.record_call(_record_usage(row, response))
         return response
@@ -404,18 +421,7 @@ class RecordingVisionModelPort:
         try:
             response = await self._inner.chat(call, messages, images, json_schema)
         except (Exception, asyncio.CancelledError) as exc:
-            timed_out = isinstance(exc, TimeoutError) or (
-                isinstance(exc, ModelError)
-                and (exc.args == ("timeout",) or isinstance(exc.__cause__, TimeoutError))
-            )
-            self._recorder.record_call(
-                replace(
-                    row,
-                    status="error",
-                    error_code="timeout" if timed_out else "unavailable",
-                    latency_ms=int((monotonic() - start) * 1000),
-                )
-            )
+            self._recorder.record_call(_record_error(row, exc, start))
             raise
         self._recorder.record_call(_record_usage(row, response))
         return response

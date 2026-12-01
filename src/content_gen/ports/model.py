@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Literal, Protocol
 
 
@@ -51,12 +52,33 @@ class ModelResponse:
     cached: bool = False
 
 
-class ModelError(Exception):
-    """Transport failure with retry guidance."""
+class ModelFailureReason(StrEnum):
+    """Code-owned failure categories safe to put in model call provenance."""
 
-    def __init__(self, message: str, *, retryable: bool = False) -> None:
+    TIMEOUT = "timeout"
+    TRANSPORT = "transport"
+    HTTP_STATUS = "http_status"
+    INVALID_REQUEST = "invalid_request"
+    MALFORMED_RESPONSE = "malformed_response"
+    TRUNCATED_ANSWER = "truncated_answer"
+    MISSING_ANSWER = "missing_answer"
+
+
+class ModelError(Exception):
+    """Transport failure with retry guidance and optional safe diagnostics."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool = False,
+        reason: ModelFailureReason | None = None,
+        http_status: int | None = None,
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
+        self.reason = reason
+        self.http_status = http_status
 
 
 class ModelPort(Protocol):

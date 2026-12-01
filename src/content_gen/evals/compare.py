@@ -278,6 +278,7 @@ class CellMetrics:
     schema_valid_rate: float | None
     repair_rate: float | None
     transport_failures: int
+    cancelled_calls: int
     latency_p50_ms: float | None
     latency_p95_ms: float | None
     input_tokens: int | None
@@ -352,7 +353,8 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
     finals = [
         row
         for i, row in enumerate(calls)
-        if i + 1 == len(calls) or (calls[i + 1].attempt, calls[i + 1].transport_attempt) == (1, 1)
+        if (i + 1 == len(calls) or (calls[i + 1].attempt, calls[i + 1].transport_attempt) == (1, 1))
+        and row.error_code != "cancelled"
     ]
     latencies = [row.latency_ms for row in calls]
     measured_costs = [_reported_cost(row.params.get("cost")) for row in calls]
@@ -369,7 +371,10 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
             else None
         ),
         repair_rate=mean(row.attempt > 1 for row in finals) if finals else None,
-        transport_failures=sum(row.status == "error" for row in calls),
+        transport_failures=sum(
+            row.status == "error" and row.error_code != "cancelled" for row in calls
+        ),
+        cancelled_calls=sum(row.error_code == "cancelled" for row in calls),
         latency_p50_ms=median(latencies) if latencies else None,
         latency_p95_ms=(
             quantiles(latencies, n=100, method="inclusive")[94]

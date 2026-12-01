@@ -11,7 +11,14 @@ import pytest
 
 from content_gen.adapters.fakes.image import FakeImageWorker
 from content_gen.adapters.real.openai_compat import build_model_ports
-from content_gen.ports.model import ChatMessage, ImageInput, ModelCall, ModelError, Usage
+from content_gen.ports.model import (
+    ChatMessage,
+    ImageInput,
+    ModelCall,
+    ModelError,
+    ModelFailureReason,
+    Usage,
+)
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
 
 _KEY = "test-sovereign-key"
@@ -188,6 +195,11 @@ def test_openai_wire_contract(
                         with pytest.raises(ModelError) as error:
                             await ports.text.chat(_CALL, _MESSAGES, _SCHEMA)
                         assert error.value.retryable == (scenario == "retryable-statuses")
+                        assert error.value.reason is {
+                            None: ModelFailureReason.TIMEOUT,
+                            200: ModelFailureReason.MALFORMED_RESPONSE,
+                        }.get(status, ModelFailureReason.HTTP_STATUS)
+                        assert error.value.http_status == (None if status == 200 else status)
                         assert _KEY not in str(error.value)
                         assert _ERROR_BODY not in str(error.value)
                 elif scenario == "truncated-null-content-errors":
@@ -202,6 +214,7 @@ def test_openai_wire_contract(
                         ) as error:
                             await ports.text.chat(_CALL, _MESSAGES, _SCHEMA)
                         assert not error.value.retryable
+                        assert error.value.reason is ModelFailureReason.TRUNCATED_ANSWER
                 else:
                     if scenario == "usage-and-cost":
                         payload = {
