@@ -101,6 +101,17 @@ The project owner approved the eight existing real briefs for this SovereignEG c
 
 A controlled retry on one of the same briefs disabled C1 reasoning and increased the hosted timeout to 100 seconds. C1 replied in 19 and 13 seconds, and both replies still failed validation. An offline render isolated the blocker shared by the original snapshots. Without pre-retrieved facts, the strategist hides the sole key-message option because its linked proof is out of scope. The planner requires a rendered message alias. That makes the original inputs unsuitable for the comparison without supplying their existing scoped proof through the retrieval boundary.
 
+The retry fixture adds one existing, same-brand confirmed public proof to retrieval and preserves the authored briefs and snapshot metadata. All eight corrected cases assembled a valid C1 prompt offline. The hosted run used one corrected brief, shared C0–C2 results across both models and layouts, and attempted all four arms.
+
+| C3 model | Layout | First-pass lint | Mean BGE-M3 distance | Mean C5 voice | C3 wall time | C3 input / output tokens | C3 list-rate EGP |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen3.8-27B-FP8 | One call | Pass | 0.233 | Unmeasured | 20.72 s | 3,422 / 803 | 0.025 |
+| Qwen3.8-27B-FP8 | Three parallel calls | Fail | 0.255 | Unmeasured | 9.91 s | 9,975 / 893 | 0.059 |
+| Gemma 4 31B | One call | Fail | 0.171 | 78.0 | 32.88 s | 3,487 / 869 | 0.062 |
+| Gemma 4 31B | Three parallel calls | Unmeasured | Unmeasured | Unmeasured | 26.27 s | 21,428 / 1,897 | 0.301 |
+
+The Qwen voice critic failed validation after repair on both Qwen layouts. Gemma's one-call voice score covers three drafts. The spend guard stopped the Gemma three-call arm at C4 before similarity, lint and voice could be scored. The 22 fresh provider sends reduced the shared balance by 0.641 EGP to 1.154 EGP. Per-layout C3 prices are estimates from logged tokens and the 1 December catalogue and include the C3 retries reflected in the table. Both models used more tokens with parallel calls. The one complete pair for lint and diversity favoured Qwen's single call on lint and its parallel calls on distance. With one real brief, no matched voice scores and no complete quality pair for Gemma, retain the single-call setting for the pilot. The remaining golden cases and the missing scores are needed to complete #92. Response caching was disabled throughout the private evaluation.
+
 ### First-draft prompt follow-up
 
 The two cached briefs exposed different problems. In the claim-trap brief, all three captions omitted the action supplied in the CTA field. The campaign captions included the CTA, but two used uncited written-out numbers. Qwen's first experimental prompt fixed the CTA and number failures on both frozen briefs. All three campaign drafts then fell below 600 characters, and one draft in each brief failed BGE-M3 diversity.
@@ -113,7 +124,7 @@ The caption graph now retains an angle that already passed lint during an intern
 
 Qwen's v1.5.0 challenger put the exact platform range and an explicit character target next to the writing task. All six drafts stayed within range and included their CTA. Both briefs still failed first-pass lint. Each had two drafts with uncited number words and one draft that failed the BGE-M3 similarity check. The model used written counts in examples and also used “one” as a pronoun. The original lint and claim checks were applied to both treatments.
 
-The v1.5.1 follow-up named common count words and suggested natural alternatives. The campaign drafts hit the required length and included their CTAs, with uncited numbers in two drafts and a near-duplicate in one. The claim-trap brief returned no valid first draft after its fact-alias or verbatim-span check failed twice. A cache-only replay reproduced that error with zero provider sends. Neither challenger demonstrated qualifying C3 results. Local artifacts are `c3-first-pass-v150-comparison.json` and `c3-first-pass-v151-comparison.json`.
+The v1.5.1 follow-up named common count words and suggested natural alternatives. The campaign drafts hit the required length and included their CTAs, with uncited numbers in two drafts and a near-duplicate in one. On the claim-trap brief, a cache-only replay confirmed that both attempts used an allowed fact alias but cited a span absent from the corresponding caption. That brief supplied no lint result. Neither challenger demonstrated qualifying C3 results. Local artifacts are `c3-first-pass-v150-comparison.json` and `c3-first-pass-v151-comparison.json`.
 
 ### Labelled pillar diagnostic
 
