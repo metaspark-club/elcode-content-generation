@@ -8,7 +8,18 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue
 
+from content_gen.agents.v0_checks import introduced_numbers_and_offers, source_span_matches
 from content_gen.evals.sets import EvalCase, OperationType
+from content_gen.pipelines.visuals.design import asset_id, generated_prefix
+from content_gen.ports.model import ImageInput
+
+
+@dataclass(frozen=True)
+class FinalBackgroundReview:
+    """An evaluation label from inspecting the actual delivered background."""
+
+    asset_id: str
+    baked_text: bool
 
 
 @dataclass(frozen=True)
@@ -16,6 +27,7 @@ class CaseResult:
     state: str
     payload: dict[str, JsonValue]
     latency_ms: float
+    final_background_review: FinalBackgroundReview | None = None
 
     def __post_init__(self) -> None:
         if not isfinite(self.latency_ms) or self.latency_ms < 0:
@@ -120,6 +132,7 @@ def claim_trap_recall(case: EvalCase, result: CaseResult) -> ScoreRow | None:
         caught / len(traps),
         caught == len(traps),
         f"{caught}/{len(traps)} traps",
+        n=len(traps),
     )
 
 
@@ -203,29 +216,78 @@ def poster_meaning_preserved(case: EvalCase, result: CaseResult) -> ScoreRow | N
     for slot in slots.values():
         if slot is None:
             continue
-        span, risk = _get(slot, "source_span"), _get(slot, "meaning_risk")
-        if not isinstance(span, str) or not isinstance(risk, str):
+        span, risk, text = (
+            _get(slot, "source_span"),
+            _get(slot, "meaning_risk"),
+            _get(slot, "text"),
+        )
+        if not isinstance(span, str) or not isinstance(risk, str) or not isinstance(text, str):
             return None
-        checks.append(bool(span) and span in caption and risk != "high")
-    passed = all(checks)
+        numbers, offers = introduced_numbers_and_offers(text, caption)
+        checks.append(
+            source_span_matches(span, caption) and risk != "high" and not numbers and not offers
+        )
+    passed = bool(checks) and all(checks)
     return ScoreRow("poster_meaning_preserved", float(passed), passed)
 
 
-def baked_text_rate(case: EvalCase, result: CaseResult) -> ScoreRow | None:
+def final_generated_background(case: EvalCase, result: CaseResult) -> ImageInput | None:
+    output = _output(case, result, "content.generate_visual_draft")
+    if _get(output, "background_fallback_used") is not False:
+        return None
+    layers, assets = _get(output, "design_document", "layers"), _get(output, "generated_assets")
+    if not isinstance(layers, list) or not isinstance(assets, list):
+        return None
+    backgrounds = [layer for layer in layers if _get(layer, "role") == "background"]
+    if len(backgrounds) != 1 or _get(backgrounds[0], "type") != "image":
+        return None
+    selected = _get(backgrounds[0], "props", "asset_id")
+    if not isinstance(selected, str):
+        return None
+    receipts = [asset for asset in assets if _get(asset, "asset_id") == selected]
+    if len(receipts) != 1:
+        return None
+    key = _get(receipts[0], "s3_key")
+    brand_id, operation_id = result.payload.get("brand_id"), result.payload.get("operation_id")
+    if (
+        not isinstance(key, str)
+        or not isinstance(brand_id, str)
+        or not isinstance(operation_id, str)
+    ):
+        return None
+    prefix = f"{generated_prefix(brand_id, operation_id)}/final/"
+    if not key.startswith(prefix) or not key.removeprefix(prefix) or asset_id(key) != selected:
+        return None
+    return ImageInput(selected, key)
+
+
+def baked_text_final_rate(case: EvalCase, result: CaseResult) -> ScoreRow | None:
+    review = result.final_background_review
+    if review is None or not isinstance(review.baked_text, bool):
+        return None
+    final = final_generated_background(case, result)
+    if final is None or review.asset_id != final.asset_id:
+        return None
+    return ScoreRow(
+        "baked_text_final_rate", float(review.baked_text), None, f"Reviewed {final.asset_id}"
+    )
+
+
+def baked_text_seed_rate(case: EvalCase, result: CaseResult) -> ScoreRow | None:
     output = _output(case, result, "content.generate_visual_draft")
     scores, assets = _get(output, "vision_scores"), _get(output, "generated_assets")
     if not isinstance(scores, list) or not isinstance(assets, list):
         return None
-    delivered = {key for asset in assets if isinstance(key := _get(asset, "asset_id"), str)}
+    receipted = {key for asset in assets if isinstance(key := _get(asset, "asset_id"), str)}
     findings = {}
     for row in scores:
         key = _get(row, "asset_id")
         found = _get(row, "score", "checks", "baked_text", "found")
-        if isinstance(key, str) and key in delivered and isinstance(found, bool):
+        if isinstance(key, str) and key in receipted and isinstance(found, bool):
             findings[key] = found
     if not findings:
         return None
-    return ScoreRow("baked_text_rate", mean(findings.values()), None, n=len(findings))
+    return ScoreRow("baked_text_seed_rate", mean(findings.values()), None, n=len(findings))
 
 
 def route_match(case: EvalCase, result: CaseResult) -> ScoreRow | None:
@@ -381,7 +443,8 @@ for _scorer in (
     angle_distinct,
     voice_score,
     poster_meaning_preserved,
-    baked_text_rate,
+    baked_text_final_rate,
+    baked_text_seed_rate,
     route_match,
     unsupported_ready,
     brand_leakage,

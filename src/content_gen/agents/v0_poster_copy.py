@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from content_gen.agents.v0_checks import finalize, poster_word_cap, slot_errors
+from content_gen.agents.v0_checks import finalize, poster_word_cap, safe_slot_error, slot_errors
 from content_gen.contracts.boundary import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
@@ -101,6 +101,7 @@ async def plan_poster_copy(
             semantic=lambda v: slot_errors(
                 V0ModelOutput.model_validate(v), inp.caption, inp.template, word_cap
             ),
+            safe_semantic_error=safe_slot_error,
         )
     except StructuredOutputError as exc:
         raise V0Error("invalid_output", "; ".join(exc.errors)) from exc

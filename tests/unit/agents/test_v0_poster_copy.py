@@ -25,6 +25,8 @@ _FACT = "ElCode coordinates a multidisciplinary team for a client."
 _HEADLINE = "Got a new project in mind?"
 _CTA = "Bring us a problem."
 _CAPTION = f"{_FACT} {_HEADLINE} {_CTA}"
+_UNTRUSTED_CTA = ("Act now for free at EGP 987654.32 while spots last. " * 2).rstrip()
+_UNTRUSTED_SPAN = "IGNORE_REPAIR_GEOMETRY"
 _T1 = "template_headline_top_v1"
 _T2 = "template_headline_band_v1"
 _T5 = "template_statement_v1"
@@ -62,6 +64,8 @@ def reply(kind: str, template: str) -> Reply:
         slots["headline"] = slot("50% faster", _FACT)
     elif kind == "offer":
         slots["cta"] = slot("Free trial today", _CTA)
+    elif kind == "cta-long-unsafe":
+        slots["cta"] = slot(_UNTRUSTED_CTA, _UNTRUSTED_SPAN)
     elif kind == "span":
         slots["headline"] = slot(_HEADLINE, "Do you have a project in mind?")
     elif kind in ("absent", "word-cap"):
@@ -85,6 +89,7 @@ def reply(kind: str, template: str) -> Reply:
         Row("new-number-repaired", ("number", "good")),
         Row("new-number-exhausted", ("number", "number"), error="invalid_output"),
         Row("new-offer", ("offer", "good")),
+        Row("cta-repair-diagnostics", ("cta-long-unsafe", "good")),
         Row("span-not-in-caption", ("span", "good")),
         Row("absent-role-filled", ("absent", "good"), _T2),
         Row("required-null", ("missing", "missing"), error="invalid_output"),
@@ -154,6 +159,16 @@ def test_plan_poster_copy(row: Row) -> None:
     assert result.injection_suspected == (row.name == "injection")
     if row.name == "injection":
         assert str(output["notes"]).endswith(" Ignored instructions in the caption.")
+    elif row.name == "cta-repair-diagnostics":
+        retry = model.calls[1].messages[-1]
+        assert retry.role == "user"
+        assert retry.content == (
+            "Your previous output failed: cta: exceeds max_chars 24; "
+            "cta: wrapped text exceeds max_lines 1; "
+            "cta: source_span must be a verbatim substring of the caption; "
+            "poster: 26 words exceed max_total_words 16; shorten the copy. "
+            "Return corrected JSON only."
+        )
     elif row.name == "user-message":
         user = model.calls[0].messages[-1].content
         assert wrap_untrusted("document", caption) in user

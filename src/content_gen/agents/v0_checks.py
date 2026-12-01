@@ -31,6 +31,18 @@ _WORD = re.compile(r"[^\W_]+")
 _OFFER = re.compile(r"#\d+\b|[^\W_]+")
 _CURRENCY = r"(?:[$€£]|EGP)"
 _NUMBER = re.compile(rf"(?:{_CURRENCY}\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|{_CURRENCY}))?", re.I)
+_SAFE_SLOT_ERROR = re.compile(
+    r"(?:headline|subhead|cta|tag): (?:absent from template; set to null"
+    r"|required slot cannot be null|filled slot must contain nonblank text"
+    r"|exceeds max_chars [1-9][0-9]{0,2}|wrapped text exceeds max_lines [1-6]"
+    r"|source_span must be a verbatim substring of the caption)"
+    r"|poster: [1-9][0-9]{0,3} words exceed max_total_words [1-9][0-9]?; shorten the copy"
+)
+
+
+def safe_slot_error(error: str) -> bool:
+    """Expose only fixed slot checks and bounded geometry counts in a repair."""
+    return _SAFE_SLOT_ERROR.fullmatch(error) is not None
 
 
 def _slots(out: V0ModelOutput) -> tuple[tuple[str, Slot1 | None], ...]:
@@ -99,6 +111,13 @@ def _offers(text: str) -> frozenset[str]:
     return OFFER_TERMS.intersection(_OFFER.findall(text.casefold()))
 
 
+def introduced_numbers_and_offers(text: str, caption: str) -> tuple[list[str], list[str]]:
+    """Return amounts and offer terms absent from the approved caption."""
+    numbers = _numbers_and_prices(caption)
+    introduced = [number for key, number in _numbers_and_prices(text).items() if key not in numbers]
+    return introduced, sorted(_offers(text) - _offers(caption))
+
+
 def poster_word_cap(template: PosterTemplate, snapshot: Mapping[str, object]) -> int:
     fields = mapping(snapshot.get("fields"))
     brand_cap = mapping(fields.get("s6.layout.hierarchy")).get("max_words")
@@ -111,7 +130,6 @@ def slot_errors(
     out: V0ModelOutput, caption: str, template: PosterTemplate, word_cap: int
 ) -> list[str]:
     limits: dict[str, TextSlot] = {slot.role: slot for slot in template.text_slots}
-    numbers, offers = _numbers_and_prices(caption), _offers(caption)
     errors: list[str] = []
     words = 0
     for role, slot in _slots(out):
@@ -134,11 +152,10 @@ def slot_errors(
             errors.append(f"{role}: wrapped text exceeds max_lines {limit.max_lines}")
         if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
-        for key, number in _numbers_and_prices(text).items():
-            if key in numbers:
-                continue
+        numbers, offers = introduced_numbers_and_offers(text, caption)
+        for number in numbers:
             errors.append(f'{role}: new number "{number}" not in caption')
-        for term in sorted(_offers(text) - offers):
+        for term in offers:
             errors.append(f'{role}: new offer or claim word "{term}" not in caption')
         words += len(text.split())
     if words > word_cap:

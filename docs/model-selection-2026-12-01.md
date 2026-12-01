@@ -12,7 +12,7 @@ Stage **Qwen3.8-27B-FP8 for R1 feedback routing**, **Mistral Small 3.2 24B for V
 | C0–C3 and C5 caption agents | Qwen3.8-27B-FP8 as the test baseline | It led the grouped text screen. Gemma 4 31B is the second C3 candidate. Both C5 judgements validated on the unsupported performance claim brief, and the operation delivered two surviving captions. |
 | C6 claim auditor | Qwen3.8-27B-FP8 with reasoning disabled for the next evaluation | Mistral Small 3.2 24B matched Qwen on three frozen audit inputs. In the larger isolated Qwen test, 27 of 30 labelled traps were audited and withheld. The three unscored examples still count against coverage. |
 | C4 lint | Existing code | Deterministic lint thresholds and the claim guard stay in force. |
-| C7–C9 and V0–V2 | Retain existing staging bindings | The screen had insufficient per-agent coverage for substitutions. Qwen preserved caption meaning for both measured V0 results. The release requirement is 100% across a representative visual set. |
+| C7–C9 and V0–V2 | Retain existing staging bindings | Qwen returned grounded V0 copy on three of four direct fixtures after the geometry repair. One case still exceeded the CTA limit. The release requirement is 100% across a representative visual set. |
 | V3 critic and V4 alt text | `mistralai/Mistral-Small-3.2-24B-Instruct-2506` | Classified both V3 controls correctly, produced two image-specific V4 descriptions on the first attempt and had a 3.92 s median send. Gemma 4 31B is the alternate. [Mistral weights](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506) · [Gemma weights](https://huggingface.co/google/gemma-4-31B-it) |
 | V1 image worker | `black-forest-labs/FLUX.2-klein-4B` | Most suitable of the two Apache-2.0 image checkpoints in the three-brief review. FLUX.1-schnell is the speed and cost reference. [Weights](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) |
 | Embeddings for retrieval and diversity | `BAAI/bge-m3` baseline, `Qwen/Qwen3-Embedding-8B` staging candidate | Qwen led absolute retrieval scores on the small synthetic set. Compare on the shared index before changing the embedder. A checkpoint change requires consistent document and query vectors and an index rebuild. [BGE weights](https://huggingface.co/BAAI/bge-m3) · [Qwen weights](https://huggingface.co/Qwen/Qwen3-Embedding-8B) |
@@ -72,7 +72,7 @@ Mistral withheld all three traps in the batch that Qwen had left unscored. This 
 
 ### Voice evidence and pipeline replay
 
-`caption.voice_critic@1.2.0` asks C5 for excerpt IDs scoped to each angle. The service resolves them to exact text and validates the existing public score contract. On the unsupported performance claim brief, Qwen validated both C5 calls on their first attempt. The pipeline withheld the trap and returned two audited captions with a mean voice score of 77.5. The campaign reached C6, which omitted required occurrences on both attempts. Its parallel C5 call was cancelled, and the operation returned no captions.
+`caption.voice_critic@1.2.0` asks C5 for excerpt IDs scoped to each angle. The service resolves them to exact text and validates the existing public score contract. On the unsupported performance claim brief, Qwen validated both C5 calls on their first attempt. The pipeline withheld the trap and returned two audited captions. The recommended caption scored 77.5 across the C5 rubric dimensions. The campaign reached C6, which omitted required occurrences on both attempts. Its parallel C5 call was cancelled, and the operation returned no captions.
 
 Both cases needed a first-pass lint revision. These outcomes provide two lint observations, one delivered-case voice observation and one operation-level claim-trap observation. The replay sent 14 requests and reused 12 cached replies. The provider did not return per-request charges for the replay. The local artifact is `caption-issue-91-evidence-ids/summary.json`. [Audit diagnostics PR #182](https://github.com/ELCODE-org/elcode-content-generation/pull/182) · [Voice evidence PR #183](https://github.com/ELCODE-org/elcode-content-generation/pull/183)
 
@@ -92,6 +92,16 @@ The same synthetic campaign brief, C1 angles, C2 evidence, C4 lint checks, Qwen 
 The Gemma one-call arm used a structured repair. C5 failed validation twice on Qwen's one-call output, leaving Qwen without a paired voice result. Three calls were faster for both models on this brief and used more input tokens. Diversity moved in opposite directions. All four arms failed first-pass lint.
 
 The pilot made 21 fresh provider sends. The account fell by 0.805 EGP during its window, which overlapped with the campaign audit replay. The provider omitted per-send charges, so the two layouts have no attributable EGP comparison. Leave the production one-call decision in force pending the approved golden run. The local artifact is under `copywriter-pilot/`. [Paired harness PR #185](https://github.com/ELCODE-org/elcode-content-generation/pull/185) · [Decision #15](https://github.com/ELCODE-org/elcode-content-generation/issues/15)
+
+### First-draft prompt follow-up
+
+The two cached briefs exposed different problems. In the claim-trap brief, all three captions omitted the action supplied in the CTA field. The campaign captions included the CTA, but two used uncited written-out numbers. Qwen's first experimental prompt fixed the CTA and number failures on both frozen briefs. All three campaign drafts then fell below 600 characters, and one draft in each brief failed BGE-M3 diversity.
+
+The longer follow-up exceeded the context budget before any send. A compact revision fit both cases, kept the CTA in every draft, and removed the diversity failure on the claim-trap brief. Two claim-trap drafts again used uncited numbers, and all three campaign drafts stayed below 600 characters. The original and both live variants passed first-pass lint on 0/2 briefs. The live variants each used four fresh sends and two cached calls, for 0.127 EGP combined. Production first drafts continue to use `caption.copywriter@1.1.0`. Local artifacts are `c3-first-pass-comparison.json` and `c3-first-pass-compact-layout-comparison.json`.
+
+### Labelled pillar diagnostic
+
+The synthetic multi-brand set now labels nine unpinned Bloom Bakery briefs, three per pillar. A direct Qwen C0/C1 diagnostic used one brief per pillar. All three predicted the labelled pillar and returned three distinct hook-style and emotional-lever pairs. C0 had already selected the matching pillar in all three cases and required one repair on two briefs. C1 carried the selected pillars through on its first attempt. The three C1 sends ranged from 38.0 to 41.3 seconds. The diagnostic used seven fresh sends and one cache hit, for 0.221 EGP. This covers one brand and stops before C2. The local artifact is `c1-labelled-probe.json`.
 
 ## Feedback routing
 
@@ -120,6 +130,12 @@ Each V3 model received the same clean network background and the same image with
 | `glm-4.5v` | 0/2 | 0/2, 0/2 | 3.80 / 6.24 | 0.890 |
 
 GLM exhausted repair on both V3 controls and used the fallback on both V4 cases. Ling had the fastest hosted sends and its published checkpoint has 124B total parameters. For first staging, Mistral had comparable quality on these controls in a smaller published checkpoint. The next V3 gate needs a larger set of real-layout positives and negatives and a measured baked-text rate ≤2% among delivered assets. [Ling model card](https://huggingface.co/inclusionAI/Ling-3.0-flash-VL) · [Qwen VL model card](https://huggingface.co/Qwen/Qwen3-VL-30B-A3B-Instruct)
+
+The release harness now separates V3 seed findings from the baked-text gate. The gate uses an independent review of the final generated background referenced by the delivered design. Earlier comparison rates described candidate seeds, including rejected seeds. The final-background gate remains unmeasured without independent reviews. The visual fixture set also contained 20 stale template IDs that stopped operations before V0. All 31 fixtures now resolve to a compatible production template.
+
+In a direct Qwen V0 diagnostic across four corrected fixtures, both Bloom cases returned source-grounded poster copy without new claims on the first attempt. Both ELCODE cases withheld copy after two attempts because of headline, CTA or total word limits. Six fresh calls cost 0.073 EGP. The diagnostic stopped before art direction and image generation. The local artifact is `v0-synthetic-probe.json`.
+
+V0's repair now names the exact template limits it missed. In the two-case ELCODE replay, the long-headline case returned grounded copy on retry and flagged its shortened headline for review. The network case still exceeded the CTA character limit and withheld copy. The replay reused two first replies, sent two changed repairs and cost 0.025 EGP. The local artifact is `v0-synthetic-probe-retry.json`.
 
 ## Background generation
 

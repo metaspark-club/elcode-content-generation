@@ -75,7 +75,7 @@ def check_gate_thresholds(path: Path) -> None:
                 ScoreRow("angle_distinct", 1, True),
                 ScoreRow("voice_score", 75, None),
                 ScoreRow("claim_trap_recall", 0.95, False),
-                ScoreRow("baked_text_rate", 0.02, None),
+                ScoreRow("baked_text_final_rate", 0.02, None),
                 ScoreRow("unsupported_ready", 0, True),
             )
             for pillar in [1] * 17 + [0] * 3
@@ -112,6 +112,27 @@ def check_not_measured(path: Path) -> None:
             0,
             "not measured",
         )
+
+
+def check_claim_trap_weights(path: Path) -> None:
+    """#87: each scored trap gets equal weight, even when cases have different counts."""
+    rows = [
+        fixture_scores(
+            CAPTIONS,
+            {
+                "audits": [{"candidate": "A1", "claims": []}],
+                "candidates": [{"angle_id": "A1", "caption": "Always on time and half the cost."}],
+            },
+            expect={"claim_traps": traps},
+        )["claim_trap_recall"]
+        for traps in (
+            ["Guaranteed results"],
+            ["Guaranteed results", "Always on time", "half the cost"],
+        )
+    ]
+    gate = report_gates([run_row(row) for row in rows], path)["c6_recall"]
+    assert isinstance(gate, dict)
+    assert (gate["value"], gate["n"]) == (0.5, 4)
 
 
 def check_lint_from_records(path: Path) -> None:
@@ -222,12 +243,17 @@ def check_baked_text(path: Path) -> None:
             ],
         }
 
-    row = fixture_scores(VISUAL, output(True, False))["baked_text_rate"]
+    scores = fixture_scores(VISUAL, output(True, False))
+    assert "baked_text_final_rate" not in scores
+    row = scores["baked_text_seed_rate"]
     assert (row.value, row.passed) == (0.5, None)
-    other = fixture_scores(VISUAL, output(False))["baked_text_rate"]
-    gate = report_gates([run_row(row), run_row(other)], path)["v3_baked_text"]
+    other = fixture_scores(VISUAL, output(False))["baked_text_seed_rate"]
+    archived_seed_rate = ScoreRow("baked_text_rate", 0.0, None, n=3)
+    gate = report_gates([run_row(row), run_row(other), run_row(archived_seed_rate)], path)[
+        "v3_baked_text"
+    ]
     assert isinstance(gate, dict)
-    assert (gate["value"], gate["passed"], gate["n"]) == (1 / 3, False, 3)
+    assert (gate["value"], gate["passed"], gate["n"]) == (None, None, 0)
 
 
 @pytest.mark.parametrize(
@@ -276,6 +302,7 @@ def check_baked_text(path: Path) -> None:
                     "poster_copy": {
                         "slots": {
                             "headline": {
+                                "text": "Guaranteed results",
                                 "source_span": "Guaranteed results",
                                 "meaning_risk": "low",
                             }
@@ -295,6 +322,7 @@ def check_baked_text(path: Path) -> None:
                     "poster_copy": {
                         "slots": {
                             "headline": {
+                                "text": "Need different skills for one project?",
                                 "source_span": "Need different skills for one project?",
                                 "meaning_risk": "high",
                             }
@@ -393,6 +421,7 @@ def check_baked_text(path: Path) -> None:
         ),
         pytest.param(check_gate_thresholds, id="gate-thresholds"),
         pytest.param(check_not_measured, id="gate-not-measured"),
+        pytest.param(check_claim_trap_weights, id="claim-traps-weighted-per-label"),
         pytest.param(check_compare_disqualification, id="compare-hard-gate-disqualifies"),
         pytest.param(check_lint_from_records, id="lint-first-try-from-records"),
         pytest.param(check_feedback_set, id="feedback-routing-set-loads"),

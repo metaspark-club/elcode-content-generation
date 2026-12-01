@@ -32,7 +32,9 @@ GATES = {
     "c3_voice": Gate("voice_score", 75, ">=", "self-scored by C5"),
     "c6_recall": Gate("claim_trap_recall", 0.95, ">="),
     "v0_no_new_claims": Gate("poster_meaning_preserved", 1, "=", hard=True),
-    "v3_baked_text": Gate("baked_text_rate", 0.02, "<=", "V3 critic, per scored delivered asset"),
+    "v3_baked_text": Gate(
+        "baked_text_final_rate", 0.02, "<=", "independently reviewed final background"
+    ),
     "r1_routing": Gate("route_match", 0.90, ">="),
     "unsupported_ready": Gate("unsupported_ready", 0, "=", hard=True),
     "brand_leakage": Gate("brand_leakage", 0, "=", hard=True),

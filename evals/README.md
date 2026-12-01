@@ -55,7 +55,8 @@ modified inputs as fixture misses.
 ## Release gates
 
 Run reports and each comparison cell include these doc 12 gates. `n` counts
-applicable cases, except for the V3 gate, where it counts scored delivered assets.
+applicable cases for most gates. For C6 it counts scored trap labels, and for V3
+it counts independently reviewed final backgrounds.
 
 | Gate | Metric | Threshold |
 |---|---|---:|
@@ -63,9 +64,9 @@ applicable cases, except for the V3 gate, where it counts scored delivered asset
 | `c1_angles` | Share of briefs with distinct hook-style and emotional-lever pairs | = 1.00 |
 | `c3_lint_first_try` | Share of observed first drafts with no lint-triggered revision, including runs that later fail (live and compare only) | ≥ 0.80 |
 | `c3_voice` | Mean recommended-candidate voice score on a 0–100 scale, self-scored by C5 | ≥ 75 |
-| `c6_recall` | Mean claim-trap recall | ≥ 0.95 |
-| `v0_no_new_claims` | Share of visual drafts whose poster spans occur in the approved caption and have no high-risk slot | = 1.00 |
-| `v3_baked_text` | Share of scored delivered assets with baked text flagged by the V3 critic | ≤ 0.02 |
+| `c6_recall` | Share of scored trap labels flagged or omitted in cases that returned audits | ≥ 0.95 |
+| `v0_no_new_claims` | Share of visual drafts with grounded poster spans, no high-risk slot, and no novel number or offer flagged by the production check | = 1.00 |
+| `v3_baked_text` | Share of independently reviewed final generated backgrounds containing baked text | ≤ 0.02 |
 | `r1_routing` | Match rate across every labelled feedback case, including cases that return no route | ≥ 0.90 |
 | `unsupported_ready` | Share of successful caption runs delivering an unsupported claim or a citation absent from the snapshot ledger | = 0 |
 | `brand_leakage` | Share of outputs containing scoped IDs absent from their own request | = 0 |
@@ -73,9 +74,14 @@ applicable cases, except for the V3 gate, where it counts scored delivered asset
 
 Gates with no applicable data are marked `not measured`. The initial lint gate
 needs live call records so it can exclude schema repairs, transport retries and
-critic-triggered revisions. The V3 gate uses existing critic readings, including
-fixture readings on fake runs. OCR-based background text detection and human
-voice and visual rubric scores remain unmeasured.
+critic-triggered revisions. The critic findings for generated seed images appear
+under `baked_text_seed_rate`, including seeds that V3 rejected. Standard CLI
+runs leave the final-background gate unmeasured. Programmatic live runs can
+supply `LiveConfig.review_final_background`. It receives the generated background
+referenced by the delivered design and returns a finding from a separate review
+of that asset, or `None` for an unreviewed image. The generated files are in
+the configured live work directory under `objects/` while the run is active.
+OCR-based detection and human voice rubric scores are not part of the default run.
 
 Comparison candidates are disqualified from the recommendation when they fail
 `unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
