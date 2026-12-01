@@ -1,7 +1,7 @@
 """Text and vision model interfaces (decisions #9 and #33)."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, Protocol
 
@@ -23,6 +23,8 @@ class Usage:
     prompt_tokens: int
     completion_tokens: int
     cost: float | None = None
+    prompt_tokens_reported: bool = field(default=True, compare=False)
+    completion_tokens_reported: bool = field(default=True, compare=False)
 
 
 @dataclass(frozen=True, slots=True)

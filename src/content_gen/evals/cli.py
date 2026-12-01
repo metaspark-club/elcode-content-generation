@@ -89,6 +89,27 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
     return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
 
 
+def _copywriter(args: argparse.Namespace, started_at: datetime) -> int:
+    from content_gen.evals.compare import Budget
+    from content_gen.evals.copywriter import run_copywriter
+
+    require_live_key(os.environ)
+    path = run_copywriter(
+        args.set,
+        case_ids=args.case,
+        model_names=[name.strip() for name in args.models.split(",")],
+        matrix_path=args.matrix,
+        env=os.environ,
+        budget=Budget(max_requests=args.max_requests, max_cost=args.max_cost),
+        cache_dir=None if args.no_cache else _CACHE_DIR,
+        approved_external_data=args.approved_external_data,
+        started_at=started_at,
+        runs_dir=args.runs_dir,
+    )
+    print(path)
+    return 0
+
+
 def _error_message(error: BaseException) -> str:
     cause = (
         error.__cause__
@@ -133,11 +154,29 @@ def main(argv: Sequence[str] | None = None) -> int:
     compare.add_argument("--max-requests", type=int, default=500)
     compare.add_argument("--no-cache", action="store_true")
     compare.add_argument("--runs-dir", type=Path, default=_DEFAULT_RUNS)
+    copywriter = commands.add_parser(
+        "copywriter", help="Compare one C3 call with three in parallel"
+    )
+    copywriter.add_argument("set")
+    copywriter.add_argument("--matrix", type=Path, required=True)
+    copywriter.add_argument(
+        "--models", required=True, help="One to three comma-separated C3 candidates"
+    )
+    copywriter.add_argument(
+        "--case", action="append", default=[], help="Select a case ID, repeatable"
+    )
+    copywriter.add_argument("--max-cost", type=float, required=True, help="Known spend cap in EGP")
+    copywriter.add_argument("--max-requests", type=int, required=True)
+    copywriter.add_argument("--approved-external-data", action="store_true")
+    copywriter.add_argument("--no-cache", action="store_true")
+    copywriter.add_argument("--runs-dir", type=Path)
     args = parser.parse_args(argv)
     try:
         started_at = datetime.now(UTC)
         if args.command == "compare":
             return _compare(args, started_at)
+        if args.command == "copywriter":
+            return _copywriter(args, started_at)
         return _run(args, started_at)
     except (ValueError, OSError, httpx.HTTPError, ModelRegistryError, PromptRegistryError) as exc:
         print(f"evals: {_error_message(exc)}", file=sys.stderr)

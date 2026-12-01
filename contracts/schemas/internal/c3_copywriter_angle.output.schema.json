@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c3_copywriter_angle.output.schema.json",
+  "title": "C3 experimental single-angle model output",
+  "description": "INTERNAL — #92 evaluates one independently drafted angle per copywriter call. Fact IDs are display aliases until code maps them.",
+  "type": "object",
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "items": {"$ref": "../operations/generate_captions.result.schema.json#/$defs/candidate"},
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "warnings": {
+      "type": "array",
+      "items": {"$ref": "../common/defs.schema.json#/$defs/warning"}
+    },
+    "needs_input": {
+      "type": "array",
+      "items": {"$ref": "../common/defs.schema.json#/$defs/needs_input_item"}
+    }
+  },
+  "required": ["candidates", "warnings", "needs_input"],
+  "additionalProperties": false
+}

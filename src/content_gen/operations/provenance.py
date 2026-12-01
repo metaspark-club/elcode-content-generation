@@ -279,8 +279,8 @@ def _record_usage(row: LlmCallRecord, response: ModelResponse) -> LlmCallRecord:
     return replace(
         row,
         latency_ms=response.latency_ms,
-        input_tokens=usage.prompt_tokens,
-        output_tokens=usage.completion_tokens,
+        input_tokens=usage.prompt_tokens if usage.prompt_tokens_reported else None,
+        output_tokens=usage.completion_tokens if usage.completion_tokens_reported else None,
         params={
             **row.params,
             **({"cost": usage.cost} if usage.cost is not None else {}),

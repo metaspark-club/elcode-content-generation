@@ -248,13 +248,10 @@ class _CaptionGraph:
         return {"draft": result, "revision": None}
 
     def _lint_context(self, state: CaptionState) -> LintContext:
-        return LintContext(
-            fields=mapping(self.snapshot.get("fields")),
+        return LintContext.from_snapshot(
+            self.snapshot,
             platform=self._platform(state),
             cta_required=state["plan"].brief["cta_id"] is not None,
-            recent_first_lines=[
-                str(post["first_line"]) for post in records(self.snapshot.get("recent_posts"))
-            ],
             fact_ids=frozenset(state["draft"].fact_aliases.values()),
             prices=state["prices"],
         )

@@ -217,9 +217,15 @@ class _ChatAdapter(_OpenAIHTTP):
             model_name=response.model or call.model_name,
             latency_ms=int((monotonic() - start) * 1000),
             finish_reason=choice.finish_reason or "unknown",
-            usage=Usage(usage.prompt_tokens, usage.completion_tokens, usage.cost)
-            if usage is not None
-            else Usage(0, 0),
+            usage=Usage(
+                usage.prompt_tokens if usage is not None else 0,
+                usage.completion_tokens if usage is not None else 0,
+                usage.cost if usage is not None else None,
+                prompt_tokens_reported=usage is not None
+                and "prompt_tokens" in usage.model_fields_set,
+                completion_tokens_reported=usage is not None
+                and "completion_tokens" in usage.model_fields_set,
+            ),
         )
 
 
