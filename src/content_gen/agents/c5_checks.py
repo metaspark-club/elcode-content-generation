@@ -1,74 +1,73 @@
-"""Ground C5 rubric evidence and enforce the deterministic voice vetoes (#62)."""
+"""Ground C5 rubric evidence and enforce the deterministic voice vetoes (#62, #91)."""
 
+import re
 from collections.abc import Mapping
-from typing import Annotated
-
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from itertools import batched
 
 from content_gen.agents.c4_checks import comparison_copy
-from content_gen.contracts.boundary import ContractViolation, contract_registry, validate_payload
-from content_gen.contracts.generated.operations.generate_captions_result_schema import VoiceScore
+from content_gen.contracts.boundary import contract_registry, validate_payload
+from content_gen.contracts.generated.internal.c5_voice_critic_output_schema import (
+    C5VoiceCriticModelOutput,
+)
 from content_gen.prompts.blocks.core import Context, mapping, records, strings
 from content_gen.prompts.semantic import banned_items
+from content_gen.prompts.untrusted import has_hidden_chars
 
-EVIDENCE_QUOTE_ERROR = (
-    "Every score dimension must quote exact words from its own candidate caption."
-)
-
-
-class VoiceCritique(BaseModel):
-    """Typed access to the contract-validated model response."""
-
-    model_config = ConfigDict(extra="forbid")
-    scores: Annotated[list[VoiceScore], Field(min_length=1, max_length=3)]
+_MODEL_SCHEMA_ID = "https://elcode.dev/contracts/content/0.1.0/internal/c5_voice_critic_evidence.output.schema.json"
+_VOICE_SCORE_SCHEMA = "schemas/internal/c5_voice_critic.output.schema.json"
+EVIDENCE_ID_ERROR = "Choose a listed evidence ID from the candidate's own caption."
 
 
-def voice_score_schema() -> dict[str, object]:
-    """Use the wire contract for decoding, including optional, non-null tone deltas."""
-    internal = (
-        contract_registry()
-        .resolver(
-            "https://elcode.dev/contracts/content/0.1.0/internal/c5_voice_critic.output.schema.json"
-        )
-        .lookup("")
-    )
-    schema = {key: value for key, value in mapping(internal.contents).items() if key != "$id"}
-    scores = mapping(mapping(schema["properties"])["scores"])
-    voice_score = internal.resolver.lookup(str(mapping(scores["items"])["$ref"]))
-    score = mapping(voice_score.contents)
-    fields = mapping(score["properties"])
-    candidate = voice_score.resolver.lookup(str(mapping(fields["candidate"])["$ref"]))
-    item = {**score, "properties": {**fields, "candidate": candidate.contents}}
-    return {**schema, "properties": {"scores": {**scores, "items": item}}}
+class VoiceEvidenceError(ValueError):
+    """The model's scores could not be grounded in the current caption set."""
 
 
-def score_errors(
-    value: dict[str, object], schema: str, captions: Mapping[str, str], ctx: Context
-) -> list[str]:
-    try:
-        validate_payload(schema, value)
-        scores = VoiceCritique.model_validate(value, strict=True).scores
-    except (ContractViolation, ValidationError) as exc:
-        return [str(exc)]
-    if len(scores) != len(captions) or {s.candidate for s in scores} != captions.keys():
-        return ["Return exactly one score per candidate angle."]
-    errors: list[str] = []
-    invalid_evidence = False
+def model_score_schema() -> dict[str, object]:
+    """Return the self-contained internal schema for model-side decoding."""
+    document = contract_registry().resolver().lookup(_MODEL_SCHEMA_ID).contents
+    return {key: value for key, value in mapping(document).items() if key != "$id"}
+
+
+def evidence_spans(angle: str, caption: str) -> dict[str, str]:
+    """Cover the caption with ordered excerpts of up to twelve words."""
+    return {
+        f"{angle}-E{index}": caption[words[0].start() : words[-1].end()]
+        for index, words in enumerate(batched(re.finditer(r"\S+", caption), 12), 1)
+    }
+
+
+def ground_scores(
+    value: Mapping[str, object], evidence: Mapping[str, Mapping[str, str]], ctx: Context
+) -> list[dict[str, object]]:
+    """Resolve a shape-checked model result and validate the existing score contract."""
+    scores = records(value["scores"])
+    if len(scores) != len(evidence) or {score["candidate"] for score in scores} != evidence.keys():
+        raise VoiceEvidenceError("Return exactly one score per candidate angle.")
+
+    grounded: list[dict[str, object]] = []
+    for raw_score in scores:
+        choices = evidence[str(raw_score["candidate"])]
+        dimensions: dict[str, dict[str, object]] = {}
+        for name, raw_dimension in mapping(raw_score["dimensions"]).items():
+            dimension = dict(mapping(raw_dimension))
+            excerpt = choices.get(str(dimension.pop("evidence_id")))
+            if excerpt is None or has_hidden_chars(excerpt):
+                raise VoiceEvidenceError(EVIDENCE_ID_ERROR)
+            dimensions[name] = {**dimension, "evidence": excerpt}
+        grounded.append({**raw_score, "dimensions": dimensions})
+
+    payload = {"scores": grounded}
+    validate_payload(_VOICE_SCORE_SCHEMA, payload)
+    checked = C5VoiceCriticModelOutput.model_validate(payload, strict=True)
     dials = mapping(ctx.get("s5.tone.dials"))
-    for score in scores:
-        angle = score.candidate
-        caption = " ".join(captions[angle].split())
-        for name, dimension in score.dimensions.model_dump().items():
-            if " ".join(dimension["evidence"].split()) not in caption:
-                invalid_evidence = True
-                errors.append(f"{angle}: {name} evidence must quote this caption verbatim.")
+    for score in checked.scores:
         if score.dimensions.tone_dials.off_by.model_fields_set - dials.keys():
-            errors.append(f"{angle}: off_by names a dial without a brand target.")
+            raise VoiceEvidenceError(
+                f"{score.candidate}: off_by names a dial without a brand target."
+            )
         if any(not reason.root.strip() for reason in score.hard_fail):
-            errors.append(f"{angle}: hard_fail reasons cannot be blank.")
-    if invalid_evidence:
-        errors.append(EVIDENCE_QUOTE_ERROR)
-    return errors
+            raise VoiceEvidenceError(f"{score.candidate}: hard_fail reasons cannot be blank.")
+    return grounded
 
 
 def code_hard_fails(caption: str, ctx: Context) -> list[tuple[str, str]]:
