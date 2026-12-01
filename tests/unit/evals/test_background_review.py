@@ -11,7 +11,7 @@ from content_gen.adapters.real.local_object_store import LocalObjectStore
 from content_gen.evals.background_review import BackgroundExport
 from content_gen.evals.cli import main
 from content_gen.evals.scorers import CaseResult, final_generated_background
-from content_gen.evals.sets import FIXTURES, JSON_OBJECT, EvalCase
+from content_gen.evals.sets import FIXTURES, JSON_OBJECT, ROOT, EvalCase
 
 
 @pytest.mark.parametrize(
@@ -19,6 +19,7 @@ from content_gen.evals.sets import FIXTURES, JSON_OBJECT, EvalCase
     [
         ("missing", 1),
         ("clean", 0),
+        ("clean-shared-store", 0),
         ("baked-text", 1),
         ("tampered", 2),
         ("stale-label", 2),
@@ -42,10 +43,11 @@ def test_final_background_bundle(
     final = final_generated_background(case, result)
     assert final is not None
     local = tmp_path / "live"
+    shared = tmp_path / "worker-mount" if scenario == "clean-shared-store" else None
     data = b"unchanged final image bytes"
-    asyncio.run(LocalObjectStore(local / "objects").put(final.s3_key, data, "image/png"))
+    asyncio.run(LocalObjectStore(shared or local / "objects").put(final.s3_key, data, "image/png"))
     directory = tmp_path / "review"
-    bundle = BackgroundExport(directory, local)
+    bundle = BackgroundExport(directory, local, objects_dir=shared)
     bundle.capture(case.id, final)
     bundle.finish(set_name="visual", started_at=datetime(2026, 12, 1, tzinfo=UTC), cases=2)
     path = directory / f"{final.asset_id}.png"
@@ -76,7 +78,7 @@ def test_final_background_bundle(
         assert (gate["passed"], gate["n"]) == (None, 0)
     else:
         assert report["missing_labels"] == []
-        assert (gate["passed"], gate["n"]) == (scenario == "clean", 1)
+        assert (gate["passed"], gate["n"]) == (scenario.startswith("clean"), 1)
 
 
 def test_fake_run_cannot_export_backgrounds(tmp_path: Path) -> None:
@@ -84,3 +86,24 @@ def test_fake_run_cannot_export_backgrounds(tmp_path: Path) -> None:
     directory = tmp_path / "review"
     assert main(["run", "smoke", "--background-review-dir", str(directory)]) == 2
     assert not directory.exists()
+
+
+def test_custom_background_export_requires_private_destination(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#85 / #161: private image export destinations are checked before model setup."""
+    args = [
+        "run",
+        str(tmp_path / "custom.jsonl"),
+        "--backend",
+        "live",
+        "--approved-external-data",
+        "--runs-dir",
+        str(tmp_path / "results"),
+        "--image-matrix",
+        str(tmp_path / "unused.toml"),
+        "--background-review-dir",
+        str(ROOT / "docs" / "private-background-export"),
+    ]
+    assert main(args) == 2
+    assert "under evals/private or outside Git" in capsys.readouterr().err

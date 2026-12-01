@@ -183,7 +183,8 @@ timeout_s = 60.0
 
 Parity runs use the worker's generate, poll and upscale API. The report is marked
 `parity` and records the configuration fingerprint without endpoints or keys.
-Previous reports are compared only for the same profile and selected case IDs.
+Previous reports are compared only for the same profile and selected requests.
+The command exits with status 1 when a selected case or a measured gate fails.
 Run this against the actual deployed checkpoints to measure production parity.
 
 ## Copywriter call layout (#92)
