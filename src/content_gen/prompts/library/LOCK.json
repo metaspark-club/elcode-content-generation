@@ -10,6 +10,7 @@
   "caption.intent_parser@1.0.0": "ae8766e033fc354467a5601715fcb5678f5885979b168c01294d0eb08dfe87b7",
   "caption.strategist@1.0.0": "7b230e86a233019163abcda17127a5174634f659d9caa45229d7bd385691fdef",
   "caption.voice_critic@1.0.0": "bbd1182b69cf508fbcef6d39372d7a0305c0073eb90d769df0610b065070d190",
+  "caption.voice_critic@1.1.0": "891609c3347327133e6badc2f0b4d98c4fdcfbada93f6200a29b9ee998f5d9c0",
   "revision.feedback_interpreter@1.0.0": "1ad14298ee2b745cd1bf587dd93fb2b28f4c412947ce1363ff9c4765cf4ced42",
   "visual.alt_text_writer@1.0.0": "34b587b75f4afae46537d7b055332c64b0e1d01254bf58faeafd01c22ded5eed",
   "visual.art_director@1.0.0": "270e3ec600b12dd5ef88d1b27a7b6f45d33ca249f11a7074b35463d3f1113aad",

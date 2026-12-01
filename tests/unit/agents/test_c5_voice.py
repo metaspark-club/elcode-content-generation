@@ -161,3 +161,10 @@ def test_critique_voice(case: str) -> None:
             "A2": ["A2: Shorten the opening."],
             "A3": ["A3: Use we, not I."],
         }
+        if case == "valid":
+            # Live C5 copied raw paragraph breaks into JSON. The quote source is one line.
+            messages = invocations[0].calls[0].messages
+            actual = messages[-1].content.partition('<untrusted_document id="A1">')[2]
+            evidence = actual.partition("</untrusted_document>")[0].strip()
+            assert evidence == " ".join(candidates[0]["caption"].split())
+            assert "<original_formatting>" in messages[-1].content

@@ -65,16 +65,21 @@ async def critique_voice(
         "angles": [filtered(angle.name) for angle in plan.angles],
     }
     documents = [
-        wrap_untrusted("document", f"{c.hook} | {c.caption} | {c.cta}", attrs={"id": c.angle_id})
+        wrap_untrusted("document", " ".join(c.caption.split()), attrs={"id": c.angle_id})
         for c in captions.candidates
     ]
-    prompt = prompts.resolve("caption.voice_critic@1.0.0")
+    formatting = "\n".join(
+        f"{len(c.caption)} characters and {c.caption.count('\n')} line breaks"
+        for c in captions.candidates
+    )
+    prompt = prompts.resolve("caption.voice_critic@1.1.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
         .format(
             brief=wrap_untrusted("note", json.dumps(projection, ensure_ascii=False)),
             candidates="\n".join(documents),
+            formatting=formatting,
         )
     )
     task += "\nIf no golden anchors are supplied, judge voice using the dials and traits only."
