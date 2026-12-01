@@ -48,6 +48,10 @@ _LISTS = (
     ("objective_id", "objectives", "s4.objectives", "statement"),
     ("cta_id", "ctas", "s4.ctas", "wording"),
 )
+SELECTION_SCOPE_ERROR = (
+    "The campaign, pillar, audience, and platform must be compatible. "
+    "Use null for the campaign unless the request names it."
+)
 
 
 @dataclass(frozen=True)
@@ -126,8 +130,12 @@ class Options:
         errors: list[str] = []
         for field, allowed in self._scope(intent).items():
             value = intent.get(field)
-            if value is not None:
-                errors.extend(unknown_ids([str(value)], allowed, label=field))
+            if value is None or str(value) in allowed:
+                continue
+            errors.extend(unknown_ids([str(value)], allowed, label=field))
+            unscoped = self.platforms if field == "platform" else self.labels[field]
+            if str(value) in unscoped and SELECTION_SCOPE_ERROR not in errors:
+                errors.append(SELECTION_SCOPE_ERROR)
         for row in records(intent.get("ambiguities")):
             field = str(row.get("field")).casefold()
             if field in ("segment", "audience"):

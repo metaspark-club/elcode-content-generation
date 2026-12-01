@@ -307,6 +307,12 @@ def check_baked_text(path: Path) -> None:
         ),
         pytest.param(
             lambda path: check_score(
+                FEEDBACK, {}, "route_match", 0, False, expect={"route": {"scope": "this_post"}}
+            ),
+            id="missing-route-counts-as-miss",
+        ),
+        pytest.param(
+            lambda path: check_score(
                 CAPTIONS,
                 {
                     "candidates": [{"angle_id": "A1", "claims_used": []}],

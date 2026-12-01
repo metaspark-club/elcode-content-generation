@@ -6,8 +6,10 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
+from content_gen.agents.c5_checks import voice_score_schema
 from content_gen.agents.c5_voice import C5Result, best_effort, critique_voice
 from content_gen.agents.c7_rank import VoiceScore
 from content_gen.agents.caption_types import CaptionSet
@@ -26,6 +28,7 @@ from content_gen.prompts.structured import StructuredOutputError
     [
         "valid",
         "missing_dimension",
+        "null_dial",
         "wrong_quote",
         "absent_dial",
         "banned",
@@ -67,6 +70,8 @@ def test_critique_voice(case: str) -> None:
     first = deepcopy(scores)
     if case == "missing_dimension":
         del first[0]["dimensions"]["specificity"]
+    elif case == "null_dial":
+        first[0]["dimensions"]["tone_dials"]["off_by"]["humor"] = None
     elif case == "wrong_quote":
         first[0]["dimensions"]["hook_strength"]["evidence"] = candidates[1]["hook"]
     elif case == "absent_dial":
@@ -77,17 +82,20 @@ def test_critique_voice(case: str) -> None:
         first[1] = deepcopy(first[0])
     prompts = PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH)
     models = ModelRegistry.from_toml(Path("config/models.example.toml"))
+    invocations: list[FakeLLM] = []
 
     def run(*answers: object) -> C5Result:
+        model = FakeLLM(
+            {"caption.voice_critic": [Reply.json({"scores": answer}) for answer in answers]}
+        )
+        invocations.append(model)
         return asyncio.run(
             critique_voice(
                 captions,
                 brief,
                 snapshot,
                 platform=platform,
-                model=FakeLLM(
-                    {"caption.voice_critic": [Reply.json({"scores": answer}) for answer in answers]}
-                ),
+                model=model,
                 prompts=prompts,
                 models=models,
             )
@@ -96,8 +104,18 @@ def test_critique_voice(case: str) -> None:
     if case == "invalid_twice":
         with pytest.raises(StructuredOutputError, match="after 2 attempts"):
             run(first, first)
+    elif case == "null_dial":
+        # Live C5 regression: guided decoding used to permit what the contract rejects.
+        validator = Draft202012Validator(voice_score_schema())
+        assert not validator.is_valid({"scores": first})
+        assert validator.is_valid({"scores": scores})
+        assert run(first, scores).attempts == 2
     elif case in ("missing_dimension", "wrong_quote", "absent_dial"):
         assert run(first, scores).attempts == 2
+        if case == "wrong_quote":
+            repair = invocations[0].calls[1].messages[-1].content
+            assert "must quote exact words from its own candidate caption" in repair
+            assert candidates[1]["hook"] not in repair
     elif case in ("rounds", "passing_round"):
         scores[0]["overall"] = 69
         scores[1]["overall"] = 30

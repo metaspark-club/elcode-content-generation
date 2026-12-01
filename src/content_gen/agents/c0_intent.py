@@ -15,6 +15,7 @@ from content_gen.prompts.structured import call_structured
 from content_gen.prompts.views import compile_context
 
 from .c0_checks import (
+    SELECTION_SCOPE_ERROR,
     Options,
     intent_schema,
     intent_validator,
@@ -147,6 +148,7 @@ async def parse_intent(
         schema,
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=lambda intent: options.errors(intent, request_text),
+        safe_semantic_error=lambda error: error == SELECTION_SCOPE_ERROR,
     )
     intent = parsed.value
     has_defaults = options.apply_defaults(intent)

@@ -230,19 +230,19 @@ def baked_text_rate(case: EvalCase, result: CaseResult) -> ScoreRow | None:
 
 def route_match(case: EvalCase, result: CaseResult) -> ScoreRow | None:
     expected = case.expect.route
+    if expected is None or case.operation_type != "content.interpret_feedback":
+        return None
     routing = _get(_output(case, result, "content.interpret_feedback"), "routing")
-    if expected is None or not isinstance(routing, dict):
-        return None
+    if not isinstance(routing, dict):
+        return ScoreRow("route_match", 0, False, "No route returned for a labelled case")
     fields = expected.model_dump(exclude_none=True, exclude={"attribute"})
-    if fields.keys() - routing.keys():
-        return None
-    passed = all(routing[key] == value for key, value in fields.items())
+    passed = all(routing.get(key) == value for key, value in fields.items())
     if expected.attribute is not None:
         changes = routing.get("changes")
-        if not isinstance(changes, list):
-            return None
-        passed = passed and any(
-            _get(change, "attribute") == expected.attribute for change in changes
+        passed = (
+            passed
+            and isinstance(changes, list)
+            and any(_get(change, "attribute") == expected.attribute for change in changes)
         )
     return ScoreRow("route_match", float(passed), passed)
 

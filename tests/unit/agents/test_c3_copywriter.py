@@ -198,6 +198,10 @@ def test_write_captions(
         return
     result = asyncio.run(call)
     assert result.attempts == attempts
+    if case == "span":
+        repair = model.calls[1].messages[-1].content
+        assert "A1: cite an allowed F alias and a nonempty verbatim span." in repair
+        assert "Missing span" not in repair
     a1, a2, a3 = result.captions.candidates
     expected_ids = ["fact_elcode_002"]
     if case != "message_proof_only":

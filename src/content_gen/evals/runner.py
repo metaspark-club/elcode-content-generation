@@ -21,8 +21,9 @@ from content_gen.config import Settings
 from content_gen.evals.scorers import CaseResult, ScoreRow, score
 from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet, OperationType
 from content_gen.main import create_app
-from content_gen.operations.models import TERMINAL_STATUSES
+from content_gen.operations.models import TERMINAL_STATUSES, ErrorCode
 from content_gen.operations.provenance import InMemoryProvenanceSink, LlmCallRecord
+from content_gen.operations.serialization import STAGE_NAME
 from content_gen.operations.store import InMemoryOperationStore
 
 if TYPE_CHECKING:
@@ -84,6 +85,22 @@ def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink
 
 
 @dataclass(frozen=True)
+class CaseFailure:
+    code: str | None
+    stage: str | None
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, object]) -> CaseFailure:
+        error = payload.get("error")
+        code = error.get("code") if isinstance(error, dict) else None
+        stage = payload.get("stage")
+        return cls(
+            code if isinstance(code, str) and code in ErrorCode else None,
+            stage if isinstance(stage, str) and STAGE_NAME.fullmatch(stage) else None,
+        )
+
+
+@dataclass(frozen=True)
 class CaseRun:
     id: str
     operation_type: OperationType
@@ -91,6 +108,7 @@ class CaseRun:
     metrics: list[ScoreRow]
     passed: bool
     call_records: tuple[LlmCallRecord, ...] = ()
+    failure: CaseFailure | None = None
 
 
 def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[CaseResult, str | None]:
@@ -122,7 +140,7 @@ def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[Case
             ):
                 return CaseResult(
                     "failed",
-                    {"error": {"code": "timeout"}},
+                    {"error": {"code": "timeout"}, "stage": body.get("stage")},
                     (monotonic() - started) * 1000,
                 ), operation_id
             sleep(0.01)
@@ -190,6 +208,9 @@ def run_set(
                     metrics=rows,
                     passed=all(row.passed is not False for row in rows),
                     call_records=tuple(sink.records.get(operation_id, ())) if operation_id else (),
+                    failure=CaseFailure.from_payload(result.payload)
+                    if result.state == "failed"
+                    else None,
                 )
             )
     return runs

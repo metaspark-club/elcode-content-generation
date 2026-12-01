@@ -34,7 +34,7 @@ from content_gen.adapters.real.sovereign_image import (
 )
 from content_gen.evals.gates import GATES, GateResult, compute_gates
 from content_gen.evals.report import Aggregate, aggregate_scores
-from content_gen.evals.runner import CaseRun, LiveConfig, run_set
+from content_gen.evals.runner import CaseFailure, CaseRun, LiveConfig, run_set
 from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet
 from content_gen.operations.provenance import LlmCallRecord
 from content_gen.ports.model import (
@@ -287,11 +287,20 @@ class CellMetrics:
 
 
 @dataclass(frozen=True)
+class FailedCase:
+    id: str
+    status: str
+    failure: CaseFailure | None
+    failed_checks: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class ScoredCell:
     candidate: str
     complete: bool
     metrics: CellMetrics
     failed_hard_gates: list[str]
+    failed_cases: tuple[FailedCase, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -355,7 +364,7 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
         calls=len(calls),
         cached_calls=sum(row.params.get("cached") is True for row in calls),
         schema_valid_rate=(
-            mean(row.status == "ok" and row.schema_failures == 0 for row in finals)
+            mean(row.status == "ok" and row.schema_failures < row.attempt for row in finals)
             if finals
             else None
         ),
@@ -377,7 +386,17 @@ def _score_cell(role: Role, candidate: str, result: CellResult) -> ScoredCell:
     failed_hard_gates = [
         key for key, gate in metrics.gates.items() if GATES[key].hard and gate.passed is False
     ]
-    return ScoredCell(candidate, result.complete, metrics, failed_hard_gates)
+    failed_cases = tuple(
+        FailedCase(
+            case.id,
+            case.status,
+            case.failure,
+            tuple(row.metric for row in case.metrics if row.passed is False),
+        )
+        for case in result.cases
+        if not case.passed
+    )
+    return ScoredCell(candidate, result.complete, metrics, failed_hard_gates, failed_cases)
 
 
 def _cost_rank(cell: ScoredCell) -> tuple[float, float]:

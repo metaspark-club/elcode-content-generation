@@ -162,6 +162,9 @@ def test_c0_entry_paths(
         assert result.intent["segment_id"] == "seg_elcode_b"
     elif case == "repair scope":
         assert result.intent["pillar_id"] == "pillar_elcode_p1"
+        repair = model.calls[1].messages[-1].content
+        assert "campaign, pillar, audience, and platform must be compatible" in repair
+        assert "pillar_elcode_p2" not in repair
     elif case in ("explicit", "repair ambiguity"):
         assert all(result.intent[field] == value for field, value in EXPLICIT.items())
     if case == "defaults":

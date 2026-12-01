@@ -18,10 +18,10 @@ from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import wrap_untrusted
 from content_gen.prompts.views import compile_context
 
-from .c5_checks import VoiceCritique, code_hard_fails, score_errors
+from .c5_checks import EVIDENCE_QUOTE_ERROR, code_hard_fails, score_errors, voice_score_schema
 from .caption_types import CaptionSet
 
-_MODEL_SCHEMA = VoiceCritique.model_json_schema()
+_MODEL_SCHEMA = voice_score_schema()
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +96,7 @@ async def critique_voice(
         _MODEL_SCHEMA,
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=lambda value: score_errors(value, "schemas/" + prompt.output_schema, texts, ctx),
+        safe_semantic_error=lambda error: error == EVIDENCE_QUOTE_ERROR,
     )
     by_angle = {str(s["candidate"]): s for s in records(output.value["scores"])}
     scores: list[dict[str, object]] = []

@@ -164,8 +164,13 @@ def render_markdown(report: Report) -> str:
             + (f" [{row.note}]" if row.note else "")
             for row in case.metrics
         )
+        status = case.status
+        if case.failure is not None:
+            code, stage = case.failure.code, case.failure.stage
+            status += f" ({code})" if code else ""
+            status += f" at {stage}" if stage else ""
         lines.append(
-            f"| {_cell(case.id)} | {_cell(case.status)} | {'PASS' if case.passed else 'FAIL'} | "
+            f"| {_cell(case.id)} | {_cell(status)} | {'PASS' if case.passed else 'FAIL'} | "
             f"{_cell(metrics)} |"
         )
     lines.extend(["", "## Release gates (doc 12)", "", *_gate_table(report.gates), ""])
@@ -327,6 +332,22 @@ def render_comparison(report: Comparison) -> str:
             if cell is not role.baseline and cell.failed_hard_gates:
                 failures = ", ".join(cell.failed_hard_gates)
                 lines.extend(["", f"Candidate disqualified by failed hard gates ({failures})."])
+            if cell.failed_cases:
+                lines.extend(
+                    [
+                        "",
+                        "| Failed case | Status | Error code | Stage | Failed checks |",
+                        "| --- | --- | --- | --- | --- |",
+                    ]
+                )
+                for case in cell.failed_cases:
+                    code = case.failure.code if case.failure else None
+                    stage = case.failure.stage if case.failure else None
+                    checks = ", ".join(case.failed_checks)
+                    lines.append(
+                        f"| {_cell(case.id)} | {_cell(case.status)} | {code or '—'} | "
+                        f"{stage or '—'} | {_cell(checks) or '—'} |"
+                    )
     lines.append("")
     lines.extend(f"- {gate} (not measured)" for gate in UNMEASURED_GATES)
     return "\n".join(lines) + "\n"

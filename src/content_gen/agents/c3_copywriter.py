@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
-from content_gen.agents.c3_checks import caption_errors, map_captions
+from content_gen.agents.c3_checks import caption_errors, map_captions, safe_caption_error
 from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import ContractViolation, validate_payload
@@ -263,6 +263,7 @@ async def write_captions(
         _MODEL_SCHEMA,
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=semantic,
+        safe_semantic_error=safe_caption_error,
     )
     captions = map_captions(result.value, facts, ctas, allowed)
     return C3Result(captions, captions.warnings, captions.needs_input, result.attempts, facts)
