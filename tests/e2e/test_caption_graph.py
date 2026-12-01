@@ -268,6 +268,10 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
             "A2"
             in user.partition("<revision_instructions>")[2].partition("</revision_instructions>")[0]
         )
+        draft = user.partition("<draft_to_revise>")[2].partition("</draft_to_revise>")[0]
+        assert '<untrusted_document id="A2">' in draft
+        assert "unmatched synergy" in draft.casefold()
+        assert "<previous_candidates>" not in user
         assert "unmatched synergy" not in candidates["A2"].casefold()
     elif row.name == "voice-low":
         assert {score["overall"] for score in cast(list[dict[str, int]], output["scores"])} == {69}

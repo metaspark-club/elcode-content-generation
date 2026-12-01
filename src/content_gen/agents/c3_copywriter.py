@@ -28,7 +28,7 @@ from content_gen.prompts.blocks.prices import render_prices
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import neutralize, wrap_untrusted
-from content_gen.prompts.views import compile_context
+from content_gen.prompts.views import CompiledContext, ContextBudgetError, compile_context
 
 _MODEL_SCHEMA = C3CopywriterModelOutput.model_json_schema()
 
@@ -171,6 +171,7 @@ async def write_captions(
     models: ModelRegistry,
     revision_instructions: str | None = None,
     previous: Sequence[CaptionCandidate] | CaptionSet | None = None,
+    draft_to_revise: Sequence[CaptionCandidate] | None = None,
     user_request: str | None = None,
     prices: Sequence[BriefPrice] = (),
 ) -> C3Result:
@@ -200,11 +201,23 @@ async def write_captions(
     ctx = Context(inp)
     if not any(row.get("id") == plan.objective_id for row in records(ctx.get("s4.objectives"))):
         raise ValueError("Unknown objective_id in snapshot")
-    prompt = prompts.resolve("caption.copywriter@1.1.0")
+    prompt = prompts.resolve(
+        "caption.copywriter@1.2.0" if draft_to_revise is not None else "caption.copywriter@1.1.0"
+    )
     template = prompt.user_template.rstrip().removesuffix("\nReturn JSON only.")
     # Preserve existing direct C3 callers that pass a complete draft.
     prior_candidates = previous.candidates if isinstance(previous, CaptionSet) else previous
     revision = _revision(ctx, revision_instructions, prior_candidates)
+    draft_rows = [
+        wrap_untrusted("document", candidate.caption, attrs={"id": candidate.angle_id})
+        for candidate in draft_to_revise or ()
+        if not _blocked(ctx, candidate.caption)
+    ]
+    draft = (
+        "<draft_to_revise>\n" + "\n".join(draft_rows) + "\n</draft_to_revise>\n"
+        if draft_rows
+        else ""
+    )
     assets = {
         str(item["asset_id"])
         for group in ("photos", "logos")
@@ -231,15 +244,29 @@ async def write_captions(
             brief=projection,
             brief_prices=price_block,
             selected_evidence="\n".join(lines),
-            revision_block=revision,
+            revision_block=revision + draft,
         ), allowed
 
     # Budget the maximal projection. Rendering can remove options, so rebuild the
     # (never larger) task and citation allowlists from actual option rows only.
-    maximal_task, _ = task(ctx.allocations)
-    context = compile_context(
-        "C3", inp, system_text=prompt.system_text, task=maximal_task, output_schema=_MODEL_SCHEMA
-    )
+    def compile_draft() -> CompiledContext:
+        maximal_task, _ = task(ctx.allocations)
+        return compile_context(
+            "C3",
+            inp,
+            system_text=prompt.system_text,
+            task=maximal_task,
+            output_schema=_MODEL_SCHEMA,
+        )
+
+    try:
+        context = compile_draft()
+    except ContextBudgetError:
+        if not draft:
+            raise
+        # Keep correction instructions and the original context on oversized drafts.
+        draft = ""
+        context = compile_draft()
     blocks = {**context.blocks, "user_request": context.user_request}
     facts, positioning = _options(blocks["fact_ledger"]), _options(blocks["positioning"])
     ctas = {key: value for key, value in positioning.items() if key.startswith("CTA")}

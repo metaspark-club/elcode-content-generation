@@ -51,17 +51,23 @@ class GateResult:
 
 
 def _lint_first_try(case: CaseRun) -> ScoreRow | None:
-    if case.operation_type != "content.generate_captions" or case.status != "succeeded":
+    if case.operation_type != "content.generate_captions":
         return None
+    reached_critics = case.status == "succeeded" or (
+        case.failure is not None and case.failure.stage in ("critics", "rank")
+    )
     drafts = 0
     for call in case.call_records:
         # The first critic marks the end of the initial C3/C4 loop. A fresh C3
         # logical call before it is a lint revision, regardless of send retries.
         if call.agent in ("C5", "C6"):
+            reached_critics = True
             break
         if call.agent == "C3" and (call.attempt, call.transport_attempt) == (1, 1):
             drafts += 1
-    if not drafts:
+    # A first C3 failure alone tells us nothing about C4. A second draft before
+    # the critics proves a lint revision even if the second draft fails at C3.
+    if not drafts or (drafts == 1 and not reached_critics):
         return None
     return ScoreRow("c3_lint_first_try", float(drafts == 1), None)
 

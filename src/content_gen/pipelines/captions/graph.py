@@ -227,7 +227,7 @@ class _CaptionGraph:
     async def copywriter(self, state: CaptionState) -> CaptionUpdate:
         await self._stage(state, "copywriter")
         revision = state.get("revision")
-        previous = state["draft"].captions.candidates if revision else self.request.previous
+        draft_to_revise = state["draft"].captions.candidates if revision else None
         result = await self._call(
             "copywriter",
             lambda model: write_captions(
@@ -238,7 +238,8 @@ class _CaptionGraph:
                 model=model,
                 prompts=self.deps.prompts,
                 models=self.deps.models,
-                previous=previous,
+                previous=self.request.previous if draft_to_revise is None else None,
+                draft_to_revise=draft_to_revise,
                 revision_instructions=revision or self.request.revision_instructions,
                 user_request=self.request.request_text,
                 prices=state["prices"],

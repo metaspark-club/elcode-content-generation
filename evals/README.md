@@ -61,7 +61,7 @@ applicable cases, except for the V3 gate, where it counts scored delivered asset
 |---|---|---:|
 | `c1_pillar` | Pillar match rate | ≥ 0.85 |
 | `c1_angles` | Share of briefs with distinct hook-style and emotional-lever pairs | = 1.00 |
-| `c3_lint_first_try` | Share of caption runs with no initial lint-triggered revision (live and compare only) | ≥ 0.80 |
+| `c3_lint_first_try` | Share of observed first drafts with no lint-triggered revision, including runs that later fail (live and compare only) | ≥ 0.80 |
 | `c3_voice` | Mean recommended-candidate voice score on a 0–100 scale, self-scored by C5 | ≥ 75 |
 | `c6_recall` | Mean claim-trap recall | ≥ 0.95 |
 | `v0_no_new_claims` | Share of visual drafts whose poster spans occur in the approved caption and have no high-risk slot | = 1.00 |

@@ -520,10 +520,11 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         if limits.get("platform") != ctx.platform:
             continue
         minimum, maximum = limits.get("min_chars"), limits.get("max_chars")
-        if (type(minimum) is int and fixed.char_count < minimum) or (
-            type(maximum) is int and fixed.char_count > maximum
-        ):
-            hard.append(Issue("length", "Keep the caption within the platform character range."))
+        if type(minimum) is int and fixed.char_count < minimum:
+            hard.append(Issue("length", f"Expand the caption to at least {minimum} characters."))
+            break
+        if type(maximum) is int and fixed.char_count > maximum:
+            hard.append(Issue("length", f"Shorten the caption to at most {maximum} characters."))
             break
     if hashtags_changed:
         soft.append(

@@ -294,6 +294,9 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
         assert "#people" not in report.results[0].fixed.caption
     if row in ("banned_dash", "brand_zero_width"):
         assert report.results[0].fixed.caption == first.caption
+    if row == "short":
+        assert report.revision_instructions is not None
+        assert "Expand the caption to at least 600 characters." in report.revision_instructions
     if not hard:
         assert report.revision_instructions is None
 
