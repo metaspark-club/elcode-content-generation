@@ -9,17 +9,26 @@ from content_gen.contracts.boundary import contract_registry, validate_payload
 from content_gen.contracts.generated.internal.c5_voice_critic_output_schema import (
     C5VoiceCriticModelOutput,
 )
+from content_gen.contracts.generated.operations.generate_captions_result_schema import OffBy
+from content_gen.prompts.blocks.brand import tone_lines
 from content_gen.prompts.blocks.core import Context, mapping, records, strings
 from content_gen.prompts.semantic import banned_items
+from content_gen.prompts.structured import ValidationDiagnostic
 from content_gen.prompts.untrusted import has_hidden_chars
 
 _MODEL_SCHEMA_ID = "https://elcode.dev/contracts/content/0.1.0/internal/c5_voice_critic_evidence.output.schema.json"
 _VOICE_SCORE_SCHEMA = "schemas/internal/c5_voice_critic.output.schema.json"
 EVIDENCE_ID_ERROR = "Choose a listed evidence ID from the candidate's own caption."
+EVIDENCE_ID_CODE = "semantic:evidence_id_out_of_range"
+TONE_DIAL_CODE = "semantic:tone_dial_without_target"
 
 
 class VoiceEvidenceError(ValueError):
     """The model's scores could not be grounded in the current caption set."""
+
+    def __init__(self, reason: str | ValidationDiagnostic) -> None:
+        super().__init__(reason if isinstance(reason, str) else reason.message)
+        self.reason = reason
 
 
 def model_score_schema() -> dict[str, object]:
@@ -45,13 +54,32 @@ def ground_scores(
         raise VoiceEvidenceError("Return exactly one score per candidate angle.")
 
     grounded: list[dict[str, object]] = []
-    for raw_score in scores:
-        choices = evidence[str(raw_score["candidate"])]
+    for index, raw_score in enumerate(scores):
+        candidate = str(raw_score["candidate"])
+        choices = evidence[candidate]
         dimensions: dict[str, dict[str, object]] = {}
         for name, raw_dimension in mapping(raw_score["dimensions"]).items():
             dimension = dict(mapping(raw_dimension))
-            excerpt = choices.get(str(dimension.pop("evidence_id")))
-            if excerpt is None or has_hidden_chars(excerpt):
+            evidence_id = str(dimension.pop("evidence_id"))
+            excerpt = choices.get(evidence_id)
+            if excerpt is None:
+                valid_ids = tuple(choices)
+                valid_range = next(iter(valid_ids), "none")
+                if len(valid_ids) > 1:
+                    valid_range += f" to {valid_ids[-1]}"
+                shown_id = repr(evidence_id[:32]) + ("..." if len(evidence_id) > 32 else "")
+                message = (
+                    f"{candidate} {name}: evidence_id {shown_id} is invalid. "
+                    f"Valid IDs: {valid_range}."
+                )
+                raise VoiceEvidenceError(
+                    ValidationDiagnostic(
+                        EVIDENCE_ID_CODE,
+                        f"$.scores[{index}].dimensions.{name}.evidence_id",
+                        message,
+                    ),
+                )
+            if has_hidden_chars(excerpt):
                 raise VoiceEvidenceError(EVIDENCE_ID_ERROR)
             dimensions[name] = {**dimension, "evidence": excerpt}
         grounded.append({**raw_score, "dimensions": dimensions})
@@ -59,11 +87,28 @@ def ground_scores(
     payload = {"scores": grounded}
     validate_payload(_VOICE_SCORE_SCHEMA, payload)
     checked = C5VoiceCriticModelOutput.model_validate(payload, strict=True)
-    dials = mapping(ctx.get("s5.tone.dials"))
-    for score in checked.scores:
-        if score.dimensions.tone_dials.off_by.model_fields_set - dials.keys():
+    targets = mapping(ctx.get("s5.tone.dials"))
+    allowed_dials: set[str] = set()
+    # Match the renderer's primary tone line, including its withheld-text filter.
+    if any(
+        isinstance(line, str) and not ctx.blocked_text(line)
+        for line in tone_lines(ctx, primary_only=True)
+    ):
+        allowed_dials = {key for key in OffBy.model_fields if type(targets.get(key)) is int}
+    for index, score in enumerate(checked.scores):
+        offending = sorted(score.dimensions.tone_dials.off_by.model_fields_set - allowed_dials)
+        if offending:
+            allowed = ", ".join(sorted(allowed_dials)) or "none: use {}"
+            message = (
+                f"{score.candidate}: off_by has no target for {', '.join(offending)}. "
+                f"Allowed dial keys: {allowed}."
+            )
             raise VoiceEvidenceError(
-                f"{score.candidate}: off_by names a dial without a brand target."
+                ValidationDiagnostic(
+                    TONE_DIAL_CODE,
+                    f"$.scores[{index}].dimensions.tone_dials.off_by.{offending[0]}",
+                    message,
+                ),
             )
         if any(not reason.root.strip() for reason in score.hard_fail):
             raise VoiceEvidenceError(f"{score.candidate}: hard_fail reasons cannot be blank.")

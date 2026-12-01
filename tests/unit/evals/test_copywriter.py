@@ -125,6 +125,55 @@ def test_copywriter_paired_arms(duplicate_opening: bool, bloom_case: EvalCase) -
         assert caps["three_calls"]["max_tokens_total"] == 3 * caps["one_call"]["max_tokens_total"]
 
 
+def test_copywriter_reports_structured_failure_attempts(bloom_case: EvalCase) -> None:
+    """#91: retain the safe code and field path from each C5 attempt in the report."""
+    payload = json.loads(json.dumps(bloom_case.payload()))
+    snapshot = payload["input"]["snapshot"]
+    del snapshot["fields"]["s5.tone.dials"]
+    case = bloom_case.model_copy(update={"request": payload})
+    script = caption_script(snapshot)
+    draft = script.pop("caption.copywriter")[0]
+    script.pop("caption.claim_auditor")
+    clean_voice = script["caption.voice_critic"][0]
+    no_target = json.loads(clean_voice.content)
+    no_target["scores"][0]["dimensions"]["tone_dials"]["off_by"] = {"humor": "+10"}
+    missing_dimension = json.loads(clean_voice.content)
+    del missing_dimension["scores"][0]["dimensions"]["originality_vs_recent"]
+    missing_dimension["scores"][0]["fix"] = ["Private draft text"]
+    script["caption.voice_critic"] = [
+        Reply.json(no_target),
+        Reply.json(missing_dimension),
+        clean_voice,
+    ]
+    candidate = FakeLLM(
+        {
+            "caption.copywriter": [draft],
+            "caption.copywriter.angle": [
+                Reply.json({"candidates": [variant], "warnings": [], "needs_input": []})
+                for variant in json.loads(draft.content)["candidates"]
+            ],
+        }
+    )
+    registry = ModelRegistry.from_toml(Path("config/models.example.toml"))
+    raw_report = asyncio.run(
+        compare_copywriters(
+            [case],
+            {"demo": _Models(candidate, registry)},
+            _Models(FakeLLM(script), registry),
+            load_default_prompts(),
+            HashEmbedder(),
+        )
+    )
+    serialized = json.dumps(raw_report)
+    row = json.loads(serialized)["cases"][0]["one_call"]
+    assert row["failure"] == "C5/StructuredOutputError"
+    assert row["failure_detail"] == [
+        "semantic:tone_dial_without_target@$.scores[0].dimensions.tone_dials.off_by.humor",
+        "schema:required@$.scores[0].dimensions.originality_vs_recent",
+    ]
+    assert "Private draft text" not in serialized
+
+
 @dataclass(frozen=True)
 class _BudgetedFake:
     inner: ModelPort

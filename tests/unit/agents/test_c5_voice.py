@@ -32,6 +32,8 @@ from content_gen.prompts.structured import StructuredOutputError
         "foreign_evidence_id",
         "unknown_evidence_id",
         "absent_dial",
+        "no_dials_repair",
+        "no_dials_valid",
         "banned",
         "banned_lookalike",
         "instagram_501",
@@ -45,7 +47,7 @@ from content_gen.prompts.structured import StructuredOutputError
     ],
 )
 def test_critique_voice(case: str) -> None:
-    """Doc 12 C5 / #62: code owns repair, passing, revision lines and fallback selection."""
+    """Doc 12 C5 / #62 and #91: apply voice gates and repair sparse scores or bad IDs."""
     fixtures = Path("contracts/fixtures")
     brand = "elcode_sparse" if case == "sparse" else "elcode_full"
     snapshot = json.loads((fixtures / f"context_snapshot/{brand}.json").read_bytes())
@@ -80,7 +82,7 @@ def test_critique_voice(case: str) -> None:
     scores[2].update(overall=90, hard_fail=["wrong point of view"], fix=["Use we, not I."])
     first = deepcopy(scores)
     if case == "missing_dimension":
-        del first[0]["dimensions"]["specificity"]
+        del first[0]["dimensions"]["tone_dials"]
     elif case == "null_dial":
         first[0]["dimensions"]["tone_dials"]["off_by"]["humor"] = None
     elif case in ("foreign_evidence_id", "unknown_evidence_id"):
@@ -91,6 +93,14 @@ def test_critique_voice(case: str) -> None:
         del snapshot["fields"]["s5.tone.dials"]["humor"]
         for score in scores:
             score["dimensions"]["tone_dials"]["off_by"] = {}
+    elif case in ("no_dials_repair", "no_dials_valid"):
+        del snapshot["fields"]["s5.tone.dials"]
+        snapshot["fields"].pop("s5.tone.extra_dials", None)
+        snapshot["recent_posts"] = []
+        for score in scores:
+            score["dimensions"]["tone_dials"]["off_by"] = {}
+        first = deepcopy(scores)
+        first[0]["dimensions"]["tone_dials"]["off_by"] = {"humor": "+10"}
     elif case == "invalid_twice":
         first[1] = deepcopy(first[0])
     prompts = PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH)
@@ -117,18 +127,36 @@ def test_critique_voice(case: str) -> None:
     if case in ("invalid_twice", "unknown_evidence_id"):
         with pytest.raises(StructuredOutputError, match="after 2 attempts"):
             run(first, first)
+        if case == "unknown_evidence_id":
+            repair = invocations[0].calls[1].messages[-1].content
+            assert "A1 hook_strength: evidence_id 'A1-E999' is invalid." in repair
+            assert "Valid IDs: A1-E1 to A1-E2." in repair
     elif case == "null_dial":
         # Live C5 regression: guided decoding used to permit what the contract rejects.
         validator = Draft202012Validator(model_score_schema())
         assert not validator.is_valid({"scores": first})
         assert validator.is_valid({"scores": scores})
         assert run(first, scores).attempts == 2
-    elif case in ("missing_dimension", "foreign_evidence_id", "absent_dial"):
+    elif case in ("missing_dimension", "foreign_evidence_id", "absent_dial", "no_dials_repair"):
         assert run(first, scores).attempts == 2
+        repair = invocations[0].calls[1].messages[-1].content
         if case == "foreign_evidence_id":
-            repair = invocations[0].calls[1].messages[-1].content
-            assert "Choose a listed evidence ID from the candidate's own caption." in repair
-            assert "A2-E1" not in repair
+            assert "A1 hook_strength: evidence_id 'A2-E1' is invalid." in repair
+            assert "Valid IDs: A1-E1 to A1-E2." in repair
+        elif case == "missing_dimension":
+            assert "$.scores[0].dimensions: missing required property 'tone_dials'" in repair
+        else:
+            assert "A1: off_by has no target for humor." in repair
+            allowed = "enthusiasm, formality, respect" if case == "absent_dial" else "none: use {}"
+            assert f"Allowed dial keys: {allowed}." in repair
+    elif case == "no_dials_valid":
+        result = run(scores)
+        assert result.attempts == 1
+        assert result.passed["A1"]
+        prompt = invocations[0].calls[0].messages[-1].content
+        assert "no numeric targets for the four dials above, still score tone_dials" in prompt
+        assert "set off_by to {}." in prompt
+        assert "If there are no recent posts, still score originality_vs_recent" in prompt
     elif case in ("rounds", "passing_round"):
         scores[0]["overall"] = 69
         scores[1]["overall"] = 30

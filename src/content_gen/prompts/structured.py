@@ -2,7 +2,7 @@
 
 import json
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import islice, pairwise
 from typing import cast
@@ -36,13 +36,33 @@ class StructuredResult:
     responses: tuple[ModelResponse, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class ValidationDiagnostic:
+    """A code-owned failure code, safe JSON path and human-readable message."""
+
+    code: str
+    path: str
+    message: str
+
+    def report_detail(self) -> str:
+        return f"{self.code}@{self.path}"
+
+
 class StructuredOutputError(ValueError):
     """Both outputs failed validation; no value is safe to pass downstream."""
 
-    def __init__(self, errors: list[str], attempts: int, raw_outputs: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        errors: list[str],
+        attempts: int,
+        raw_outputs: tuple[str, ...],
+        *,
+        failure_detail: tuple[str, ...] = (),
+    ) -> None:
         self.errors = errors
         self.attempts = attempts
         self.raw_outputs = raw_outputs
+        self.failure_detail = failure_detail
         super().__init__(f"Structured output failed after {attempts} attempts: {'; '.join(errors)}")
 
 
@@ -62,7 +82,7 @@ def _parse_float(value: str) -> float:
     return result
 
 
-def _schema_diagnostic(error: ValidationError) -> str:
+def _schema_diagnostic(error: ValidationError) -> ValidationDiagnostic:
     # Map keys can be model-controlled too. Only spell out properties named by the schema.
     properties = {key for rule, key in pairwise(error.absolute_schema_path) if rule == "properties"}
     path = "$"
@@ -73,23 +93,35 @@ def _schema_diagnostic(error: ValidationError) -> str:
             path += f".{key}"
         else:
             path += "[*]"
+    path = path[:120]
+    required = error.validator_value
+    if error.validator == "required" and isinstance(required, list):
+        # jsonschema emits one error per missing key. Match its diagnostic against
+        # the schema's required names so no model-supplied text can enter the repair.
+        for key in required:
+            if isinstance(key, str) and error.message == f"{key!r} is a required property":
+                return ValidationDiagnostic(
+                    "schema:required",
+                    f"{path}.{key}"[:120],
+                    f"{path}: missing required property {key!r}",
+                )
     rule = error.validator if isinstance(error.validator, str) else "schema constraint"
-    return f"{path[:120]}: Failed schema rule: {rule}"
+    return ValidationDiagnostic(f"schema:{rule}", path, f"{path}: Failed schema rule: {rule}")
 
 
 def _validate(
     raw: str, validator: Draft202012Validator
-) -> tuple[dict[str, object] | None, list[str]]:
+) -> tuple[dict[str, object] | None, list[ValidationDiagnostic]]:
     try:
         parsed: object = json.loads(raw, parse_constant=_reject_constant, parse_float=_parse_float)
     except RecursionError:
-        return None, ["$: JSON nesting too deep"]
+        return None, [ValidationDiagnostic("json:nesting", "$", "$: JSON nesting too deep")]
     except _NonFiniteError:
-        return None, ["$: Non-finite JSON number"]
+        return None, [ValidationDiagnostic("json:non_finite", "$", "$: Non-finite JSON number")]
     except ValueError:
-        return None, ["$: Invalid JSON"]
+        return None, [ValidationDiagnostic("json:invalid", "$", "$: Invalid JSON")]
     if not isinstance(parsed, dict):
-        return None, ["$: Expected a JSON object"]
+        return None, [ValidationDiagnostic("json:object", "$", "$: Expected a JSON object")]
     # json.loads guarantees string object keys; values remain untrusted until validation.
     value = cast(dict[str, object], parsed)
     return value, [_schema_diagnostic(error) for error in islice(validator.iter_errors(value), 10)]
@@ -102,8 +134,9 @@ async def call_structured(
     schema: Mapping[str, object],
     *,
     guided: bool,
-    semantic: Callable[[dict[str, object]], list[str]] | None = None,
+    semantic: Callable[[dict[str, object]], Sequence[str | ValidationDiagnostic]] | None = None,
     safe_semantic_error: Callable[[str], bool] | None = None,
+    safe_semantic_codes: Collection[str] = (),
 ) -> StructuredResult:
     """Return only validated objects, repairing at most once.
 
@@ -111,34 +144,47 @@ async def call_structured(
     the node. ModelError propagates unchanged; transport retries belong to the port,
     not this output-repair budget.
 
-    An agent may allowlist exact code-authored diagnostics, including templates
-    with validated ID or numeric details, for the repair instruction.
+    An agent may allowlist code-authored diagnostics by message or code for the
+    repair instruction. Diagnostic codes and paths must exclude model text.
     """
     validator = _validator(schema)
     original_messages = tuple(messages)
     request_messages = original_messages
     responses: list[ModelResponse] = []
+    failure_detail: list[str] = []
     repair_errors: tuple[str, ...] = ()
     for attempt in (1, 2):
         response = await model.chat(call, request_messages, json_schema=schema if guided else None)
         responses.append(response)
-        value, errors = _validate(response.content, validator)
+        value, schema_errors = _validate(response.content, validator)
+        errors = [error.message for error in schema_errors]
         prompt_errors = errors
+        detail = schema_errors[0].report_detail() if schema_errors else "semantic:validation@$"
         if value is not None and not errors:
             safe_errors = []
             if contains_hidden_chars(value):
                 errors = ["$: Text fields must not contain control or invisible characters"]
+                detail = "semantic:hidden_characters@$"
             elif semantic is not None:
                 # Keep detailed semantic diagnostics locally; callbacks can interpolate text.
                 diagnostics = semantic(value)
-                errors = [error[:200] for error in diagnostics]
-                if safe_semantic_error is not None:
-                    safe_errors = [
-                        error[:200] for error in diagnostics if safe_semantic_error(error)
-                    ]
+                if diagnostics and isinstance(first := diagnostics[0], ValidationDiagnostic):
+                    detail = first.report_detail()
+                for error in diagnostics:
+                    if isinstance(error, ValidationDiagnostic):
+                        message = error.message[:200]
+                        safe = error.code in safe_semantic_codes
+                    else:
+                        message = error[:200]
+                        safe = safe_semantic_error is not None and safe_semantic_error(error)
+                    errors.append(message)
+                    if safe:
+                        safe_errors.append(message)
             prompt_errors = safe_errors or ["$: Failed semantic validation"]
         if value is not None and not errors:
             return StructuredResult(value, attempt, repair_errors, tuple(responses))
+        # One primary failure per response, in attempt order. Never store the messages here.
+        failure_detail.append(detail)
         if attempt == 1:
             repair_errors = tuple(errors)
             request_messages = (
@@ -150,4 +196,9 @@ async def call_structured(
                     "Return corrected JSON only.",
                 ),
             )
-    raise StructuredOutputError(errors, attempts=2, raw_outputs=tuple(r.content for r in responses))
+    raise StructuredOutputError(
+        errors,
+        attempts=2,
+        raw_outputs=tuple(r.content for r in responses),
+        failure_detail=tuple(failure_detail),
+    )
