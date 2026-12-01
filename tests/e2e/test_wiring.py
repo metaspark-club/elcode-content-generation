@@ -3,6 +3,7 @@
 import asyncio
 import json
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 from threading import Event
 
@@ -13,6 +14,7 @@ from content_gen.adapters.fakes import HashEmbedder
 from content_gen.adapters.fakes.image import FakeImageWorker
 from content_gen.adapters.real.local_object_store import LocalObjectStore
 from content_gen.contracts.shared import CONTENT_OPERATIONS
+from content_gen.evals import cli
 from content_gen.evals.cli import main
 from content_gen.evals.runner import LiveConfig, run_set
 from content_gen.evals.sets import JSON_OBJECT, ROOT, EvalCase, EvalSet, Expectation, load_set
@@ -55,6 +57,7 @@ def local_models(workdir: Path) -> Path:
         "invalid-config",
         "parity-text",
         "parity-missing-worker",
+        "parity-failed-case",
         "parity-worker",
     ],
 )
@@ -127,6 +130,36 @@ def test_live_wiring(
         )
         assert "Visual parity requires --image-worker and --objects-dir" in capsys.readouterr().err
         assert not (tmp_path / "runs").exists()
+        return
+
+    if scenario == "parity-failed-case":
+
+        def rejected(request: httpx.Request) -> httpx.Response:
+            assert request.url.path == "/v1/chat/completions"
+            return httpx.Response(400, request=request)
+
+        monkeypatch.setattr(
+            cli, "LiveConfig", partial(LiveConfig, transport=httpx.MockTransport(rejected))
+        )
+        assert (
+            main(
+                [
+                    "run",
+                    "smoke",
+                    "--case",
+                    "clarify_happy_path",
+                    "--backend",
+                    "live",
+                    "--parity",
+                    "--models",
+                    str(local_models(tmp_path)),
+                    "--runs-dir",
+                    str(tmp_path / "runs"),
+                ]
+            )
+            == 1
+        )
+        assert "0/1 cases passed" in capsys.readouterr().out
         return
 
     if scenario in {"captions", "timeout", "parity-text"}:

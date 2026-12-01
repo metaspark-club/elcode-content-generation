@@ -186,6 +186,11 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
         profile_sha256=profile_sha256,
     )
     print(render_markdown(report), end="")
+    if args.parity and (
+        any(not case.passed for case in report.cases)
+        or any(gate.passed is False for gate in report.gates.values())
+    ):
+        return 1
     return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
 
 
