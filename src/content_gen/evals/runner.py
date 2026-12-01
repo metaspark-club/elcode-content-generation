@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import isfinite
 from pathlib import Path
 from secrets import token_urlsafe
@@ -18,7 +18,13 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from content_gen.config import Settings
-from content_gen.evals.scorers import CaseResult, ScoreRow, score
+from content_gen.evals.scorers import (
+    CaseResult,
+    FinalBackgroundReview,
+    ScoreRow,
+    final_generated_background,
+    score,
+)
 from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet, OperationType
 from content_gen.main import create_app
 from content_gen.operations.models import TERMINAL_STATUSES, ErrorCode
@@ -27,7 +33,7 @@ from content_gen.operations.serialization import STAGE_NAME
 from content_gen.operations.store import InMemoryOperationStore
 
 if TYPE_CHECKING:
-    from content_gen.ports.model import ModelPort, VisionModelPort
+    from content_gen.ports.model import ImageInput, ModelPort, VisionModelPort
     from content_gen.ports.registry import ModelRegistry
     from content_gen.wiring import ImageModelConfig
 
@@ -48,6 +54,7 @@ class LiveConfig:
     wrap_vision: Callable[[VisionModelPort], VisionModelPort] | None = None
     before_case: Callable[[EvalCase], bool] | None = None
     case_interrupted: Callable[[], bool] | None = None
+    review_final_background: Callable[[ImageInput], bool | None] | None = None
 
 
 def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink) -> FastAPI:
@@ -199,6 +206,13 @@ def run_set(
             result, operation_id = _execute(client, case, timeout_s)
             if live is not None and live.case_interrupted is not None and live.case_interrupted():
                 break
+            if live is not None and (review := live.review_final_background) is not None:
+                final = final_generated_background(case, result)
+                if final is not None and (baked_text := review(final)) is not None:
+                    result = replace(
+                        result,
+                        final_background_review=FinalBackgroundReview(final.asset_id, baked_text),
+                    )
             rows = score(case, result)
             runs.append(
                 CaseRun(

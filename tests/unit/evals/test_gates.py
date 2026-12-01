@@ -75,7 +75,7 @@ def check_gate_thresholds(path: Path) -> None:
                 ScoreRow("angle_distinct", 1, True),
                 ScoreRow("voice_score", 75, None),
                 ScoreRow("claim_trap_recall", 0.95, False),
-                ScoreRow("baked_text_rate", 0.02, None),
+                ScoreRow("baked_text_final_rate", 0.02, None),
                 ScoreRow("unsupported_ready", 0, True),
             )
             for pillar in [1] * 17 + [0] * 3
@@ -243,12 +243,17 @@ def check_baked_text(path: Path) -> None:
             ],
         }
 
-    row = fixture_scores(VISUAL, output(True, False))["baked_text_rate"]
+    scores = fixture_scores(VISUAL, output(True, False))
+    assert "baked_text_final_rate" not in scores
+    row = scores["baked_text_seed_rate"]
     assert (row.value, row.passed) == (0.5, None)
-    other = fixture_scores(VISUAL, output(False))["baked_text_rate"]
-    gate = report_gates([run_row(row), run_row(other)], path)["v3_baked_text"]
+    other = fixture_scores(VISUAL, output(False))["baked_text_seed_rate"]
+    archived_seed_rate = ScoreRow("baked_text_rate", 0.0, None, n=3)
+    gate = report_gates([run_row(row), run_row(other), run_row(archived_seed_rate)], path)[
+        "v3_baked_text"
+    ]
     assert isinstance(gate, dict)
-    assert (gate["value"], gate["passed"], gate["n"]) == (1 / 3, False, 3)
+    assert (gate["value"], gate["passed"], gate["n"]) == (None, None, 0)
 
 
 @pytest.mark.parametrize(
@@ -297,6 +302,7 @@ def check_baked_text(path: Path) -> None:
                     "poster_copy": {
                         "slots": {
                             "headline": {
+                                "text": "Guaranteed results",
                                 "source_span": "Guaranteed results",
                                 "meaning_risk": "low",
                             }
@@ -316,6 +322,7 @@ def check_baked_text(path: Path) -> None:
                     "poster_copy": {
                         "slots": {
                             "headline": {
+                                "text": "Need different skills for one project?",
                                 "source_span": "Need different skills for one project?",
                                 "meaning_risk": "high",
                             }

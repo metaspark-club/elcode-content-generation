@@ -99,6 +99,13 @@ def _offers(text: str) -> frozenset[str]:
     return OFFER_TERMS.intersection(_OFFER.findall(text.casefold()))
 
 
+def introduced_numbers_and_offers(text: str, caption: str) -> tuple[list[str], list[str]]:
+    """Return amounts and offer terms absent from the approved caption."""
+    numbers = _numbers_and_prices(caption)
+    introduced = [number for key, number in _numbers_and_prices(text).items() if key not in numbers]
+    return introduced, sorted(_offers(text) - _offers(caption))
+
+
 def poster_word_cap(template: PosterTemplate, snapshot: Mapping[str, object]) -> int:
     fields = mapping(snapshot.get("fields"))
     brand_cap = mapping(fields.get("s6.layout.hierarchy")).get("max_words")
@@ -111,7 +118,6 @@ def slot_errors(
     out: V0ModelOutput, caption: str, template: PosterTemplate, word_cap: int
 ) -> list[str]:
     limits: dict[str, TextSlot] = {slot.role: slot for slot in template.text_slots}
-    numbers, offers = _numbers_and_prices(caption), _offers(caption)
     errors: list[str] = []
     words = 0
     for role, slot in _slots(out):
@@ -134,11 +140,10 @@ def slot_errors(
             errors.append(f"{role}: wrapped text exceeds max_lines {limit.max_lines}")
         if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
-        for key, number in _numbers_and_prices(text).items():
-            if key in numbers:
-                continue
+        numbers, offers = introduced_numbers_and_offers(text, caption)
+        for number in numbers:
             errors.append(f'{role}: new number "{number}" not in caption')
-        for term in sorted(_offers(text) - offers):
+        for term in offers:
             errors.append(f'{role}: new offer or claim word "{term}" not in caption')
         words += len(text.split())
     if words > word_cap:
