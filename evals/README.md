@@ -89,11 +89,20 @@ Comparison candidates are disqualified from the recommendation when they fail
 ## Private brand sets
 
 Keep real brand material in the gitignored `evals/private/<brand>/` directory.
-Never commit it or paste it into issues. For approved live evaluations, run:
+Keep the source references, approved post revisions, reviewer notes and consent
+records in the approved storage location. Check the local inventory before
+handing off a collection.
 
 ```bash
-uv run evals run evals/private/el_os_sports/golden.jsonl --backend live --models config/models.sovereign.toml
+uv run python -m content_gen.evals.golden evals/private/brand-name/golden.jsonl
 ```
+
+The check reports aggregate counts and makes no provider requests. It counts
+distinct, labelled, open first-draft briefs toward the 30-row target and surfaces
+seeded rows, missing pillar coverage and absent voice anchors. The `golden` tag
+and the readiness result describe file structure. Verify approved post sources,
+platform coverage and any authorization to send the data with the team. The
+current EL-OS Sports collection is approved for internal #85 use only.
 
 ## Comparing models (SovereignEG)
 
@@ -134,13 +143,13 @@ uv run evals copywriter multi_brand --case brand-bloom-weekday-toast --matrix ev
 Repeat `--case` to select multiple briefs. The pilot requires at most 19 sends
 per case before retries for two candidates. The request cap counts uncached
 sends and the EGP cap uses reported charges. Calls already in flight can
-finish after they cross the cost cap. Run private goldens from
-`evals/private/<brand>/` only after explicit approval to send them, using the
-JSONL path in place of `multi_brand` and adding `--approved-external-data`
-and `--runs-dir evals/private/<brand>/runs`. Custom JSONL inputs always disable
-the response cache and require a report directory in `evals/private/` or
-outside Git. A budget interruption records the point where work stopped and
-preserves any report rows with measurements.
+finish after they cross the cost cap. Once the team approves the selected
+files, exact model destination and use for #92, use the private JSONL path, add
+`--approved-external-data`, and set `--runs-dir evals/private/<brand>/runs` or
+another location covered by that approval outside Git. Select golden and seeded
+or synthetic cohorts separately. Custom JSONL inputs disable the response cache.
+A budget interruption records the point where work stopped and preserves report
+rows with measurements.
 
 The two arms share each case's C1 angles, C2 evidence and rendered C3 context.
 They use the same C3 candidate model and per-call sampling settings. One arm
