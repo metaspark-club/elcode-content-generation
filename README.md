@@ -51,13 +51,23 @@ models with `uv run smoke models --config config/models.sovereign.toml`.
 Set `CONTENT_GEN_PIPELINE_BACKEND=live` and
 `CONTENT_GEN_MODELS_CONFIG=config/models.sovereign.toml`. Set
 `CONTENT_GEN_IMAGE_CONFIG=config/image.sovereign.toml` to use real image generation.
-With that variable unset, the service uses the fake image worker.
+With both image settings unset, the service uses the fake image worker.
 `CONTENT_GEN_OBJECTS_DIR` defaults to `var/objects` and must end in `objects`.
 
 Start the service with `uv run uvicorn --factory content_gen.main:create_app`,
 or uncomment the live environment settings in `docker-compose.yml` and run
 `docker compose up --build`. Check `http://localhost:8000/readyz` for the backend
 and configured model names.
+
+### Self-hosted image worker
+
+Set `CONTENT_GEN_PIPELINE_BACKEND=live` and point `CONTENT_GEN_MODELS_CONFIG` at
+the deployed model profile. For the #25 async worker, set
+`CONTENT_GEN_IMAGE_WORKER_CONFIG` to a profile based on
+`config/image-worker.example.toml`. Supply the named credential if configured.
+Mount the existing output directory shared by the worker and the service as
+`CONTENT_GEN_OBJECTS_DIR`. Set one image configuration for the service.
+The worker reports the image model in its job outputs.
 
 ## Key references
 

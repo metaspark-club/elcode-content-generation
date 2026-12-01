@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from content_gen import __version__
+from content_gen.adapters.real.image_worker import HttpImageWorker
 from content_gen.config import Settings
 from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.main import _stub_pipeline, create_app
@@ -36,6 +37,11 @@ async def custom_pipeline(record: OperationRecord, ctx: StageContext) -> Termina
         "live-missing-config",
         "live-missing-key",
         "live-closes-on-shutdown",
+        "live-worker",
+        "live-worker-conflict",
+        "live-worker-missing-store",
+        "live-worker-missing-key",
+        "live-worker-invalid-config",
         "explicit-pipelines-win",
     ],
 )
@@ -45,23 +51,30 @@ def test_service_backend(scenario: str, tmp_path: Path, monkeypatch: pytest.Monk
         "CONTENT_GEN_PIPELINE_BACKEND",
         "CONTENT_GEN_MODELS_CONFIG",
         "CONTENT_GEN_IMAGE_CONFIG",
+        "CONTENT_GEN_IMAGE_WORKER_CONFIG",
         "SOVEREIGN_API_KEY",
+        "IMAGE_WORKER_API_KEY",
     ):
         monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("CONTENT_GEN_OBJECTS_DIR", str(tmp_path / "objects"))
     backend = "stub" if scenario == "stub-default" else "live"
     if backend == "live":
         monkeypatch.setenv("CONTENT_GEN_PIPELINE_BACKEND", backend)
-    if scenario in {"live-wires-all-operations", "live-missing-key", "live-closes-on-shutdown"}:
+    worker_mode = scenario == "live-worker" or scenario.startswith("live-worker-")
+    if worker_mode or scenario in {
+        "live-wires-all-operations",
+        "live-missing-key",
+        "live-closes-on-shutdown",
+    }:
         config = tmp_path / "models.toml"
+        auth = "" if worker_mode else 'api_key_env = "SOVEREIGN_API_KEY"\n'
         config.write_text(
             "\n".join(
                 f"""[[endpoints]]
 alias = "{kind}-main"
 kind = "{kind}"
 base_url = "https://url-user:url-password@provider.test/v1"
-api_key_env = "SOVEREIGN_API_KEY"
-model_name = "test-{kind}"
+{auth}model_name = "test-{kind}"
 supports_guided_json = false
 supports_reasoning = false
 timeout_s = 10.0
@@ -71,7 +84,7 @@ timeout_s = 10.0
             encoding="utf-8",
         )
         monkeypatch.setenv("CONTENT_GEN_MODELS_CONFIG", str(config))
-        if scenario != "live-missing-key":
+        if not worker_mode and scenario != "live-missing-key":
             monkeypatch.setenv("SOVEREIGN_API_KEY", PROVIDER_KEY)
     if scenario == "live-wires-all-operations":
         image = tmp_path / "image.toml"
@@ -82,6 +95,26 @@ timeout_s = 10.0
             encoding="utf-8",
         )
         monkeypatch.setenv("CONTENT_GEN_IMAGE_CONFIG", str(image))
+    if worker_mode:
+        image_worker = tmp_path / "worker.toml"
+        worker_host = (
+            "http://user:invalid-embedded-credential@worker.test"
+            if scenario == "live-worker-invalid-config"
+            else "http://worker.test"
+        )
+        image_worker.write_text(
+            f'base_url = "{worker_host}"\ntimeout_s = 10.0\napi_key_env = "IMAGE_WORKER_API_KEY"\n',
+            "utf-8",
+        )
+        monkeypatch.setenv("CONTENT_GEN_IMAGE_WORKER_CONFIG", str(image_worker))
+        if scenario != "live-worker-missing-store":
+            shared = tmp_path / "shared-worker-output"
+            shared.mkdir()
+            monkeypatch.setenv("CONTENT_GEN_OBJECTS_DIR", str(shared))
+        if scenario != "live-worker-missing-key":
+            monkeypatch.setenv("IMAGE_WORKER_API_KEY", "offline-worker-key")
+        if scenario == "live-worker-conflict":
+            monkeypatch.setenv("CONTENT_GEN_IMAGE_CONFIG", str(IMAGE_CONFIG))
 
     settings = Settings(
         service_secret=SecretStr(SERVICE_SECRET),
@@ -104,6 +137,21 @@ timeout_s = 10.0
             pytest.fail("Startup accepted a missing provider key")
         assert PROVIDER_KEY not in str(error.value)
         return
+    worker_errors = {
+        "live-worker-conflict": (RuntimeError, "Set either CONTENT_GEN_IMAGE_CONFIG or"),
+        "live-worker-missing-store": (RuntimeError, "CONTENT_GEN_OBJECTS_DIR"),
+        "live-worker-missing-key": (ModelRegistryError, "IMAGE_WORKER_API_KEY"),
+        "live-worker-invalid-config": (RuntimeError, "CONTENT_GEN_IMAGE_WORKER_CONFIG"),
+    }
+    if scenario in worker_errors:
+        error_type, message = worker_errors[scenario]
+        with (
+            pytest.raises(error_type, match=message) as worker_error,
+            TestClient(create_app(settings)),
+        ):
+            pytest.fail("Startup accepted invalid worker configuration")
+        assert "invalid-embedded-credential" not in str(worker_error.value)
+        return
 
     closed: list[LivePipelines] = []
     if scenario == "live-closes-on-shutdown":
@@ -114,6 +162,15 @@ timeout_s = 10.0
             closed.append(wiring)
 
         monkeypatch.setattr(LivePipelines, "aclose", record_close)
+    worker_closed: list[HttpImageWorker] = []
+    if scenario == "live-worker":
+        close_worker = HttpImageWorker.aclose
+
+        async def record_worker_close(worker: HttpImageWorker) -> None:
+            await close_worker(worker)
+            worker_closed.append(worker)
+
+        monkeypatch.setattr(HttpImageWorker, "aclose", record_worker_close)
 
     overrides = (
         {"content.clarify": custom_pipeline} if scenario == "explicit-pipelines-win" else None
@@ -129,7 +186,7 @@ timeout_s = 10.0
         elif overrides is not None:
             assert runner._pipelines["content.clarify"] is custom_pipeline
         else:
-            live = scenario == "live-wires-all-operations"
+            live = scenario in {"live-wires-all-operations", "live-worker"}
             for pipeline in runner._pipelines.values():
                 assert (pipeline is _stub_pipeline) == (not live)
             response = client.get("/readyz")
@@ -148,10 +205,19 @@ timeout_s = 10.0
                 }
                 if live
                 else {},
-                "image_model": "flux-2-dev" if live else None,
+                "image_model": "flux-2-dev" if scenario == "live-wires-all-operations" else None,
             }
-            for private in (PROVIDER_KEY, SERVICE_SECRET, "url-password", "SOVEREIGN_API_KEY"):
+            for private in (
+                PROVIDER_KEY,
+                SERVICE_SECRET,
+                "url-password",
+                "SOVEREIGN_API_KEY",
+                "offline-worker-key",
+                "worker.test",
+            ):
                 assert private not in response.text
 
     if scenario == "live-closes-on-shutdown":
         assert len(closed) == 1
+    if scenario == "live-worker":
+        assert len(worker_closed) == 1

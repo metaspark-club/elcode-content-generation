@@ -4,13 +4,14 @@ import json
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from statistics import mean
 
 import pytest
 
 from content_gen.evals.cli import main
-from content_gen.evals.report import Report
+from content_gen.evals.report import Report, write_report
 from content_gen.evals.scorers import CaseResult, score
 from content_gen.evals.sets import EvalCase, load_set
 
@@ -111,6 +112,58 @@ def test_regression(tmp_path: Path) -> None:
     assert not next(case for case in third.cases if case.id == lines[0]["id"]).passed
 
 
+def test_same_stem_with_different_requests_does_not_reuse_baseline(tmp_path: Path) -> None:
+    """#87: matching custom filenames and case IDs are insufficient to reuse a report."""
+    runs_dir = tmp_path / "runs"
+    case_id = "clarify_happy_path"
+    args = ["run", "smoke", "--case", case_id, "--runs-dir", str(runs_dir)]
+    assert main(args) == 0
+    case = next(case for case in load_set(SMOKE).cases if case.id == case_id)
+    request = case.payload()
+    data = request["input"]
+    assert isinstance(data, dict)
+    data["ambiguity"] = "A separate synthetic cohort."
+    changed = case.model_copy(update={"request_fixture": None, "request": request})
+    source = tmp_path / "smoke.jsonl"
+    source.write_text(changed.model_dump_json() + "\n", "utf-8")
+
+    args[1] = str(source)
+    assert main(args) == 0
+    assert Report.model_validate_json(latest_report(runs_dir).read_bytes()).diff is None
+    assert main(args) == 0
+    assert Report.model_validate_json(latest_report(runs_dir).read_bytes()).diff is not None
+
+
+@pytest.mark.parametrize("foreign", ["symlink", "set"])
+def test_report_ignores_out_of_scope_baselines(foreign: str, tmp_path: Path) -> None:
+    """#87: a baseline must be read from its scope and declare the requested set."""
+    root = tmp_path / "runs"
+    start = datetime(2026, 12, 1, tzinfo=UTC)
+    write_report(set_name="smoke", backend="fake", started_at=start, cases=[], runs_dir=root)
+    previous = latest_report(root)
+    if foreign == "symlink":
+        outside = tmp_path / "outside.json"
+        previous.rename(outside)
+        outside.write_text("not a report", "utf-8")
+        try:
+            previous.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            pytest.skip("File symlinks unavailable")
+    else:
+        report = json.loads(previous.read_bytes())
+        report["set"] = "unrelated"
+        previous.write_text(json.dumps(report), "utf-8")
+
+    current = write_report(
+        set_name="smoke",
+        backend="fake",
+        started_at=start + timedelta(seconds=1),
+        cases=[],
+        runs_dir=root,
+    )
+    assert current.diff is None
+
+
 @pytest.mark.parametrize(
     ("expected", "actual", "state", "value"),
     [
@@ -160,3 +213,27 @@ def test_vllm(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert exc.value.code == 2
     assert "invalid choice: 'vllm'" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+def test_case_selection(tmp_path: Path) -> None:
+    """#87: sample named cases without executing unrelated operations."""
+    case = "clarify_happy_path"
+    assert main(["run", "smoke", "--case", case, "--runs-dir", str(tmp_path)]) == 0
+    report = Report.model_validate_json(latest_report(tmp_path).read_bytes())
+    assert [result.id for result in report.cases] == [case]
+
+
+@pytest.mark.parametrize("command", ["run", "compare"])
+def test_custom_live_source_requires_approval(
+    command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#161: unapproved custom inputs stop before their path is read or a provider is contacted."""
+    source = str(tmp_path / "private.jsonl")
+    args = (
+        ["run", source, "--backend", "live"]
+        if command == "run"
+        else ["compare", "--matrix", "evals/matrix.sovereign.toml", "--sets", source]
+    )
+    assert main(args) == 2
+    assert "--approved-external-data" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())

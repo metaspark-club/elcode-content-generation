@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -54,6 +55,8 @@ class Report(BaseModel):
     diff: Diff | None
     gates: dict[str, GateResult] = Field(default_factory=dict)
     unmeasured_gates: dict[str, str] = Field(default_factory=dict)
+    profile_sha256: str | None = None
+    dataset_sha256: str | None = None
 
 
 def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
@@ -135,12 +138,18 @@ def render_markdown(report: Report) -> str:
         f"# Eval: {_cell(report.set)} ({report.backend})",
         "",
         f"{passed}/{len(report.cases)} cases passed.",
-        "",
-        "## Metrics",
-        "",
-        "| Metric | Count | Mean | Pass rate | Delta mean | Delta pass rate |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
+    if report.profile_sha256 is not None:
+        lines.extend(["", f"Serving profile SHA-256 `{report.profile_sha256}`"])
+    lines.extend(
+        [
+            "",
+            "## Metrics",
+            "",
+            "| Metric | Count | Mean | Pass rate | Delta mean | Delta pass rate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for metric, aggregate in sorted(report.aggregates.items()):
         delta = report.diff.metrics.get(metric) if report.diff is not None else None
         lines.append(
@@ -209,8 +218,25 @@ def _read_baseline(path: Path) -> Report:
     return Report.model_validate(data)
 
 
+def _baselines(directory: Path) -> Iterator[Report]:
+    for path in sorted(directory.glob("*/report.json"), reverse=True):
+        try:
+            resolved = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            continue
+        if resolved.is_relative_to(directory):
+            yield _read_baseline(resolved)
+
+
 def write_report(
-    *, set_name: str, backend: str, started_at: datetime, cases: list[CaseRun], runs_dir: Path
+    *,
+    set_name: str,
+    backend: str,
+    started_at: datetime,
+    cases: list[CaseRun],
+    runs_dir: Path,
+    profile_sha256: str | None = None,
+    dataset_sha256: str | None = None,
 ) -> Report:
     """All artifacts stay under runs_dir, including when existing directories are symlinks."""
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", set_name) is None:
@@ -218,17 +244,21 @@ def write_report(
     if started_at.tzinfo is None:
         raise ValueError("started_at must be timezone-aware")
     root = runs_dir.resolve()
-    directory = root / set_name
+    directory = (root / set_name).resolve()
     stamp = started_at.astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     output = directory / stamp
-    if not output.resolve().is_relative_to(root):
+    if not directory.is_relative_to(root) or not output.resolve().is_relative_to(directory):
         raise ValueError("Report path escapes runs-dir")
-    previous_paths = sorted(directory.glob("*/report.json"))
+    selected_ids = {case.id for case in cases}
     previous = next(
         (
             candidate
-            for path in reversed(previous_paths)
-            if (candidate := _read_baseline(path)).backend == backend
+            for candidate in _baselines(directory)
+            if candidate.set == set_name
+            and candidate.backend == backend
+            and candidate.profile_sha256 == profile_sha256
+            and candidate.dataset_sha256 == dataset_sha256
+            and (profile_sha256 is None or {case.id for case in candidate.cases} == selected_ids)
         ),
         None,
     )
@@ -239,8 +269,10 @@ def write_report(
         cases=cases,
         aggregates=aggregate_scores(cases),
         diff=None,
-        gates=compute_gates(cases, live=backend == "live"),
+        gates=compute_gates(cases, live=backend in {"live", "parity"}),
         unmeasured_gates={gate: "not measured" for gate in UNMEASURED_GATES},
+        profile_sha256=profile_sha256,
+        dataset_sha256=dataset_sha256,
     )
     if previous is not None:
         report.diff = _difference(report, previous)

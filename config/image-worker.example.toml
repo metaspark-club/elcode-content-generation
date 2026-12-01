@@ -1,0 +1,4 @@
+# Replace the origin with the deployed #25 worker. The adapter adds /v1.
+base_url = "http://localhost:8002"
+timeout_s = 60.0
+# api_key_env = "IMAGE_WORKER_API_KEY"

@@ -82,19 +82,23 @@ def compute_gates(cases: list[CaseRun], *, live: bool) -> dict[str, GateResult]:
     lint_rows = (
         [lint for case in cases if (lint := _lint_first_try(case)) is not None] if live else []
     )
-    results = {}
-    for key, gate in GATES.items():
-        rows = lint_rows if gate.metric is None else by_metric.get(gate.metric, [])
-        n = sum(row.n for row in rows)
-        if not rows:
-            results[key] = GateResult(None, gate.threshold, gate.op, None, 0, "not measured")
-            continue
-        value = (
-            mean(row.value for row in rows)
-            if n == len(rows)
-            else fmean((row.value for row in rows), weights=(row.n for row in rows))
+    return {
+        key: evaluate_gate(
+            gate, lint_rows if gate.metric is None else by_metric.get(gate.metric, [])
         )
-        results[key] = GateResult(
-            value, gate.threshold, gate.op, _OPERATORS[gate.op](value, gate.threshold), n, gate.note
-        )
-    return results
+        for key, gate in GATES.items()
+    }
+
+
+def evaluate_gate(gate: Gate, rows: list[ScoreRow]) -> GateResult:
+    n = sum(row.n for row in rows)
+    if not rows:
+        return GateResult(None, gate.threshold, gate.op, None, 0, "not measured")
+    value = (
+        mean(row.value for row in rows)
+        if n == len(rows)
+        else fmean((row.value for row in rows), weights=(row.n for row in rows))
+    )
+    return GateResult(
+        value, gate.threshold, gate.op, _OPERATORS[gate.op](value, gate.threshold), n, gate.note
+    )

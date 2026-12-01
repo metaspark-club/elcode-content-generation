@@ -41,6 +41,7 @@ from content_gen.ports.asset_locator import NoAssetLocator
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
 from content_gen.wiring import (
     ImageModelConfig,
+    ImageWorkerConfig,
     LivePipelines,
     build_live_pipelines,
     load_default_prompts,
@@ -76,6 +77,16 @@ def _load_image(path: Path) -> ImageModelConfig:
         raise RuntimeError(f"Invalid or unreadable CONTENT_GEN_IMAGE_CONFIG file {path}") from None
 
 
+def _load_image_worker(path: Path) -> ImageWorkerConfig:
+    try:
+        with path.open("rb") as config_file:
+            return ImageWorkerConfig.model_validate(tomllib.load(config_file))
+    except (OSError, ValueError):
+        raise RuntimeError(
+            f"Invalid or unreadable CONTENT_GEN_IMAGE_WORKER_CONFIG file {path}"
+        ) from None
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -109,10 +120,19 @@ def create_app(
 
     models: ModelRegistry | None = None
     image: ImageModelConfig | None = None
+    image_worker: ImageWorkerConfig | None = None
     if settings.pipeline_backend == "live" and pipelines is None and executor_factory is None:
         if settings.models_config is None:
             raise RuntimeError("Set CONTENT_GEN_MODELS_CONFIG to enable the live backend")
-        if settings.objects_dir.name != "objects":
+        if settings.image_config is not None and settings.image_worker_config is not None:
+            raise RuntimeError(
+                "Set either CONTENT_GEN_IMAGE_CONFIG or CONTENT_GEN_IMAGE_WORKER_CONFIG"
+            )
+        if settings.image_worker_config is not None:
+            if not settings.objects_dir.is_dir():
+                raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must be an existing shared directory")
+            image_worker = _load_image_worker(settings.image_worker_config)
+        elif settings.objects_dir.name != "objects":
             raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must name a directory called objects")
         models = _load_models(settings.models_config)
         if settings.image_config is not None:
@@ -131,6 +151,8 @@ def create_app(
                     env=os.environ,
                     workdir=settings.objects_dir.parent,
                     image=image,
+                    image_worker=image_worker,
+                    objects_dir=settings.objects_dir if image_worker is not None else None,
                     asset_locator=NoAssetLocator(),
                 )
 

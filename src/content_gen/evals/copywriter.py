@@ -32,7 +32,14 @@ from content_gen.evals.compare import (
     expand_cells,
     read_matrix,
 )
-from content_gen.evals.sets import ROOT, EvalCase, load_set
+from content_gen.evals.runner import require_live_keys
+from content_gen.evals.sets import (
+    EvalCase,
+    is_public_synthetic_set,
+    is_seeded_or_synthetic,
+    load_set,
+    private_eval_destination,
+)
 from content_gen.operations.provenance import (
     InMemoryProvenanceSink,
     ProvenanceRecorder,
@@ -52,7 +59,6 @@ _CAPTIONS = "content.generate_captions"
 _ARMS = ("one_call", "three_calls")
 _DEFAULT_RUNS = Path("evals/runs")
 _EXPECTED_FAILURE = (ValueError, ModelError, TimeoutError)
-_SYNTHETIC_SETS = frozenset({"claim_traps", "injection", "multi_brand", "non_english", "sparse"})
 
 
 @dataclass(frozen=True)
@@ -459,6 +465,7 @@ async def _run_live(
     bge = registry.endpoint("embedding-main")
     if bge.model_name.split("/")[-1].lower() != "bge-m3":
         raise ValueError("The comparison requires BGE-M3 embeddings")
+    require_live_keys(registry, env)
     keys = {endpoint.api_key_env for endpoint in registry.endpoints.values()}
     secrets = tuple(env[name] for name in keys if name is not None and env.get(name))
     async with httpx.AsyncClient(
@@ -498,18 +505,11 @@ def run_copywriter(
     started_at: datetime,
     runs_dir: Path | None,
 ) -> Path:
-    if source not in _SYNTHETIC_SETS:
+    public_synthetic = is_public_synthetic_set(source)
+    if not public_synthetic:
         if not approved_external_data:
             raise ValueError("Select a named synthetic set or attest --approved-external-data")
-        if runs_dir is None:
-            raise ValueError("External evals require an explicit private --runs-dir")
-        destination = runs_dir.resolve()
-        repo_root = ROOT.resolve()
-        if not destination.is_relative_to(repo_root / "evals" / "private") and any(
-            (parent / ".git").exists() for parent in (destination, *destination.parents)
-        ):
-            raise ValueError("External eval reports must go under evals/private or outside Git")
-        runs_dir = destination
+        runs_dir = private_eval_destination(runs_dir)
         cache_dir = None
     if not 1 <= len(model_names) <= 3 or len(set(model_names)) != len(model_names):
         raise ValueError("Select one to three distinct copywriter candidates")
@@ -521,6 +521,12 @@ def run_copywriter(
     ]
     if not cases or set(case_ids) - {case.id for case in cases}:
         raise ValueError("Select existing generate_captions cases")
+    if (
+        not public_synthetic
+        and any("golden" in case.tags for case in cases)
+        and any(is_seeded_or_synthetic(case) for case in cases)
+    ):
+        raise ValueError("Select golden or seeded/synthetic copywriter cases separately")
     inputs = (mapping(case.payload().get("input")) for case in cases)
     if any(data.get("previous_candidates") or data.get("revision_instructions") for data in inputs):
         raise ValueError("The copywriter experiment only evaluates first drafts")

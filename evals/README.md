@@ -16,7 +16,9 @@ Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
 `expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`, `route`),
 and optional `tags`. Validation errors include the line number. The file stem names
-the set; reuse it to compare an edited set with its previous run.
+the set. A previous CLI run is comparable when its set name, selected case IDs and
+request payloads match. Label edits remain comparable. Reports from before request
+fingerprints were recorded start a new baseline on the next run.
 
 Reports are Markdown and JSON under `evals/runs/<set>/<UTC timestamp>/`, or under
 `--runs-dir`. They include case outcomes, metric means/pass rates and previous-run
@@ -75,8 +77,9 @@ it counts independently reviewed final backgrounds.
 Gates with no applicable data are marked `not measured`. The initial lint gate
 needs live call records so it can exclude schema repairs, transport retries and
 critic-triggered revisions. The critic findings for generated seed images appear
-under `baked_text_seed_rate`, including seeds that V3 rejected. Standard CLI
-runs leave the final-background gate unmeasured. Programmatic live runs can
+under `baked_text_seed_rate`, including seeds that V3 rejected. Live run reports
+leave the final-background gate unmeasured until an independent review.
+Programmatic live runs can
 supply `LiveConfig.review_final_background`. It receives the generated background
 referenced by the delivered design and returns a finding from a separate review
 of that asset, or `None` for an unreviewed image. The generated files are in
@@ -86,14 +89,48 @@ OCR-based detection and human voice rubric scores are not part of the default ru
 Comparison candidates are disqualified from the recommendation when they fail
 `unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
 
+### Review delivered backgrounds
+
+Use a new local review directory and an explicit live image profile.
+
+```bash
+uv run evals run visual --backend live --timeout 240 --image-matrix evals/matrix.sovereign.toml --background-review-dir evals/runs/visual-review
+```
+
+The export keeps each delivered final generated image as `<asset_id>.png`, records its
+case and byte digest in `manifest.json`, and creates a separate `labels.json`.
+Inspect the exported images independently of the V3 seed verdicts. Set each
+`baked_text` to `true` when the image itself contains text, `false` when it does
+not, or keep `null` until reviewed. The release gate covers the assets listed in
+that manifest. Failed operations, fallback designs and supplied assets do not
+enter the generated-image denominator.
+
+```bash
+uv run evals review-backgrounds evals/runs/visual-review
+```
+
+The offline review prints a JSON result and checks the exported bytes against the
+manifest. Missing labels leave the gate unmeasured. Exit code 0 indicates a
+complete review at or below 2%, 1 indicates an incomplete, empty or failing
+review, and 2 indicates invalid or missing artifacts.
+
 ## Private brand sets
 
 Keep real brand material in the gitignored `evals/private/<brand>/` directory.
-Never commit it or paste it into issues. For approved live evaluations, run:
+Keep the source references, approved post revisions, reviewer notes and consent
+records in the approved storage location. Check the local inventory before
+handing off a collection.
 
 ```bash
-uv run evals run evals/private/el_os_sports/golden.jsonl --backend live --models config/models.sovereign.toml
+uv run python -m content_gen.evals.golden evals/private/brand-name/golden.jsonl
 ```
+
+The check reports aggregate counts and makes no provider requests. It counts
+distinct, labelled, open first-draft briefs toward the 30-row target and surfaces
+seeded rows, missing pillar coverage and absent voice anchors. The `golden` tag
+and the readiness result describe file structure. Verify approved post sources,
+platform coverage and any authorization to send the data with the team. The
+current EL-OS Sports collection is approved for internal #85 use only.
 
 ## Comparing models (SovereignEG)
 
@@ -122,6 +159,34 @@ provider-reported costs on every send. Comparison reports count valid final
 responses after repair and include failed case IDs, failed checks, and available
 operation error codes and stages. OCR-based metrics are not measured.
 
+## Self-hosted parity (#87)
+
+Use the same named synthetic cases on the approved self-hosted serving profile.
+Supply the deployed text, vision and embedding endpoints and served model IDs in
+the model TOML. Model secrets come from the environment variables named by the
+profile. Endpoints without an `api_key_env` use unauthenticated requests.
+
+```bash
+uv run evals run smoke --case clarify_happy_path --backend live --parity --models /path/to/models.toml --runs-dir evals/runs/parity
+```
+
+Repeat `--case` to preserve the same sample across runs. For a set with visual
+operations, provide `--image-worker /path/to/worker.toml` and
+`--objects-dir /path/to/shared/objects`. Mount the object directory shared with
+the #25 worker, using the same storage keys. The worker TOML contains `base_url`
+with the origin before `/v1`, `timeout_s`, and optional `api_key_env`.
+
+```toml
+base_url = "http://image-worker:8000"
+timeout_s = 60.0
+```
+
+Parity runs use the worker's generate, poll and upscale API. The report is marked
+`parity` and records the configuration fingerprint without endpoints or keys.
+Previous reports are compared only for the same profile and selected requests.
+The command exits with status 1 when a selected case or a measured gate fails.
+Run this against the actual deployed checkpoints to measure production parity.
+
 ## Copywriter call layout (#92)
 
 Set `SOVEREIGN_API_KEY` and select a synthetic Bloom Bakery case for a small
@@ -134,13 +199,13 @@ uv run evals copywriter multi_brand --case brand-bloom-weekday-toast --matrix ev
 Repeat `--case` to select multiple briefs. The pilot requires at most 19 sends
 per case before retries for two candidates. The request cap counts uncached
 sends and the EGP cap uses reported charges. Calls already in flight can
-finish after they cross the cost cap. Run private goldens from
-`evals/private/<brand>/` only after explicit approval to send them, using the
-JSONL path in place of `multi_brand` and adding `--approved-external-data`
-and `--runs-dir evals/private/<brand>/runs`. Custom JSONL inputs always disable
-the response cache and require a report directory in `evals/private/` or
-outside Git. A budget interruption records the point where work stopped and
-preserves any report rows with measurements.
+finish after they cross the cost cap. Once the team approves the selected
+files, exact model destination and use for #92, use the private JSONL path, add
+`--approved-external-data`, and set `--runs-dir evals/private/<brand>/runs` or
+another location covered by that approval outside Git. Select golden and seeded
+or synthetic cohorts separately. Custom JSONL inputs disable the response cache.
+A budget interruption records the point where work stopped and preserves report
+rows with measurements.
 
 The two arms share each case's C1 angles, C2 evidence and rendered C3 context.
 They use the same C3 candidate model and per-call sampling settings. One arm
