@@ -37,7 +37,7 @@ _CHAT: dict[str, object] = {
 }
 
 
-def _registry(tmp_path: Path, mode: str) -> ModelRegistry:
+def _registry(tmp_path: Path, mode: str, text_options: str) -> ModelRegistry:
     path = tmp_path / "models.toml"
     path.write_text(
         "".join(
@@ -54,6 +54,7 @@ api_key_env = "SOVEREIGN_API_KEY"
 json_mode = "{mode}"
 reasoning_request = {{reasoning_effort = "low"}}
 '''
+            + (text_options if kind == "text" else "")
             for kind in ("text", "vision", "embedding")
         ),
         encoding="utf-8",
@@ -69,6 +70,10 @@ reasoning_request = {{reasoning_effort = "low"}}
         "no-json-mode",
         "reasoning-off",
         "reasoning-on",
+        "reasoning-off-request-sent",
+        "reasoning-on-request-sent",
+        "max-tokens-headroom-added",
+        "truncated-null-content-errors",
         "usage-and-cost",
         "think-block-stripped",
         "retryable-statuses",
@@ -82,12 +87,20 @@ reasoning_request = {{reasoning_effort = "low"}}
 def test_openai_wire_contract(
     scenario: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """#89 / #161: protect request modes, response metadata, and safe failure classification."""
+    """#89 / #161 / #176: protect request modes, token limits and failure classification."""
     mode = {
         "json-object-mode": "json_object",
         "no-json-mode": "none",
     }.get(scenario, "json_schema")
-    registry = _registry(tmp_path, mode)
+    has_off_request = scenario in {"reasoning-off-request-sent", "reasoning-on-request-sent"}
+    text_options = (
+        'reasoning_off_request = {reasoning_effort = "none", reasoning = {enabled = false}}\n'
+        if has_off_request
+        else ""
+    )
+    if scenario == "max-tokens-headroom-added":
+        text_options = "max_tokens_headroom = 4096\n"
+    registry = _registry(tmp_path, mode, text_options)
     env = {} if scenario == "missing-key" else {"SOVEREIGN_API_KEY": _KEY}
     store = FakeImageWorker()
     store.objects.update({"image.png": b"\x89PNG\r\n\x1a\n", "unknown": b"not an image"})
@@ -177,6 +190,18 @@ def test_openai_wire_contract(
                         assert error.value.retryable == (scenario == "retryable-statuses")
                         assert _KEY not in str(error.value)
                         assert _ERROR_BODY not in str(error.value)
+                elif scenario == "truncated-null-content-errors":
+                    for content in (None, ""):
+                        payload = {
+                            "choices": [
+                                {"message": {"content": content}, "finish_reason": "length"}
+                            ]
+                        }
+                        with pytest.raises(
+                            ModelError, match=r"^Model answer truncated at max_tokens$"
+                        ) as error:
+                            await ports.text.chat(_CALL, _MESSAGES, _SCHEMA)
+                        assert not error.value.retryable
                 else:
                     if scenario == "usage-and-cost":
                         payload = {
@@ -200,7 +225,7 @@ def test_openai_wire_contract(
                         }
                     call = replace(
                         _CALL,
-                        reasoning=scenario == "reasoning-on",
+                        reasoning=scenario in {"reasoning-on", "reasoning-on-request-sent"},
                         seed=None if scenario == "no-json-mode" else _CALL.seed,
                     )
                     response = await ports.text.chat(call, _MESSAGES, _SCHEMA)
@@ -226,9 +251,16 @@ def test_openai_wire_contract(
                     assert body.pop("response_format", None) == expected_format
                     if call.reasoning:
                         assert body.pop("reasoning_effort") == "low"
+                    elif has_off_request:
+                        assert body.pop("reasoning_effort") == "none"
+                        assert body.pop("reasoning") == {"enabled": False}
                     if call.seed is not None:
                         assert body.pop("seed") == 17
-                    assert body == {"temperature": 0.1, "top_p": 0.8, "max_tokens": 32}
+                    assert body == {
+                        "temperature": 0.1,
+                        "top_p": 0.8,
+                        "max_tokens": 4128 if scenario == "max-tokens-headroom-added" else 32,
+                    }
                     assert response.content == (
                         _CONTENT.lstrip() if scenario == "think-block-stripped" else _CONTENT
                     )

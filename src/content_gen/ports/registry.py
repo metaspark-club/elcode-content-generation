@@ -31,6 +31,8 @@ class Endpoint:
     api_key_env: str | None = None
     json_mode: JsonMode | None = None
     reasoning_request: dict[str, object] | None = None
+    reasoning_off_request: dict[str, object] | None = None
+    max_tokens_headroom: int = 0
 
     def __post_init__(self) -> None:
         if self.json_mode is None:
@@ -69,6 +71,8 @@ class _EndpointConfig(_StrictConfig):
     api_key_env: str | None = None
     json_mode: JsonMode | None = None
     reasoning_request: dict[str, object] | None = None
+    reasoning_off_request: dict[str, object] | None = None
+    max_tokens_headroom: int = Field(default=0, ge=0)
 
 
 class _AgentConfig(_StrictConfig):
@@ -124,6 +128,8 @@ class ModelRegistry:
                 api_key_env=row.api_key_env,
                 json_mode=row.json_mode,
                 reasoning_request=row.reasoning_request,
+                reasoning_off_request=row.reasoning_off_request,
+                max_tokens_headroom=row.max_tokens_headroom,
             )
         for binding in config.agents:
             if binding.agent in self._bindings:

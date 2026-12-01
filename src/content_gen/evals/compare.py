@@ -49,6 +49,7 @@ from content_gen.ports.model import (
 from content_gen.ports.registry import (
     AgentBinding,
     Endpoint,
+    JsonMode,
     ModelRegistry,
     ModelRegistryError,
     _Config,
@@ -60,13 +61,26 @@ AgentCode = Annotated[str, Field(pattern=r"^(C[0-9]|V[0-4]|R1)$")]
 Rate = Annotated[float, Field(ge=0, le=1)]
 
 
+class Candidate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    model: NonBlank
+    json_mode: JsonMode | None = None
+    supports_guided_json: bool | None = None
+    supports_reasoning: bool | None = None
+    reasoning_request: dict[str, object] | None = None
+    reasoning_off_request: dict[str, object] | None = None
+    max_tokens_headroom: int | None = Field(default=None, ge=0)
+    timeout_s: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+
 class Role(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
     name: NonBlank
     kind: Literal["agents", "image"] = "agents"
     agents: list[AgentCode] = Field(default_factory=list)
-    candidates: list[NonBlank] = Field(min_length=1)
+    candidates: list[NonBlank | Candidate] = Field(min_length=1)
     min_pass_rate: Rate | None = None
     min_schema_valid: Rate = 0.95
 
@@ -74,9 +88,13 @@ class Role(BaseModel):
     def validate_role(self) -> Self:
         if bool(self.agents) == (self.kind == "image"):
             raise ValueError("Specify agents or kind = 'image'")
-        if len(set(self.agents)) != len(self.agents) or len(set(self.candidates)) != len(
-            self.candidates
+        if self.kind == "image" and any(
+            isinstance(candidate, Candidate) and candidate.model_fields_set - {"model"}
+            for candidate in self.candidates
         ):
+            raise ValueError("Image candidates may only specify a model")
+        names = {item if isinstance(item, str) else item.model for item in self.candidates}
+        if len(set(self.agents)) != len(self.agents) or len(names) != len(self.candidates):
             raise ValueError("Agents and candidates must each be unique within a role")
         return self
 
@@ -135,9 +153,12 @@ def _agent_endpoint(registry: ModelRegistry, binding: AgentBinding) -> Endpoint:
     return registry.endpoint(aliases.pop())
 
 
-def _with_candidate(registry: ModelRegistry, agents: list[str], candidate: str) -> ModelRegistry:
+def _with_candidate(
+    registry: ModelRegistry, agents: list[str], candidate: Candidate
+) -> ModelRegistry:
     endpoints = dict(registry.endpoints)
     bindings = dict(registry.bindings)
+    overrides = candidate.model_dump(exclude={"model"}, exclude_unset=True)
     cloned: dict[str, Endpoint] = {}
     index = len(endpoints)
     for agent in agents:
@@ -147,7 +168,7 @@ def _with_candidate(registry: ModelRegistry, agents: list[str], candidate: str) 
             while f"eval-candidate-{index}" in endpoints:
                 index += 1
             alias = f"eval-candidate-{index}"
-            endpoint_clone = replace(endpoint, alias=alias, model_name=candidate)
+            endpoint_clone = replace(endpoint, alias=alias, model_name=candidate.model, **overrides)
             endpoints[alias] = endpoint_clone
             cloned[endpoint.alias] = endpoint_clone
         bindings[agent] = replace(binding, model_alias=cloned[endpoint.alias].alias)
@@ -165,14 +186,15 @@ def _with_candidate(registry: ModelRegistry, agents: list[str], candidate: str) 
 def expand_cells(matrix: Matrix, baseline: ModelRegistry) -> list[Cell]:
     cells: list[Cell] = []
     for role in matrix.roles:
-        for candidate in role.candidates:
+        for item in role.candidates:
+            candidate = Candidate(model=item) if isinstance(item, str) else item
             if role.kind == "image":
                 assert matrix.image is not None
-                image = matrix.image.model_copy(update={"model": candidate})
-                cells.append(Cell(role, candidate, baseline, image))
+                image = matrix.image.model_copy(update={"model": candidate.model})
+                cells.append(Cell(role, candidate.model, baseline, image))
             else:
                 registry = _with_candidate(baseline, role.agents, candidate)
-                cells.append(Cell(role, candidate, registry, matrix.image))
+                cells.append(Cell(role, candidate.model, registry, matrix.image))
     return cells
 
 

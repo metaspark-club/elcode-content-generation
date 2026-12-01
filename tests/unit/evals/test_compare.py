@@ -3,7 +3,7 @@
 import asyncio
 import json
 from base64 import b64encode
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 from PIL import Image
+from pydantic import ValidationError
 
 from content_gen.adapters.real.local_object_store import LocalObjectStore
 from content_gen.adapters.real.openai_compat import OpenAIChatModel
@@ -35,6 +36,16 @@ from content_gen.operations.provenance import LlmCallRecord, _record_usage
 from content_gen.ports.image import GenerateImageRequest
 from content_gen.ports.model import ChatMessage, ModelCall
 from content_gen.ports.registry import ModelRegistry
+
+_CANDIDATE_OPTIONS: dict[str, object] = {
+    "json_mode": "json_object",
+    "supports_guided_json": False,
+    "supports_reasoning": False,
+    "reasoning_request": {"reasoning_effort": "low"},
+    "reasoning_off_request": {},
+    "max_tokens_headroom": 0,
+    "timeout_s": 15.0,
+}
 
 
 def matrix() -> Matrix:
@@ -74,6 +85,75 @@ def scored(*records: LlmCallRecord, passed: bool = True) -> CellResult:
     return CellResult(
         [CaseRun("smoke", "content.generate_captions", "succeeded", checks, passed, records)]
     )
+
+
+@pytest.mark.parametrize(
+    ("kind", "candidates", "error"),
+    [
+        pytest.param(
+            "agents",
+            [{"model": "new-model", **_CANDIDATE_OPTIONS}],
+            None,
+            id="candidate-table-overrides-endpoint",
+        ),
+        pytest.param("agents", ["new-model"], None, id="candidate-string-unchanged"),
+        pytest.param(
+            "agents",
+            ["new-model", {"model": "new-model", "max_tokens_headroom": 0}],
+            "candidates must each be unique",
+            id="candidate-table-duplicate-model-rejected",
+        ),
+        pytest.param(
+            "image",
+            [{"model": "new-model", "timeout_s": 30.0}],
+            "Image candidates may only specify a model",
+            id="image-candidate-table-extra-rejected",
+        ),
+    ],
+)
+def test_candidate_options(kind: str, candidates: list[object], error: str | None) -> None:
+    """#176: scope overrides to a candidate's endpoint and compare by its model name."""
+    data = {
+        "baseline": "config/models.sovereign.toml",
+        "sets": ["smoke"],
+        "roles": [
+            {
+                "name": "copy",
+                "kind": kind,
+                "agents": ["C3"] if kind == "agents" else [],
+                "candidates": candidates,
+            }
+        ],
+    }
+    if error is not None:
+        with pytest.raises(ValidationError, match=error):
+            Matrix.model_validate(data)
+        return
+
+    config = Matrix.model_validate(data)
+    baseline = ModelRegistry.from_toml(ROOT / config.baseline)
+    before = baseline.endpoint("text-main")
+    overrides = _CANDIDATE_OPTIONS if isinstance(candidates[0], dict) else {}
+
+    def run_cell(cell: Cell) -> CellResult:
+        if cell.role is not None:
+            assert cell.candidate == "new-model"
+            alias = cell.registry.bindings["C3"].model_alias
+            assert alias is not None
+            assert alias != before.alias
+            assert asdict(cell.registry.endpoint(alias)) == {
+                **asdict(before),
+                "alias": alias,
+                "model_name": "new-model",
+                **overrides,
+            }
+            assert cell.registry.endpoint(before.alias) == before
+            assert cell.registry.bindings["C1"] == baseline.bindings["C1"]
+        return scored(call())
+
+    result = compare_cells(config, baseline, run_cell, Budget(max_requests=1, max_cost=1))
+    assert result.roles[0].recommendation == "new-model"
+    assert "new-model" in render_comparison(result)
 
 
 @pytest.mark.parametrize(
