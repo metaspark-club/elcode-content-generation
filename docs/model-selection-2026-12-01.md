@@ -55,7 +55,7 @@ On the same cached campaign draft, Qwen in JSON-object mode still failed the C5 
 | Synthetic case | Lint pass after final revision, baseline → follow-up | Follow-up outcome |
 | --- | --- | --- |
 | Unsupported performance claim | 1/3 → 2/3 | C5 returned non-verbatim evidence twice. C6 also returned a provider error. |
-| Start with the work campaign | 0/3 → 1/3 | All three stayed within the length range. Two had uncited written-out numbers. C5 validated, then the C6 call was unavailable. |
+| Start with the work campaign | 0/3 → 1/3 | All three stayed within the length range. Two had uncited written-out numbers. C5 validated. C6 was unavailable. |
 
 The first-pass lint metric now includes later failures when provenance shows that the case reached a critic or needed a lint revision. It still excludes runs that stop before the first lint observation. Both cases required a lint revision and withheld captions. The follow-up reused 11 cached calls, sent 11 provider requests and used 0.40 EGP in account charges. The local run summaries are `caption-issue-91-baseline/summary.json` and `caption-issue-91-revision-only/summary.json` under the existing model evaluation directory.
 
