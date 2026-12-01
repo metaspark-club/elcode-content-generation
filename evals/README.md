@@ -1,5 +1,8 @@
 # Offline evals (#83)
 
+The [1 December 2026 model selection report](../docs/model-selection-2026-12-01.md)
+records the model shortlist, screening results and remaining release gates.
+
 ```bash
 uv run evals run smoke --backend fake
 uv run evals run path/to/smoke.jsonl --runs-dir /tmp/eval-runs --fail-on-regression
