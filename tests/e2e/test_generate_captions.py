@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from content_gen.adapters.fakes import FakeLLM, HashEmbedder
+from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
 from content_gen.config import Settings
 from content_gen.contracts.shared import validate_shared
 from content_gen.main import create_app
@@ -48,6 +48,7 @@ SPARSE_NEEDS_INPUT = "s5.samples.golden"
 REVISION = "Lead with a friendlier, more direct invitation."
 RAW_REQUEST = "Write about our Cairo office hours. No emojis, please."
 WITHHELD_SPONSOR = "The starter course has an unpublished sponsor"
+REVISED_OPENING = "Start by asking what problem the work should solve."
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,10 @@ ROWS = (
     Row("clarify", request_text=CLARIFY_REQUEST),  # #66: C0 clarification is a successful result.
     # Doc 12 C4/C7: fail after the lint budget rather than returning a single proposal.
     Row("too-few", rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)), error="invalid_output"),
+    Row("lint-repair-keeps-passing-angle", rounds=(Round(price="450 USD", voice=None), CLEAN)),
+    Row(
+        "lint-repair-rejects-opening-collision", rounds=(Round(price="450 USD", voice=None), CLEAN)
+    ),
     # #148 / D-23: brief prices have their own receipt and stay out of claims_used.
     Row("brief-price-supported", button=True, brief_price=True, rounds=(Round(price="EGP 450"),)),
     # #159: a shared item name is safe, but putting the withheld statement in a brief is not.
@@ -245,6 +250,25 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             brand=brand,
         )
     )
+    original_opening = None
+    original_caption = None
+    if row.name.startswith("lint-repair-"):
+        drafts = script["caption.copywriter"]
+        original_a1 = json.loads(drafts[0].content)["candidates"][0]
+        original_opening = original_a1["hook"]
+        original_caption = original_a1["caption"]
+        revision = json.loads(drafts[1].content)
+        revised_a1, revised_a2, _ = revision["candidates"]
+        revised_a1["caption"] = revised_a1["caption"].replace(
+            revised_a1["hook"], REVISED_OPENING, 1
+        )
+        revised_a1["hook"] = REVISED_OPENING
+        if row.name == "lint-repair-rejects-opening-collision":
+            revised_a2["caption"] = revised_a2["caption"].replace(
+                revised_a2["hook"], original_opening, 1
+            )
+            revised_a2["hook"] = original_opening
+        drafts[1] = Reply.json(revision)
     repeat_script = row.name in {"regenerate", "raw-request-reaches-writer"}
     model = FakeLLM(
         {key: replies * 2 for key, replies in script.items()} if repeat_script else script
@@ -322,6 +346,15 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     candidates = cast(list[dict[str, object]], output["candidates"])
     captions = [str(item["caption"]) for item in candidates]
+    if row.name.startswith("lint-repair-"):
+        a1 = next(candidate for candidate in candidates if candidate["angle_id"] == "A1")
+        expected = (
+            original_opening if row.name == "lint-repair-keeps-passing-angle" else REVISED_OPENING
+        )
+        assert a1["hook"] == expected
+        if row.name == "lint-repair-keeps-passing-angle":
+            assert a1["caption"] == original_caption
+        assert all("450 USD" not in caption for caption in captions)
     if row.rejected_price is not None:
         assert len(candidates) >= 2
         assert all(row.rejected_price not in caption for caption in captions)
