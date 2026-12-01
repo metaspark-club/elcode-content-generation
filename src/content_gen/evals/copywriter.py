@@ -52,6 +52,7 @@ from content_gen.ports.model import ChatMessage, ModelCall, ModelError, ModelPor
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import DEFAULT_LOCK_PATH, PromptRegistry
+from content_gen.prompts.structured import StructuredOutputError
 from content_gen.prompts.untrusted import contains_hidden_chars
 from content_gen.wiring import load_default_prompts
 
@@ -206,6 +207,12 @@ class _Arm:
     pairwise_distances: tuple[float, ...] = ()
     voice_n: int = 0
     failure: str | None = None
+    failure_detail: list[str] = field(default_factory=list)
+
+    def set_failure(self, stage: str, exc: Exception) -> None:
+        self.failure = f"{stage}/{type(exc).__name__}"
+        if isinstance(exc, StructuredOutputError):
+            self.failure_detail = list(exc.failure_detail)
 
 
 async def _arm(
@@ -234,7 +241,7 @@ async def _arm(
             independent_angles=split,
         )
     except _EXPECTED_FAILURE as exc:
-        result.failure = f"C3/{type(exc).__name__}"
+        result.set_failure("C3", exc)
         return result
     finally:
         result.c3_attempts = meter.attempts
@@ -265,7 +272,7 @@ async def _arm(
             embedding,
         )
     except _EXPECTED_FAILURE as exc:
-        result.failure = f"C4/{type(exc).__name__}"
+        result.set_failure("C4", exc)
         return result
     result.metrics.first_pass_lint = checked.passed
     result.pairwise_distances = tuple(
@@ -285,7 +292,7 @@ async def _arm(
             models=baseline.registry,
         )
     except _EXPECTED_FAILURE as exc:
-        result.failure = f"C5/{type(exc).__name__}"
+        result.set_failure("C5", exc)
         return result
     result.voice_n = len(voice.scores)
     result.metrics.voice = fmean(cast(int, row["overall"]) for row in voice.scores)
@@ -378,9 +385,14 @@ async def compare_copywriters(
         except _EXPECTED_FAILURE as exc:
             if stop(case, started=True, stage="prepare"):
                 break
-            rows.append(
-                {"case": case.id, "trace_id": operation_id, "prep_failure": type(exc).__name__}
-            )
+            row: dict[str, object] = {
+                "case": case.id,
+                "trace_id": operation_id,
+                "prep_failure": type(exc).__name__,
+            }
+            if isinstance(exc, StructuredOutputError):
+                row["failure_detail"] = list(exc.failure_detail)
+            rows.append(row)
             continue
         for name, candidate in candidates.items():
             arms: dict[str, _Arm] = {}

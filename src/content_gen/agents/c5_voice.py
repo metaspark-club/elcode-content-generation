@@ -17,12 +17,14 @@ from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, strings
 from content_gen.prompts.registry import PromptRegistry
-from content_gen.prompts.structured import call_structured
+from content_gen.prompts.structured import ValidationDiagnostic, call_structured
 from content_gen.prompts.untrusted import wrap_untrusted
 from content_gen.prompts.views import compile_context
 
 from .c5_checks import (
+    EVIDENCE_ID_CODE,
     EVIDENCE_ID_ERROR,
+    TONE_DIAL_CODE,
     VoiceEvidenceError,
     code_hard_fails,
     evidence_spans,
@@ -88,7 +90,7 @@ async def critique_voice(
         f"{len(c.caption)} characters and {c.caption.count('\n')} line breaks"
         for c in captions.candidates
     )
-    prompt = prompts.resolve("caption.voice_critic@1.2.0")
+    prompt = prompts.resolve("caption.voice_critic@1.3.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
@@ -98,7 +100,7 @@ async def critique_voice(
             formatting=formatting,
         )
     )
-    task += "\nIf no golden anchors are supplied, judge voice using the dials and traits only."
+    task += "\nIf no golden anchors are supplied, judge voice using the available voice guidance."
     context = compile_context(
         "C5", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA
     )
@@ -110,10 +112,12 @@ async def critique_voice(
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)
 
-    def validate_scores(value: dict[str, object]) -> list[str]:
+    def validate_scores(value: dict[str, object]) -> list[str | ValidationDiagnostic]:
         try:
             ground_scores(value, evidence, ctx)
-        except (ContractViolation, ValidationError, VoiceEvidenceError) as exc:
+        except VoiceEvidenceError as exc:
+            return [exc.reason]
+        except (ContractViolation, ValidationError) as exc:
             return [str(exc)]
         return []
 
@@ -125,6 +129,7 @@ async def critique_voice(
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=validate_scores,
         safe_semantic_error=lambda error: error == EVIDENCE_ID_ERROR,
+        safe_semantic_codes={EVIDENCE_ID_CODE, TONE_DIAL_CODE},
     )
     by_angle = {
         str(score["candidate"]): score for score in ground_scores(output.value, evidence, ctx)
