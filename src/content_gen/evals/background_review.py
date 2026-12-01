@@ -116,8 +116,8 @@ def review_backgrounds(directory: Path) -> tuple[str, bool]:
     labels = _LABELS.validate_json(_artifact(root, "labels.json").read_bytes(), strict=True)
     labelled: dict[str, bool | None] = {}
     for label in labels:
-        asset = entries.get(label.asset_id)
-        if asset is None or asset.sha256 != label.sha256 or label.asset_id in labelled:
+        matched = entries.get(label.asset_id)
+        if matched is None or matched.sha256 != label.sha256 or label.asset_id in labelled:
             raise ValueError("Unknown, stale or duplicate final background label")
         labelled[label.asset_id] = label.baked_text
     missing = [asset_id for asset_id in entries if labelled.get(asset_id) is None]

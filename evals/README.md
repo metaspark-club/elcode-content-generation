@@ -84,6 +84,9 @@ of that asset, or `None` for an unreviewed image. The generated files are in
 the configured live work directory under `objects/` while the run is active.
 OCR-based detection and human voice rubric scores are not part of the default run.
 
+Comparison candidates are disqualified from the recommendation when they fail
+`unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
+
 ### Review delivered backgrounds
 
 Use a new local review directory and an explicit live image profile.
@@ -108,9 +111,6 @@ The offline review prints a JSON result and checks the exported bytes against th
 manifest. Missing labels leave the gate unmeasured. Exit code 0 indicates a
 complete review at or below 2%, 1 indicates an incomplete, empty or failing
 review, and 2 indicates invalid or missing artifacts.
-
-Comparison candidates are disqualified from the recommendation when they fail
-`unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
 
 ## Private brand sets
 
