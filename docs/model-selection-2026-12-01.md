@@ -46,6 +46,19 @@ The next caption replay showed a second C5 failure mode. Qwen copied literal lin
 
 On the same two cases with C5 v1.1.0, Qwen's claim-trap case cleared C5 on its repair and failed at rank. The campaign case still returned invalid JSON from C5 after both attempts. The replay reused 21 cached calls and sent four new calls. Neither result produced a caption, so the release gate still lacks claim recall and voice observations from delivered captions.
 
+### Caption revision follow-up
+
+The cache-only replay found three campaign drafts within the 600–1,300-character LinkedIn range on the first pass. Two had unsupported numbers. All three fell below 600 characters after the next revision. The old repair saw only the openings of the drafts and received a generic length message. C4 now sends the exact bound, and C3 v1.2.0 receives the full prior caption as untrusted data. First drafts and explicit regeneration still use C3 v1.1.0. An initial trial that also switched the first-draft prompt shortened the campaign drafts, which is why the new prompt is scoped to internal repairs.
+
+On the same cached campaign draft, Qwen in JSON-object mode still failed the C5 evidence pattern after repair. Mistral Small 3.2 24B returned a valid C5 judgement on the first try with Qwen held fixed upstream. Mistral is an alternate to evaluate for C5. The two cases and the exact model mix are a prompt diagnostic sample.
+
+| Synthetic case | Lint pass after final revision, baseline → follow-up | Follow-up outcome |
+| --- | --- | --- |
+| Unsupported performance claim | 1/3 → 2/3 | C5 returned non-verbatim evidence twice. C6 also returned a provider error. |
+| Start with the work campaign | 0/3 → 1/3 | All three stayed within the length range. Two had uncited written-out numbers. C5 validated, then the C6 call was unavailable. |
+
+The first-pass lint metric now includes later failures when provenance shows that the case reached a critic or needed a lint revision. It still excludes runs that stop before the first lint observation. Both cases required a lint revision and withheld captions. The follow-up reused 11 cached calls, sent 11 provider requests and used 0.40 EGP in account charges. The local run summaries are `caption-issue-91-baseline/summary.json` and `caption-issue-91-revision-only/summary.json` under the existing model evaluation directory.
+
 ## Feedback routing
 
 The 20 labelled synthetic cases in `feedback_routing` cover both gates, specific edit targets, ambiguous feedback and untrusted comments. A failed operation, a missing required route field or a missing route counts as a missed label. This denominator matters for Gemma 4 26B, which matched 16 of 17 returned routes and supplied no route on three cases.
