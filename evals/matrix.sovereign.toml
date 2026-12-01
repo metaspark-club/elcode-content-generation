@@ -58,6 +58,7 @@ name = "claim auditor"
 agents = ["C6"]
 candidates = [
     "Qwen3.8-27B-FP8",
+    { model = "mistral-small-3.2-24b-instruct-2506", supports_reasoning = false, reasoning_request = {}, reasoning_off_request = {}, max_tokens_headroom = 0 },
     "gemma-4-31b-it",
     "gpt-oss-120b",
     "gpt-oss-20b",
@@ -99,6 +100,7 @@ candidates = [
 name = "vision"
 agents = ["V3", "V4"]
 candidates = [
+    "mistral-small-3.2-24b-instruct-2506",
     "gemma-4-31b-it",
     "glm-4.5v",
     "ling-3.0-flash-vl",
