@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
+from content_gen.adapters.fakes.font_metrics import ApproxFontMetrics
 from content_gen.contracts.shared import validate_shared
+from content_gen.pipelines.visuals.qa import check_design
 from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.prompts.blocks.core import mapping, records
 
@@ -87,6 +89,7 @@ def _art_direction(
         pytest.param("t3-no-hero", _T3, id="t3-no-hero"),  # #27, #69
         pytest.param("t4-photo-background", _T4, id="t4-photo-background"),  # #31, #27
         pytest.param("solid-fallback", _T1, id="solid-fallback"),  # #31, #18
+        pytest.param("sparse-font-token", _T1, id="sparse-font-token"),  # #87
         pytest.param("font-fit", _STATEMENT, id="font-fit"),  # #69, #16
         pytest.param("overflow-warning", _T1, id="overflow-warning"),  # #69, #16
         pytest.param("bloom-brand", _T1, id="bloom-brand"),  # #18, brand isolation
@@ -107,7 +110,10 @@ def test_compose(case: str, template_id: str) -> None:
     )
 
     bloom = case == "bloom-brand"
-    snapshot_name = "bloom_bakery_full" if bloom else "elcode_full"
+    snapshot_name = {
+        "bloom-brand": "bloom_bakery_full",
+        "sparse-font-token": "elcode_minimal",
+    }.get(case, "elcode_full")
     snapshot: dict[str, object] = json.loads((_SNAPSHOTS / f"{snapshot_name}.json").read_bytes())
     template = default_catalogue().get(template_id)
     logo = _BLOOM_LOGO if bloom or case == "foreign-logo" else _ELCODE_LOGO
@@ -227,6 +233,14 @@ def test_compose(case: str, template_id: str) -> None:
                     "system",
                 )
                 assert mapping(bg["props"])["fill"] == "#D9D9D9"
+            case "sparse-font-token":
+                for props in (headline_props, mapping(layers["layer_cta"]["props"])):
+                    assert props["font_family"] == "Inter"
+                    assert props["font_weight"] == 400
+                report = check_design(
+                    doc, template, snapshot, metrics=ApproxFontMetrics(), image_tones={}
+                )
+                assert all(issue.code != "tokens" for issue in report.issues)
             case "font-fit":
                 # Four of the five-letter words need 23 columns per line. 72 px is
                 # the largest even size with room for 23 columns in the statement box.

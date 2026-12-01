@@ -12,9 +12,9 @@ from content_gen.contracts.generated.internal.poster_template_schema import (
 )
 from content_gen.pipelines.visuals.composer import contrast_ratio
 from content_gen.ports.font_metrics import FontMetricsPort
-from content_gen.prompts.blocks.core import mapping, records, sequence
+from content_gen.prompts.blocks.core import mapping, records
 
-from .design import validate_design
+from .design import font_weights, validate_design
 
 QaCode = Literal[
     "contrast",
@@ -239,7 +239,7 @@ class _Checks:
         self.fonts: dict[str, list[object]] = {}
         for font in records(fields.get("s6.fonts")):
             if isinstance(family := font.get("family"), str):
-                self.fonts.setdefault(family, []).extend(sequence(font.get("weights")))
+                self.fonts.setdefault(family, []).extend(font_weights(font))
         self.logos = {
             asset_id: token
             for token in records(fields.get("s6.logos"))
