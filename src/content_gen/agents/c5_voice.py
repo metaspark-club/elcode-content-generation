@@ -18,10 +18,10 @@ from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import wrap_untrusted
 from content_gen.prompts.views import compile_context
 
-from .c5_checks import VoiceCritique, code_hard_fails, score_errors
+from .c5_checks import EVIDENCE_QUOTE_ERROR, code_hard_fails, score_errors, voice_score_schema
 from .caption_types import CaptionSet
 
-_MODEL_SCHEMA = VoiceCritique.model_json_schema()
+_MODEL_SCHEMA = voice_score_schema()
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,16 +65,21 @@ async def critique_voice(
         "angles": [filtered(angle.name) for angle in plan.angles],
     }
     documents = [
-        wrap_untrusted("document", f"{c.hook} | {c.caption} | {c.cta}", attrs={"id": c.angle_id})
+        wrap_untrusted("document", " ".join(c.caption.split()), attrs={"id": c.angle_id})
         for c in captions.candidates
     ]
-    prompt = prompts.resolve("caption.voice_critic@1.0.0")
+    formatting = "\n".join(
+        f"{len(c.caption)} characters and {c.caption.count('\n')} line breaks"
+        for c in captions.candidates
+    )
+    prompt = prompts.resolve("caption.voice_critic@1.1.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
         .format(
             brief=wrap_untrusted("note", json.dumps(projection, ensure_ascii=False)),
             candidates="\n".join(documents),
+            formatting=formatting,
         )
     )
     task += "\nIf no golden anchors are supplied, judge voice using the dials and traits only."
@@ -96,6 +101,7 @@ async def critique_voice(
         _MODEL_SCHEMA,
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=lambda value: score_errors(value, "schemas/" + prompt.output_schema, texts, ctx),
+        safe_semantic_error=lambda error: error == EVIDENCE_QUOTE_ERROR,
     )
     by_angle = {str(s["candidate"]): s for s in records(output.value["scores"])}
     scores: list[dict[str, object]] = []

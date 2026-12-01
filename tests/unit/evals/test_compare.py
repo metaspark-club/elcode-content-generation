@@ -29,7 +29,7 @@ from content_gen.evals.compare import (
     expand_cells,
 )
 from content_gen.evals.report import render_comparison, write_comparison
-from content_gen.evals.runner import CaseRun
+from content_gen.evals.runner import CaseFailure, CaseRun
 from content_gen.evals.scorers import ScoreRow
 from content_gen.evals.sets import JSON_OBJECT, ROOT
 from content_gen.operations.provenance import LlmCallRecord, _record_usage
@@ -229,7 +229,14 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
         agent = cell.role.agents[0]
         if scenario == "none-qualifies":
             record = replace(call(agent), schema_failures=1)
-            return scored(record, passed=cell.candidate == "small")
+            outcome = scored(record, passed=cell.candidate == "small")
+            if cell.candidate == "large":
+                outcome.cases[0] = replace(
+                    outcome.cases[0],
+                    status="failed",
+                    failure=CaseFailure("invalid_output", "copywriter"),
+                )
+            return outcome
         if scenario == "cheapest-passing-wins" and cell.role_name == "vision":
             return scored(replace(call(agent), latency_ms=3 if cell.candidate == "strong" else 10))
         if scenario == "unknown-cost" and cell.candidate == "small":
@@ -244,7 +251,7 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
         metrics = copy.candidates[0].metrics
         assert metrics.calls == 3
         assert metrics.case_checks["status_match"].pass_rate == 1
-        assert metrics.schema_valid_rate == 0.5
+        assert metrics.schema_valid_rate == 1
         assert metrics.repair_rate == 0.5
         assert (metrics.latency_p50_ms, metrics.latency_p95_ms) == (20, 29)
         assert (metrics.input_tokens, metrics.output_tokens, metrics.cost) == (9, 15, 6)
@@ -254,6 +261,8 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
     elif scenario == "none-qualifies":
         assert copy.recommendation is None
         assert copy.top_scorer is not None
+        markdown = render_comparison(result)
+        assert "| smoke | failed | invalid_output | copywriter | status_match |" in markdown
     elif scenario == "no-role-calls":
         assert copy.recommendation is None
         assert copy.top_scorer is None

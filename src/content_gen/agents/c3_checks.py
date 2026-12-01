@@ -7,6 +7,19 @@ from content_gen.agents.c4_checks import first_sentence, normalize
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.prompts.blocks.core import records
 
+_ANGLE_SET = "Use each of the three brief angle_ids exactly once."
+_HOOK = "hook must be the first sentence."
+_OPENING = "vary the first six words."
+_CITATION = "cite an allowed F alias and a nonempty verbatim span."
+_CTA_NULL = "both CTA fields must be null."
+_CTA_SUPPLIED = "supply CTA wording and a rendered CTA alias."
+_ANGLE_REPAIR = frozenset({_HOOK, _OPENING, _CITATION, _CTA_NULL, _CTA_SUPPLIED})
+
+
+def safe_caption_error(error: str) -> bool:
+    angle, _, diagnostic = error.partition(": ")
+    return error == _ANGLE_SET or (angle in ("A1", "A2", "A3") and diagnostic in _ANGLE_REPAIR)
+
 
 def caption_errors(
     output: dict[str, object],
@@ -22,27 +35,27 @@ def caption_errors(
         or len(allowed) != 3
         or {c["angle_id"] for c in candidates} != allowed.keys()
     ):
-        return ["Use each of the three brief angle_ids exactly once."]
+        return [_ANGLE_SET]
     errors: list[str] = []
     openings: set[tuple[str, ...]] = set()
     for c in candidates:
         angle, caption = str(c["angle_id"]), str(c["caption"])
         hook = normalize(str(c["hook"]))
         if not hook or hook != first_sentence(caption):
-            errors.append(f"{angle}: hook must be the first sentence.")
+            errors.append(f"{angle}: {_HOOK}")
         words = tuple(re.findall(r"\w+", caption.casefold())[:6])
         if words in openings:
-            errors.append(f"{angle}: vary the first six words.")
+            errors.append(f"{angle}: {_OPENING}")
         openings.add(words)
         for claim in records(c["claims_used"]):
             span = str(claim["text_span"])
             if claim["fact_id"] not in allowed[angle] or not span.strip() or span not in caption:
-                errors.append(f"{angle}: cite an allowed F alias and a nonempty verbatim span.")
+                errors.append(f"{angle}: {_CITATION}")
         if no_cta:
             if c["cta_id"] is not None or c["cta"] is not None:
-                errors.append(f"{angle}: both CTA fields must be null.")
+                errors.append(f"{angle}: {_CTA_NULL}")
         elif c["cta_id"] not in ctas or c["cta"] is None:
-            errors.append(f"{angle}: supply CTA wording and a rendered CTA alias.")
+            errors.append(f"{angle}: {_CTA_SUPPLIED}")
     return errors
 
 
