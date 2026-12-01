@@ -11,6 +11,7 @@ from content_gen.agents.v1_checks import (
     brand_visual,
     cutout_plan,
     prompt_errors,
+    safe_prompt_error,
     to_fractions,
 )
 from content_gen.contracts.boundary import contract_registry
@@ -241,6 +242,7 @@ async def direct_art(
             _SCHEMA,
             guided=models.endpoint(call.model_alias).supports_guided_json,
             semantic=check,
+            safe_semantic_error=lambda error: safe_prompt_error(error, brand),
         )
     except StructuredOutputError as exc:
         raise V1Error("invalid_output", "; ".join(exc.errors)) from exc

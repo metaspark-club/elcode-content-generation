@@ -195,6 +195,7 @@ async def write_captions(
             fact_ids=tuple(dict.fromkeys((*message_proof, *picks.fact_ids, *fact_ids))),
             passage_ids=picks.passage_ids,
         ),
+        canonical_strategy_ids=True,
     )
     ctx = Context(inp)
     if not any(row.get("id") == plan.objective_id for row in records(ctx.get("s4.objectives"))):

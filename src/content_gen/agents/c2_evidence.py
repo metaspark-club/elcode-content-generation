@@ -56,6 +56,7 @@ async def select_evidence(
             platform=platform,
             fact_ids=tuple(str(f["fact_id"]) for f in candidates["facts"]),
         ),
+        canonical_strategy_ids=True,
     )
     ctx = Context(inp)
 

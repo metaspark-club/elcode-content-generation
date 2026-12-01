@@ -19,7 +19,7 @@ from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import neutralize, wrap_untrusted
 from content_gen.prompts.views import compile_context
 
-from .c1_checks import ID_FIELDS, map_plan, plan_errors
+from .c1_checks import ID_FIELDS, SAFE_PLAN_ERRORS, map_plan, plan_errors
 from .c1_checks import rotation_ranking as rotation_ranking
 
 
@@ -57,11 +57,11 @@ def _intent_projection(parsed: Intent, inp: RenderInput) -> str:
             "pillar_id",
             "campaign_id",
             "objective_id",
-            "cta_id",
             "platform",
             "language",
         }
     )
+    projection["cta_id"] = ctx.allocations.get(parsed.cta_id.root) if parsed.cta_id else None
     projection["format"] = (
         parsed.format.root if parsed.format and not ctx.blocked_text(parsed.format.root) else None
     )
@@ -96,7 +96,7 @@ async def plan_post(
         ),
         fact_ids=None if selection_fact_ids is None else tuple(selection_fact_ids),
     )
-    inp = RenderInput(snapshot, selection)
+    inp = RenderInput(snapshot, selection, canonical_strategy_ids=True)
     prompt = prompts.resolve("caption.strategist@1.0.0")
     task = (
         prompt.user_template.rstrip()
@@ -105,8 +105,7 @@ async def plan_post(
         .rstrip()
     )
     model_schema = _CAMPAIGN_SCHEMA if selection.campaign_id else _MODEL_SCHEMA
-    # Some blocks abbreviate pillar/segment IDs; show the actual snapshot choices
-    # in the output spec rather than asking the model to guess opaque IDs.
+    # List the same snapshot IDs in the output spec as the strategy context.
     fields = mapping(snapshot.get("fields"))
     properties = dict(model_schema["properties"])
     for key, source in ID_FIELDS.items():
@@ -153,6 +152,7 @@ async def plan_post(
         model_schema,
         guided=models.endpoint(call.model_alias).supports_guided_json,
         semantic=semantic,
+        safe_semantic_error=SAFE_PLAN_ERRORS.__contains__,
     )
     brief, used = map_plan(result.value, aliases)
     warnings = strings(brief["warnings"])

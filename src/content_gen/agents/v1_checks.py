@@ -1,8 +1,10 @@
 """Doc 12 V1: deterministic checks on the image description, subject and scrim."""
 
+import json
 import re
 from collections.abc import Mapping, Set
 from dataclasses import dataclass
+from enum import StrEnum
 
 from content_gen.agents.v2_checks import cutout_photo, cutout_photo_rejection
 from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
@@ -14,6 +16,7 @@ from content_gen.contracts.generated.internal.v1_art_director_output_schema impo
 from content_gen.operations.snapshot import image_asset_conflicts
 from content_gen.ports.image import SubjectBox
 from content_gen.prompts.blocks.core import mapping, records, strings
+from content_gen.prompts.untrusted import detect_instructions, neutralize
 
 _COMMON_RGB = {
     "black": (0, 0, 0),
@@ -61,6 +64,25 @@ _STYLE = re.compile(r"\b(?:style of|inspired by|by artist|artstation)\b")
 _MULTI = re.compile(
     r"\b(?:collage|montage|split[ -]screen|multiple scenes|grid of images|triptych|diptych)\b"
 )
+_NAMED_COLOUR_PREFIX = "named colour: precede ("
+
+
+class _PromptError(StrEnum):
+    TEMPLATE = "template: choose an offered template_id"
+    WORDS = "words: use 40 to 90 words in the background prompt"
+    NEGATION = "negation: describe the image in positive terms"
+    PALETTE = "palette: use brand colours for the background and scrim"
+    HEX = "hex in prompt: each code must belong to the listed palette and brand"
+    BRAND_NAMES = "brand names: omit brands and trademarks"
+    ARTIST_STYLE = "artist style: describe the medium directly"
+    PEOPLE = "people: the brand does not allow generated people"
+    BAKED_TEXT = "baked text: keep lettering and logos out of the image"
+    ONE_CONCEPT = "one concept: use a single scene"
+    SUBJECT_CLEAR = "subject clear: move the subject outside text slots and logo zone"
+    SCRIM_OPACITY = "scrim: opacity when needed must be between 0.2 and 0.8"
+    SCRIM_BAND = "scrim: required for a band template"
+    RATIONALE = "rationale: explain the choice in 1 to 40 words"
+    ALT_TEXT = "alt text: describe the background in 1 to 25 words"
 
 
 @dataclass(frozen=True)
@@ -164,20 +186,44 @@ def cutout_plan(
     return plan, None
 
 
+def _named_colour_error(code: str, name: str) -> str:
+    message = f"{_NAMED_COLOUR_PREFIX}{code}) with its colour name"
+    if name.isprintable() and detect_instructions("brand colour", name) is None:
+        message += " " + json.dumps(neutralize(name), ensure_ascii=False)
+    return message
+
+
+def safe_prompt_error(error: str, brand: BrandVisual) -> bool:
+    if error in _PromptError:
+        return True
+    if not error.startswith(_NAMED_COLOUR_PREFIX):
+        return False
+    code = error.removeprefix(_NAMED_COLOUR_PREFIX).partition(")")[0]
+    if not _HEX.fullmatch(code):
+        return False
+    names = {code: name for name, code in brand.colours}
+    if names and code not in names:
+        return False
+    # Match the complete template using a brand label or a code-authored fallback.
+    return error == _named_colour_error(code, names.get(code) or nearest_colour_name(code))
+
+
 def _colour_errors(out: V1ArtDirectorModelOutput, text: str, brand: BrandVisual) -> list[str]:
-    names = {code: name.casefold() for name, code in brand.colours}
+    names = {code: name for name, code in brand.colours}
     palette = {c.root.upper() for c in out.background.palette}
-    errors = []
+    errors: list[str] = []
     if names and not (palette | {out.scrim.colour.upper()}) <= names.keys():
-        errors.append("palette: use brand colours for the background and scrim")
+        errors.append(_PromptError.PALETTE)
     prompt_hexes = {code.upper() for code in _HEX.findall(text)}
     if prompt_hexes - palette or (names and prompt_hexes - names.keys()):
-        errors.append("hex in prompt: each code must belong to the listed palette and brand")
+        errors.append(_PromptError.HEX)
     for code in sorted(palette):
         name = names.get(code) or nearest_colour_name(code)
         occurrences = re.finditer(re.escape(f"({code.casefold()})"), text)
-        if not any(name in " ".join(text[: m.start()].split()[-4:]) for m in occurrences):
-            errors.append(f"named colour: precede ({code}) with its colour name")
+        if not any(
+            name.casefold() in " ".join(text[: m.start()].split()[-4:]) for m in occurrences
+        ):
+            errors.append(_named_colour_error(code, name))
     return errors
 
 
@@ -190,29 +236,29 @@ def prompt_errors(
 ) -> list[str]:
     errors: list[str] = []
     if out.template_id not in offered_ids:
-        errors.append("template: choose an offered template_id")
+        errors.append(_PromptError.TEMPLATE)
     text = " ".join(out.background.prompt.casefold().split()).replace(
         "\N{RIGHT SINGLE QUOTATION MARK}", "'"
     )
     words = set(_WORD.findall(text))
     if not 40 <= len(text.split()) <= 90:
-        errors.append("words: use 40 to 90 words in the background prompt")
+        errors.append(_PromptError.WORDS)
     if _NEGATION.search(text):
-        errors.append("negation: describe the image in positive terms")
+        errors.append(_PromptError.NEGATION)
     errors.extend(_colour_errors(out, text, brand))
     if any(
         re.search(rf"(?<!\w){re.escape(name.casefold())}(?!\w)", text)
         for name in (*brand.brand_names, *TRADEMARKS)
     ):
-        errors.append("brand names: omit brands and trademarks")
+        errors.append(_PromptError.BRAND_NAMES)
     if _STYLE.search(text):
-        errors.append("artist style: describe the medium directly")
+        errors.append(_PromptError.ARTIST_STYLE)
     if not brand.people_allowed and words & PEOPLE_WORDS:
-        errors.append("people: the brand does not allow generated people")
+        errors.append(_PromptError.PEOPLE)
     if words & TEXT_WORDS:
-        errors.append("baked text: keep lettering and logos out of the image")
+        errors.append(_PromptError.BAKED_TEXT)
     if _MULTI.search(text):
-        errors.append("one concept: use a single scene")
+        errors.append(_PromptError.ONE_CONCEPT)
     stems = {w.removesuffix("s") for w in words}
     for motif in brand.forbidden_motifs:
         parts = {
@@ -223,13 +269,13 @@ def prompt_errors(
     if template and out.subject_box is not None and not out.cutout.needed:
         regions = [s.bbox for s in template.text_slots] + [template.logo_zone.bbox]
         if any(_overlaps(out.subject_box, r) for r in regions):
-            errors.append("subject clear: move the subject outside text slots and logo zone")
+            errors.append(_PromptError.SUBJECT_CLEAR)
     if out.scrim.needed and not 0.2 <= out.scrim.opacity <= 0.8:
-        errors.append("scrim: opacity when needed must be between 0.2 and 0.8")
+        errors.append(_PromptError.SCRIM_OPACITY)
     if template and template.scrim.mode == "band" and not out.scrim.needed:
-        errors.append("scrim: required for a band template")
+        errors.append(_PromptError.SCRIM_BAND)
     if not 1 <= len(out.rationale.split()) <= 40:
-        errors.append("rationale: explain the choice in 1 to 40 words")
+        errors.append(_PromptError.RATIONALE)
     if not 1 <= len(out.alt_text_draft.split()) <= 25:
-        errors.append("alt text: describe the background in 1 to 25 words")
+        errors.append(_PromptError.ALT_TEXT)
     return errors

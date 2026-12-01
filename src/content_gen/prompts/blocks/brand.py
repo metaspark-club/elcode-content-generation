@@ -99,9 +99,10 @@ def audience(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
     chosen = "none"
     for index, segment in enumerate(segments):
         path = f"s3.segments[{index}]"
-        alias = chr(ord("A") + index)
+        real_id = str(segment["id"])
+        alias = real_id if inp.canonical_strategy_ids else chr(ord("A") + index)
         if not summary or segment["id"] == inp.selection.segment_id:
-            ctx.aliases[alias] = str(segment["id"])
+            ctx.aliases[alias] = real_id
         if segment["id"] != inp.selection.segment_id:
             if summary:
                 continue
@@ -481,18 +482,22 @@ def channel_lines(ctx: Context, *, numbers_only: bool = False) -> list[BlockLine
 
 
 def pillar(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
-    """names lists all pN aliases and names; selected keeps name, purpose, tone and treatment."""
+    """Show pillar IDs and names, or details for the selected pillar."""
     ctx = Context(inp, options)
     variant = options.get("variant")
     path, item = selected(ctx, "s7.pillars", inp.selection.pillar_id)
     lines: list[BlockLine] = []
     pillars = records(ctx.get("s7.pillars"))
-    for index, record in enumerate(pillars, 1):
+    displays = [
+        str(record["id"]) if inp.canonical_strategy_ids else f"p{index}"
+        for index, record in enumerate(pillars, 1)
+    ]
+    for display, record in zip(displays, pillars, strict=True):
         if variant != "selected" or record["id"] == inp.selection.pillar_id:
-            ctx.aliases[f"p{index}"] = str(record["id"])
+            ctx.aliases[display] = str(record["id"])
     if variant == "names":
         names = "; ".join(
-            f"p{n + 1} {ctx.show(f's7.pillars[{n}].name')}" for n, _ in enumerate(pillars)
+            f"{display} {ctx.show(f's7.pillars[{n}].name')}" for n, display in enumerate(displays)
         )
         return ctx.finish(
             "pillar", [ctx.annotate("Pillars: " + names, "s7.pillars")] if names else []
@@ -540,9 +545,9 @@ def pillar(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendered:
         if variant == "selected":
             return ctx.finish("pillar", lines)
     others = [
-        f"p{index} {ctx.show(f's7.pillars[{index - 1}].name')}"
-        for index, record in enumerate(records(ctx.get("s7.pillars")), 1)
-        if record.get("id") != inp.selection.pillar_id
+        f"{display} {ctx.show(f's7.pillars[{index}].name')}"
+        for index, display in enumerate(displays)
+        if pillars[index]["id"] != inp.selection.pillar_id
     ]
     if others:
         lines.append(ctx.annotate("Others: " + "; ".join(others), "s7.pillars"))

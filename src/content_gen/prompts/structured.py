@@ -103,12 +103,16 @@ async def call_structured(
     *,
     guided: bool,
     semantic: Callable[[dict[str, object]], list[str]] | None = None,
+    safe_semantic_error: Callable[[str], bool] | None = None,
 ) -> StructuredResult:
     """Return only validated objects, repairing at most once.
 
     On StructuredOutputError the caller must keep its previous good state and fail
     the node. ModelError propagates unchanged; transport retries belong to the port,
     not this output-repair budget.
+
+    An agent may allowlist exact code-authored diagnostics, including templates
+    with validated ID or numeric details, for the repair instruction.
     """
     validator = _validator(schema)
     original_messages = tuple(messages)
@@ -121,12 +125,18 @@ async def call_structured(
         value, errors = _validate(response.content, validator)
         prompt_errors = errors
         if value is not None and not errors:
+            safe_errors = []
             if contains_hidden_chars(value):
                 errors = ["$: Text fields must not contain control or invisible characters"]
             elif semantic is not None:
                 # Keep detailed semantic diagnostics locally; callbacks can interpolate text.
-                errors = [error[:200] for error in semantic(value)]
-            prompt_errors = ["$: Failed semantic validation"]
+                diagnostics = semantic(value)
+                errors = [error[:200] for error in diagnostics]
+                if safe_semantic_error is not None:
+                    safe_errors = [
+                        error[:200] for error in diagnostics if safe_semantic_error(error)
+                    ]
+            prompt_errors = safe_errors or ["$: Failed semantic validation"]
         if value is not None and not errors:
             return StructuredResult(value, attempt, repair_errors, tuple(responses))
         if attempt == 1:

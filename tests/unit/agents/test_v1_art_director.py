@@ -89,6 +89,7 @@ def _reply(kind: str, template: str) -> Reply:
         "short": " ".join(PROMPT.split()[:30]),
         "negation": PROMPT + " A surface without text.",
         "unnamed": PROMPT.replace("orange (", "accent ("),
+        "unnamed-grey": PROMPT.replace("grey (", "neutral ("),
         "people": PROMPT + " Include a woman at a desk.",
         "brand": PROMPT + " ElCode decor.",
         "motif": PROMPT + " Friendly robots gather nearby.",
@@ -140,6 +141,7 @@ class Row:
         Row("unsupported-language", (), error="unsupported_language"),
         Row("injection"),
         Row("feedback-none"),
+        Row("repair-names-colour", ("unnamed-grey", "good")),  # #178
     ],
     ids=lambda row: row.name,
 )
@@ -240,3 +242,6 @@ def test_direct_art(row: Row) -> None:
             assert wrap_untrusted("comment", _FEEDBACK) in user
         elif row.name == "feedback-none":
             assert "<constraints_from_feedback>\nnone\n</constraints_from_feedback>" in user
+        elif row.name == "repair-names-colour":
+            repair = model.calls[1].messages[-1].content
+            assert 'named colour: precede (#D9D9D9) with its colour name "Grey"' in repair
