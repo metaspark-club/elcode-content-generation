@@ -115,3 +115,38 @@ omits cost. Cache hits are free. Use `--no-cache` for fresh samples and
 provider-reported costs on every send. Comparison reports count valid final
 responses after repair and include failed case IDs, failed checks, and available
 operation error codes and stages. OCR-based metrics are not measured.
+
+## Copywriter call layout (#92)
+
+Set `SOVEREIGN_API_KEY` and select a synthetic Bloom Bakery case for a small
+pilot. The command prints the path to its JSON report.
+
+```bash
+uv run evals copywriter multi_brand --case brand-bloom-weekday-toast --matrix evals/matrix.sovereign.toml --models Qwen3.8-27B-FP8,gemma-4-31b-it --max-requests 24 --max-cost 1 --no-cache
+```
+
+Repeat `--case` to select multiple briefs. The pilot requires at most 19 sends
+per case before retries for two candidates. The request cap counts uncached
+sends and the EGP cap uses reported charges. Calls already in flight can
+finish after they cross the cost cap. Run private goldens from
+`evals/private/<brand>/` only after explicit approval to send them, using the
+JSONL path in place of `multi_brand` and adding `--approved-external-data`.
+
+The two arms share each case's C1 angles, C2 evidence and rendered C3 context.
+They use the same C3 candidate model and per-call sampling settings. One arm
+uses the production prompt. The other makes three concurrent requests, each
+using a single-angle variant of the prompt and passing the same citation and
+CTA checks. Their combined output must also satisfy the three-caption contract.
+The experiment evaluates the resulting first draft with C4 and the same
+baseline C5 judge, with no quality-loop revisions.
+
+The report includes each of the three pairwise BGE-M3 cosine distances, the mean
+voice score across the set, and whether the first draft passed lint. Aggregate
+rows show the sample size and paired mean change for each metric. The C3
+resource metrics include all available copywriter attempts, including normal
+validation and transport retries. Fresh C3 wall time includes setup, retries
+and parallel execution. EGP is the reported cost of the outputs, including the
+original cost of any cached output. The report's request budget separately
+shows actual reported spend and requests where cost was unavailable. Use
+`--no-cache` to collect fresh latency and cost measurements. Failed
+preparation, draft and scoring stages appear with their case IDs.

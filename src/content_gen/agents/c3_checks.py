@@ -8,6 +8,7 @@ from content_gen.agents.caption_types import CaptionSet
 from content_gen.prompts.blocks.core import records
 
 _ANGLE_SET = "Use each of the three brief angle_ids exactly once."
+_SINGLE_ANGLE = "Use the specified angle_id exactly once."
 _HOOK = "hook must be the first sentence."
 _OPENING = "vary the first six words."
 _CITATION = "cite an allowed F alias and a nonempty verbatim span."
@@ -18,7 +19,9 @@ _ANGLE_REPAIR = frozenset({_HOOK, _OPENING, _CITATION, _CTA_NULL, _CTA_SUPPLIED}
 
 def safe_caption_error(error: str) -> bool:
     angle, _, diagnostic = error.partition(": ")
-    return error == _ANGLE_SET or (angle in ("A1", "A2", "A3") and diagnostic in _ANGLE_REPAIR)
+    return error in (_ANGLE_SET, _SINGLE_ANGLE) or (
+        angle in ("A1", "A2", "A3") and diagnostic in _ANGLE_REPAIR
+    )
 
 
 def caption_errors(
@@ -27,15 +30,19 @@ def caption_errors(
     ctas: Mapping[str, str],
     *,
     no_cta: bool,
+    only_angle: str | None = None,
 ) -> list[str]:
     """Called only after schema validation. Unsupported numbers/offers belong to lint."""
     candidates = records(output["candidates"])
+    expected = set(allowed) if only_angle is None else {only_angle}
+    count = 3 if only_angle is None else 1
     if (
-        len(candidates) != 3
-        or len(allowed) != 3
-        or {c["angle_id"] for c in candidates} != allowed.keys()
+        len(allowed) != 3
+        or not expected.issubset(allowed)
+        or len(candidates) != count
+        or {c["angle_id"] for c in candidates} != expected
     ):
-        return [_ANGLE_SET]
+        return [_ANGLE_SET if only_angle is None else _SINGLE_ANGLE]
     errors: list[str] = []
     openings: set[tuple[str, ...]] = set()
     for c in candidates:

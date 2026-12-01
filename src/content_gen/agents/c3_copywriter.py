@@ -1,5 +1,6 @@
 """C3: write one caption per C1 angle using only the rendered evidence."""
 
+import asyncio
 import json
 import re
 import unicodedata
@@ -12,6 +13,9 @@ from content_gen.agents.c3_checks import caption_errors, map_captions, safe_capt
 from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import ContractViolation, validate_payload
+from content_gen.contracts.generated.internal.c3_copywriter_angle_output_schema import (
+    C3ExperimentalSingleAngleModelOutput,
+)
 from content_gen.contracts.generated.internal.c3_copywriter_output_schema import (
     C3CopywriterModelOutput,
 )
@@ -25,12 +29,19 @@ from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.blocks.core import Context, Rendered, mapping, records, strings
 from content_gen.prompts.blocks.prices import render_prices
-from content_gen.prompts.registry import PromptRegistry
+from content_gen.prompts.registry import PromptRegistry, PromptVersion
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import neutralize, wrap_untrusted
-from content_gen.prompts.views import CompiledContext, ContextBudgetError, compile_context
+from content_gen.prompts.views import (
+    DEFAULT_CAPS,
+    ApproxTokenizer,
+    CompiledContext,
+    ContextBudgetError,
+    compile_context,
+)
 
 _MODEL_SCHEMA = C3CopywriterModelOutput.model_json_schema()
+_ANGLE_SCHEMA = C3ExperimentalSingleAngleModelOutput.model_json_schema()
 
 
 class _Evidence(BaseModel):
@@ -174,7 +185,12 @@ async def write_captions(
     draft_to_revise: Sequence[CaptionCandidate] | None = None,
     user_request: str | None = None,
     prices: Sequence[BriefPrice] = (),
+    independent_angles: bool = False,
 ) -> C3Result:
+    if independent_angles and (
+        revision_instructions is not None or previous is not None or draft_to_revise is not None
+    ):
+        raise ValueError("The independent-angle experiment only evaluates first drafts")
     plan = Brief.model_validate(brief)
     picks = _Evidence.model_validate(evidence)
     fact_ids = [f.root for a in plan.angles for f in a.allowed_fact_ids]
@@ -204,7 +220,6 @@ async def write_captions(
     prompt = prompts.resolve(
         "caption.copywriter@1.2.0" if draft_to_revise is not None else "caption.copywriter@1.1.0"
     )
-    template = prompt.user_template.rstrip().removesuffix("\nReturn JSON only.")
     # Preserve existing direct C3 callers that pass a complete draft.
     prior_candidates = previous.candidates if isinstance(previous, CaptionSet) else previous
     revision = _revision(ctx, revision_instructions, prior_candidates)
@@ -228,7 +243,9 @@ async def write_captions(
     other_ids = set(picks.passage_ids) | set(picks.asset_ids)
     price_block = render_prices(prices, ctx)
 
-    def task(displays: Mapping[str, str]) -> tuple[str, dict[str, set[str]]]:
+    def task(
+        displays: Mapping[str, str], version: PromptVersion, angle: str | None = None
+    ) -> tuple[str, dict[str, set[str]]]:
         projection, allowed = _brief(plan, ctx, displays)
         lines = []
         for pick in picks.selection.selected:
@@ -240,17 +257,18 @@ async def write_captions(
                 continue
             reason = "" if _blocked(ctx, pick.reason) else pick.reason
             lines.append(f"{display} | {pick.role} | {wrap_untrusted('note', reason)}")
-        return template.format(
+        return version.user_template.rstrip().removesuffix("\nReturn JSON only.").format(
             brief=projection,
             brief_prices=price_block,
             selected_evidence="\n".join(lines),
             revision_block=revision + draft,
+            angle_id=angle,
         ), allowed
 
     # Budget the maximal projection. Rendering can remove options, so rebuild the
     # (never larger) task and citation allowlists from actual option rows only.
     def compile_draft() -> CompiledContext:
-        maximal_task, _ = task(ctx.allocations)
+        maximal_task, _ = task(ctx.allocations, prompt)
         return compile_context(
             "C3",
             inp,
@@ -270,27 +288,68 @@ async def write_captions(
     blocks = {**context.blocks, "user_request": context.user_request}
     facts, positioning = _options(blocks["fact_ledger"]), _options(blocks["positioning"])
     ctas = {key: value for key, value in positioning.items() if key.startswith("CTA")}
-    final_task, allowed = task({real: alias for alias, real in (facts | positioning).items()})
-    messages = assemble(PromptParts(prompt, blocks, final_task, _MODEL_SCHEMA))
+    displays = {real: alias for alias, real in (facts | positioning).items()}
+    final_task, allowed = task(displays, prompt)
 
-    def semantic(value: dict[str, object]) -> list[str]:
+    def validate(value: dict[str, object], version: PromptVersion, angle: str | None) -> list[str]:
         # The generated standalone schema guides decoding; the vendored schema
         # retains constraints (e.g. uniqueItems) not represented by the model.
         try:
-            validate_payload(f"schemas/{prompt.output_schema}", value)
+            validate_payload(f"schemas/{version.output_schema}", value)
         except ContractViolation as exc:
             return [f"{path}: {message}" for path, message in exc.errors]
-        return caption_errors(value, allowed, ctas, no_cta=plan.cta_id is None)
+        return caption_errors(value, allowed, ctas, no_cta=plan.cta_id is None, only_angle=angle)
 
-    call = models.resolve_call(prompt)
-    result = await call_structured(
-        model,
-        call,
-        messages,
-        _MODEL_SCHEMA,
-        guided=models.endpoint(call.model_alias).supports_guided_json,
-        semantic=semantic,
-        safe_semantic_error=safe_caption_error,
-    )
-    captions = map_captions(result.value, facts, ctas, allowed)
-    return C3Result(captions, captions.warnings, captions.needs_input, result.attempts, facts)
+    async def generate(
+        version: PromptVersion, schema: Mapping[str, object], angle: str | None = None
+    ) -> tuple[dict[str, object], int]:
+        rendered_task = final_task if angle is None else task(displays, version, angle)[0]
+        messages = assemble(PromptParts(version, blocks, rendered_task, schema))
+        if angle is not None:
+            tokenizer = ApproxTokenizer()
+            if (
+                sum(tokenizer.count(message.content) for message in messages)
+                > DEFAULT_CAPS["total"]
+            ):
+                raise ContextBudgetError("Independent-angle context exceeds the C3 budget")
+        call = models.resolve_call(version)
+        result = await call_structured(
+            model,
+            call,
+            messages,
+            schema,
+            guided=models.endpoint(call.model_alias).supports_guided_json,
+            semantic=lambda value: validate(value, version, angle),
+            safe_semantic_error=safe_caption_error,
+        )
+        return result.value, result.attempts
+
+    if independent_angles:
+        version = prompts.resolve("caption.copywriter.angle@1.0.0")
+        replies = await asyncio.gather(
+            *(generate(version, _ANGLE_SCHEMA, angle) for angle in allowed),
+            return_exceptions=True,
+        )
+        attempts = 0
+        candidates: list[object] = []
+        warnings: list[str] = []
+        needs_input: list[str] = []
+        for reply in replies:
+            if isinstance(reply, BaseException):
+                raise reply
+            value, count = reply
+            candidates.extend(records(value["candidates"]))
+            warnings.extend(strings(value["warnings"]))
+            needs_input.extend(strings(value["needs_input"]))
+            attempts += count
+        merged: dict[str, object] = {
+            "candidates": candidates,
+            "warnings": list(dict.fromkeys(warnings)),
+            "needs_input": list(dict.fromkeys(needs_input)),
+        }
+        if validate(merged, prompt, None):
+            raise ValueError("Independent-angle replies failed combined caption validation")
+    else:
+        merged, attempts = await generate(prompt, _MODEL_SCHEMA)
+    captions = map_captions(merged, facts, ctas, allowed)
+    return C3Result(captions, captions.warnings, captions.needs_input, attempts, facts)
