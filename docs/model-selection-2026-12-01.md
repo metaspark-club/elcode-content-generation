@@ -59,6 +59,12 @@ On the same cached campaign draft, Qwen in JSON-object mode still failed the C5 
 
 The first-pass lint metric now includes later failures when provenance shows that the case reached a critic or needed a lint revision. It still excludes runs that stop before the first lint observation. Both cases required a lint revision and withheld captions. The follow-up reused 11 cached calls, sent 11 provider requests and used 0.40 EGP in account charges. The local run summaries are `caption-issue-91-baseline/summary.json` and `caption-issue-91-revision-only/summary.json` under the existing model evaluation directory.
 
+### Isolated claim-audit follow-up
+
+C6 can be cancelled when its sibling C5 fails. In the earlier claim-trap trace, C6 was cancelled within 2 ms of the C5 failure. In the campaign trace, a Qwen C6 send spent 5,153 of 6,096 output tokens on reasoning and returned truncated JSON. One other historical unavailable response remains unclassified. New comparisons report caller cancellations separately from transport errors and exclude cancelled logical calls from schema and repair rates.
+
+Qwen3.8-27B-FP8 with reasoning disabled and Mistral Small 3.2 24B each returned valid C6 audits on the first attempt for three frozen synthetic inputs. They agreed on all nine draft decisions. Both accepted the cited control and rejected the unsupported “50% faster” control. The six fresh requests cost 0.122 EGP in account charges. The SovereignEG profile now uses Qwen with reasoning disabled for C6. Mistral remains the alternate. C6 still needs the labelled claim-trap set for the 95% recall gate.
+
 ## Feedback routing
 
 The 20 labelled synthetic cases in `feedback_routing` cover both gates, specific edit targets, ambiguous feedback and untrusted comments. A failed operation, a missing required route field or a missing route counts as a missed label. This denominator matters for Gemma 4 26B, which matched 16 of 17 returned routes and supplied no route on three cases.

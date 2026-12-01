@@ -73,7 +73,7 @@ reasoning = false
 [[agents]]
 agent = "C6"
 model_alias = "text-main"
-reasoning = true
+reasoning = false
 
 [[agents]]
 agent = "C7"

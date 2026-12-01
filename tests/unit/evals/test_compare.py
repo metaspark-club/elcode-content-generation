@@ -161,6 +161,7 @@ def test_candidate_options(kind: str, candidates: list[object], error: str | Non
     [
         "matrix-expands",
         "metrics-aggregate",
+        "cancelled-transport",
         "cheapest-passing-wins",
         "none-qualifies",
         "budget-requests-stop",
@@ -219,6 +220,13 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
                 replace(call(cost=3), latency_ms=20),
                 call("V3", cost=500),
             )
+        if scenario == "cancelled-transport" and cell.candidate == "small":
+            return scored(
+                call(),
+                replace(call(), schema_failures=1),
+                replace(call(), attempt=2, status="error", error_code="cancelled"),
+                replace(call(), status="error", error_code="unavailable"),
+            )
         if scenario.startswith("budget-"):
             try:
                 budget.reserve()
@@ -255,6 +263,10 @@ def test_compare(scenario: str, tmp_path: Path) -> None:
         assert metrics.repair_rate == 0.5
         assert (metrics.latency_p50_ms, metrics.latency_p95_ms) == (20, 29)
         assert (metrics.input_tokens, metrics.output_tokens, metrics.cost) == (9, 15, 6)
+    elif scenario == "cancelled-transport":
+        metrics = copy.candidates[0].metrics
+        assert (metrics.calls, metrics.transport_failures, metrics.cancelled_calls) == (4, 1, 1)
+        assert (metrics.schema_valid_rate, metrics.repair_rate) == (0.5, 0)
     elif scenario == "cheapest-passing-wins":
         assert copy.recommendation == "small"
         assert result.roles[1].recommendation == "strong"

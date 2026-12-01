@@ -277,7 +277,7 @@ def _comparison_row(cell: ScoredCell) -> str:
     return (
         f"| {name} | {_rate(m.pass_rate if m.calls else None)} | {_rate(m.schema_valid_rate)} | "
         f"{_rate(m.repair_rate)} | {latency} | {tokens} | {cost} | "
-        f"{m.calls} | {m.cached_calls} | {m.transport_failures} |"
+        f"{m.calls} | {m.cached_calls} | {m.transport_failures} | {m.cancelled_calls} |"
     )
 
 
@@ -308,8 +308,9 @@ def render_comparison(report: Comparison) -> str:
                 f"## {_cell(role.name)}",
                 "",
                 "| Candidate | Pass rate | Schema-valid | Repairs | p50/p95 ms | "
-                "Input/output tokens | Cost (EGP) | Calls | Cached calls | Transport failures |",
-                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+                "Input/output tokens | Cost (EGP) | Calls | Cached calls | "
+                "Transport failures | Cancelled calls |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
                 _comparison_row(role.baseline),
             ]
         )

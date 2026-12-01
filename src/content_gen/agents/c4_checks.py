@@ -559,8 +559,9 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
         hard.append(
             Issue(
                 "unsupported_number",
-                "Use only prices from the brief. Cite other numbers and dates with an eligible "
-                "fact alias and verbatim span.",
+                "Omit unsupported numbers and dates, including written-out counts. Cite retained "
+                "numbers and dates with an eligible fact alias and verbatim span. Use only prices "
+                "from the brief.",
             )
         )
     cited_prices = any(price_tokens(claim.text_span) for claim in candidate.claims_used)
