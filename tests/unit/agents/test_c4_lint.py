@@ -103,6 +103,21 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         "currency_name_before_hours": " We accept euros 24 hours a day.",
         "combined": " Elcode will disrupt the space.",
         "word_number": " You could save thirty percent.",
+        "one_pronoun": " No one is waiting. Each one has a role. The team acts as one.",
+        "one_idiom": " One-on-one or one-off sessions beat a one-size-fits-all solution.",
+        "one_handoff": " The project moves from one person to another.",
+        "duration_with_one": " It takes three days instead of one.",
+        "one_hundred": " We serve one hundred customers.",
+        "one_million": " We serve one million customers.",
+        "twenty_one": " We serve twenty-one customers.",
+        "one_thousand_two": " We serve one thousand two customers.",
+        "one_in_five": " One in five teams runs a pilot.",
+        "one_of_five": " One of five teams runs a pilot.",
+        "one_percent": " We offer one percent off.",
+        "one_percent_symbol": " We offer one % off.",
+        "one_currency": " It costs $one.",
+        "one_currency_suffix": " It costs one USD.",
+        "one_digit": " Sign up in 1 click for $1.",
         "partial_magnitude": " We have 1.3k users.",
         "banned_dash": " We disrupt\u2011the space.",
         "brand_zero_width": " El\u200bcode.",
@@ -137,6 +152,8 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         )
     elif row == "currency_name_before_hours":
         candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_002", "24 hours a day"),))
+    elif row in ("one_in_five", "one_of_five"):
+        candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_002", "five"),))
     elif row == "unknown_alias":
         candidate = replace(candidate, claims_used=(ClaimUse("fact_elcode_999", "ElCode"),))
     elif row == "missing_span":
@@ -192,6 +209,21 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         ("unknown_alias", ("invalid_citation",), ()),
         ("missing_span", ("invalid_citation",), ()),
         ("word_number", ("unsupported_number",), ()),
+        ("one_pronoun", (), ()),  # #91: pronouns and "as one" are prose.
+        ("one_idiom", (), ()),  # #91: capitalized and hyphenated idioms are prose.
+        ("one_handoff", (), ()),  # #91: "one person to another" describes a handoff.
+        ("duration_with_one", ("unsupported_number",), ()),  # #91: "three" still needs a cite.
+        ("one_hundred", ("unsupported_number",), ()),  # #91: hundreds stay numeric.
+        ("one_million", ("unsupported_number",), ()),  # #91: millions stay numeric.
+        ("twenty_one", ("unsupported_number",), ()),  # #91: hyphenated numbers stay numeric.
+        ("one_thousand_two", ("unsupported_number",), ()),  # #91: multiword numbers stay numeric.
+        ("one_in_five", ("unsupported_number",), ()),  # #91: the ratio numerator needs a cite.
+        ("one_of_five", ("unsupported_number",), ()),  # #91: "of" can introduce a denominator.
+        ("one_percent", ("unsupported_number",), ()),  # #91: written percentages stay numeric.
+        ("one_percent_symbol", ("unsupported_number",), ()),  # #91: so do symbolic percentages.
+        ("one_currency", ("unsupported_number",), ()),  # #91: currency prefixes stay numeric.
+        ("one_currency_suffix", ("unsupported_number",), ()),  # #91: so do currency suffixes.
+        ("one_digit", ("unsupported_number",), ()),  # #91: digits still need support.
         ("partial_magnitude", ("unsupported_number",), ()),
         ("banned_dash", ("banned_phrase",), ()),
         ("brand_zero_width", ("brand_spelling",), ()),
