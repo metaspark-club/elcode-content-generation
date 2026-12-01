@@ -10,7 +10,7 @@ from pydantic import JsonValue
 
 from content_gen.evals.compare import Budget, Cell, CellResult, Matrix, compare_cells
 from content_gen.evals.report import render_comparison, write_report
-from content_gen.evals.runner import CaseRun, run_set
+from content_gen.evals.runner import CaseFailure, CaseRun, run_set
 from content_gen.evals.scorers import CaseResult, ScoreRow, score
 from content_gen.evals.sets import FIXTURES, JSON_OBJECT, ROOT, EvalCase, load_set
 from content_gen.ports.registry import ModelRegistry
@@ -126,9 +126,23 @@ def check_lint_from_records(path: Path) -> None:
             (c3, c3, c5),  # Lint-triggered revision.
         )
     ]
+    runs.extend(
+        replace(
+            run_row(),
+            status="failed",
+            passed=False,
+            call_records=records,
+            failure=CaseFailure("invalid_output", stage),
+        )
+        for stage, records in (
+            ("critics", (c3, c5)),  # Valid first lint followed by a failed critic.
+            ("copywriter", (c3, c3)),  # A lint-triggered second draft failed.
+            ("copywriter", (c3,)),  # Initial C3 failed before a lint observation.
+        )
+    )
     gate = report_gates(runs, path)["c3_lint_first_try"]
     assert isinstance(gate, dict)
-    assert (gate["value"], gate["passed"], gate["n"]) == (2 / 3, False, 3)
+    assert (gate["value"], gate["passed"], gate["n"]) == (3 / 5, False, 5)
 
 
 def check_compare_disqualification(path: Path) -> None:
