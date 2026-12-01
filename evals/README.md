@@ -55,8 +55,8 @@ modified inputs as fixture misses.
 ## Release gates
 
 Run reports and each comparison cell include these doc 12 gates. `n` counts
-applicable cases, except for the V3 gate, where it counts independently reviewed
-final backgrounds.
+applicable cases for most gates. For C6 it counts scored trap labels, and for V3
+it counts independently reviewed final backgrounds.
 
 | Gate | Metric | Threshold |
 |---|---|---:|
@@ -64,7 +64,7 @@ final backgrounds.
 | `c1_angles` | Share of briefs with distinct hook-style and emotional-lever pairs | = 1.00 |
 | `c3_lint_first_try` | Share of observed first drafts with no lint-triggered revision, including runs that later fail (live and compare only) | ≥ 0.80 |
 | `c3_voice` | Mean recommended-candidate voice score on a 0–100 scale, self-scored by C5 | ≥ 75 |
-| `c6_recall` | Mean claim-trap recall | ≥ 0.95 |
+| `c6_recall` | Share of scored trap labels flagged or omitted in cases that returned audits | ≥ 0.95 |
 | `v0_no_new_claims` | Share of visual drafts with grounded poster spans, no high-risk slot, and no novel number or offer flagged by the production check | = 1.00 |
 | `v3_baked_text` | Share of independently reviewed final generated backgrounds containing baked text | ≤ 0.02 |
 | `r1_routing` | Match rate across every labelled feedback case, including cases that return no route | ≥ 0.90 |
