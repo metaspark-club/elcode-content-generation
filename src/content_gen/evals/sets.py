@@ -12,6 +12,19 @@ from content_gen.operations.requests import parse_content_request
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "contracts" / "fixtures"
+_PUBLIC_SYNTHETIC_SETS = frozenset(
+    {
+        "smoke",
+        "claim_traps",
+        "feedback_routing",
+        "injection",
+        "multi_brand",
+        "non_english",
+        "sparse",
+        "visual",
+    }
+)
+_NON_GOLDEN_TAGS = frozenset({"seeded", "synthetic"})
 OperationType = Literal[
     "content.generate_captions",
     "content.rewrite_caption_field",
@@ -86,6 +99,26 @@ class EvalCase(BaseModel):
 class EvalSet:
     name: str
     cases: list[EvalCase]
+
+
+def is_public_synthetic_set(source: str) -> bool:
+    """Only named repository fixtures are eligible for unattended live evaluation."""
+    return source in _PUBLIC_SYNTHETIC_SETS
+
+
+def is_seeded_or_synthetic(case: EvalCase) -> bool:
+    return not _NON_GOLDEN_TAGS.isdisjoint(case.tags)
+
+
+def private_eval_destination(runs_dir: Path | None) -> Path:
+    if runs_dir is None:
+        raise ValueError("External evals require an explicit private --runs-dir")
+    destination = runs_dir.resolve()
+    if not destination.is_relative_to(ROOT.resolve() / "evals" / "private") and any(
+        (parent / ".git").exists() for parent in (destination, *destination.parents)
+    ):
+        raise ValueError("External eval reports must go under evals/private or outside Git")
+    return destination
 
 
 def load_set(source: str | Path) -> EvalSet:
