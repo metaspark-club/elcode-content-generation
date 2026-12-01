@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
@@ -18,7 +19,11 @@ from sqlalchemy import create_engine, select
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
 from content_gen.logging import JsonFormatter
 from content_gen.operations.models import OperationRecord, TerminalOutcome
-from content_gen.operations.provenance import InMemoryProvenanceSink, RecordingModelPort
+from content_gen.operations.provenance import (
+    InMemoryProvenanceSink,
+    ProvenanceRecorder,
+    RecordingModelPort,
+)
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import OperationRunner, RunnerConfig, StageContext
 from content_gen.operations.store import InMemoryOperationStore
@@ -26,7 +31,14 @@ from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
 from content_gen.persistence.provenance import PostgresProvenanceSink
 from content_gen.persistence.tables import llm_calls
-from content_gen.ports.model import ChatMessage, ModelCall, ModelError
+from content_gen.ports.model import (
+    ChatMessage,
+    ModelCall,
+    ModelError,
+    ModelFailureReason,
+    ModelResponse,
+    Usage,
+)
 from content_gen.prompts.registry import PromptVersion, Sampling
 from content_gen.prompts.structured import StructuredOutputError, call_structured
 
@@ -313,3 +325,63 @@ def test_provenance(
             )
         log = str(events)
         assert all(text not in log for text in (PROMPT_TEXT, "private reply", INVALID_TEXT))
+
+
+@pytest.mark.parametrize("scenario", ["cancelled", "http-status", "partial-answer"])
+def test_model_failure_provenance(scenario: str) -> None:
+    """#91: distinguish peer cancellation and provider errors without recording text."""
+
+    async def run() -> None:
+        started = asyncio.Event()
+
+        class Model:
+            async def chat(
+                self,
+                call: ModelCall,
+                messages: Sequence[ChatMessage],
+                json_schema: Mapping[str, object] | None,
+            ) -> ModelResponse:
+                if scenario == "http-status":
+                    raise ModelError(
+                        INVALID_TEXT, reason=ModelFailureReason.HTTP_STATUS, http_status=400
+                    )
+                if scenario == "cancelled":
+                    started.set()
+                    await asyncio.Future[None]()
+                return ModelResponse(INVALID_TEXT, Usage(3, 10), "fake", 1, "length")
+
+        sink = InMemoryProvenanceSink()
+        recorder = ProvenanceRecorder("op", {}, sink)
+        port = RecordingModelPort(Model(), recorder, node="claim_audit", checkpoint=_no_checkpoint)
+        call = ModelCall("C6", "caption.claim_audit@1.0.0", "fake", "fake", 0, 1, 10, None, True)
+
+        async def send() -> ModelResponse:
+            async with recorder.logical_call():
+                return await port.chat(call, MESSAGES, SCHEMA)
+
+        if scenario == "cancelled":
+            task = asyncio.create_task(send())
+            await asyncio.wait_for(started.wait(), timeout=5)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        elif scenario == "http-status":
+            with pytest.raises(ModelError):
+                await send()
+        else:
+            assert (await send()).content == INVALID_TEXT
+
+        (row,) = sink.records["op"]
+        if scenario == "cancelled":
+            assert (row.status, row.error_code) == ("error", "cancelled")
+            assert "model_error_reason" not in row.params
+        elif scenario == "http-status":
+            assert (row.status, row.error_code) == ("error", "unavailable")
+            assert row.params["model_error_reason"] == "http_status"
+            assert row.params["http_status"] == 400
+            assert row.params["retryable"] is False
+        else:
+            assert row.params["finish_reason"] == "length"
+        assert INVALID_TEXT not in str(row.metadata())
+
+    asyncio.run(run())

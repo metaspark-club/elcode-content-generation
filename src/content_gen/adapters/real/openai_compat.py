@@ -16,6 +16,7 @@ from content_gen.ports.model import (
     ImageInput,
     ModelCall,
     ModelError,
+    ModelFailureReason,
     ModelPort,
     ModelResponse,
     Usage,
@@ -98,20 +99,31 @@ class _OpenAIHTTP:
                 follow_redirects=False,
             )
         except (httpx.TimeoutException, TimeoutError):
-            raise ModelError("timeout", retryable=True) from None
+            raise ModelError("timeout", retryable=True, reason=ModelFailureReason.TIMEOUT) from None
         except httpx.RequestError:
-            raise ModelError("Model transport unavailable", retryable=True) from None
+            raise ModelError(
+                "Model transport unavailable", retryable=True, reason=ModelFailureReason.TRANSPORT
+            ) from None
         except (httpx.InvalidURL, TypeError, ValueError):
-            raise ModelError("Invalid model request") from None
+            raise ModelError(
+                "Invalid model request", reason=ModelFailureReason.INVALID_REQUEST
+            ) from None
 
         status = response.status_code
         if not response.is_success:
             retryable = status in {408, 409, 425, 429} or 500 <= status < 600
-            raise ModelError(f"Model request failed with HTTP {status}", retryable=retryable)
+            raise ModelError(
+                f"Model request failed with HTTP {status}",
+                retryable=retryable,
+                reason=ModelFailureReason.HTTP_STATUS,
+                http_status=status,
+            )
         try:
             return schema.model_validate_json(response.content)
         except ValidationError:
-            raise ModelError("Malformed model response") from None
+            raise ModelError(
+                "Malformed model response", reason=ModelFailureReason.MALFORMED_RESPONSE
+            ) from None
 
     async def aclose(self) -> None:
         if self._owns_client:
@@ -193,9 +205,13 @@ class _ChatAdapter(_OpenAIHTTP):
         choice = response.choices[0]
         content = choice.message.content
         if not content and choice.finish_reason == "length":
-            raise ModelError("Model answer truncated at max_tokens", retryable=False)
+            raise ModelError(
+                "Model answer truncated at max_tokens", reason=ModelFailureReason.TRUNCATED_ANSWER
+            )
         if content is None:
-            raise ModelError("Missing model answer content")
+            raise ModelError(
+                "Missing model answer content", reason=ModelFailureReason.MISSING_ANSWER
+            )
         return ModelResponse(
             content=_THINK_BLOCK.sub("", content, count=1),
             model_name=response.model or call.model_name,
