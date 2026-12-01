@@ -75,6 +75,7 @@ def claim(span: str, kind: str, verdict: str, fact: str | None = None) -> dict[s
         "belief-guarantee",
         "compound",
         "repeat-price",
+        "many-missing-occurrences",
         "stale-audit",
         "detect-credentials",
         "detect-written-date",
@@ -146,8 +147,12 @@ def test_claim_auditor(case: str) -> None:
     elif case == "compound":
         text = "Standard plans cost $24. Premium delivery is free."
         trap = claim("Standard plans cost $24.", "number", "unsupported")
-    elif case == "repeat-price":
-        text = "Standard plans cost $24. Setup costs $24."
+    elif case in ("repeat-price", "many-missing-occurrences"):
+        text = (
+            "Standard plans cost $24. Setup costs $24."
+            if case == "repeat-price"
+            else "Setup costs $24. " * 14
+        )
         trap = claim("$24", "number", "unsupported")
     elif case == "remove-inc":
         text = (
@@ -164,9 +169,8 @@ def test_claim_auditor(case: str) -> None:
     a2 = candidate("A2", text, () if case == "belief-uncited" else (ClaimUse(_FACT, _TRAP),))
     if case == "remove-required-cta":
         a2 = replace(a2, cta="Book your free consultation.", cta_id="consult")
-    captions = CaptionSet(
-        (candidate("A1", _OFFER, (ClaimUse(_FACT, _OFFER),)), a2, candidate("A3", _BELIEF)), (), ()
-    )
+    a3 = candidate("A3", "Delivery is free." if case == "repeat-price" else _BELIEF)
+    captions = CaptionSet((candidate("A1", _OFFER, (ClaimUse(_FACT, _OFFER),)), a2, a3), (), ())
     audits: list[dict[str, object]] = [
         {"candidate": "A1", "claims": [offer], "pass": True},
         {"candidate": "A2", "claims": [trap], "pass": case in ("false-pass", "withheld")},
@@ -184,7 +188,15 @@ def test_claim_auditor(case: str) -> None:
         ]
         bad = deepcopy(audits)
         bad[1]["claims"] = [trap if case == "repeat-price" else {**trap, "span": text}]
+        if case == "repeat-price":
+            audits[2]["claims"] = [claim("free", "offer", "unsupported")]
+            audits[2]["pass"] = False
+            bad[2]["claims"] = []
         script = [{"audits": bad}, {"audits": audits}]
+    if case == "many-missing-occurrences":
+        still_missing = deepcopy(audits)
+        still_missing[1]["claims"] = [trap] * 13
+        script.append({"audits": still_missing})
     if case in ("skipped", "not-verbatim", "extra-non-verbatim", "invalid-twice"):
         bad = deepcopy(audits)
         bad[1]["claims"] = [
@@ -193,22 +205,43 @@ def test_claim_auditor(case: str) -> None:
         if case == "extra-non-verbatim":
             bad[1]["claims"] = [trap, {**trap, "span": "invented content"}]
         script = [{"audits": bad}, {"audits": bad if case == "invalid-twice" else audits}]
+    model = FakeLLM({"caption.claim_auditor": [Reply.json(v) for v in script]})
     invocation = audit_claims(
         captions,
         snapshot,
-        model=FakeLLM({"caption.claim_auditor": [Reply.json(v) for v in script]}),
+        model=model,
         prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
         models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
     )
-    if case == "invalid-twice":
+    if case in ("invalid-twice", "many-missing-occurrences"):
         with pytest.raises(StructuredOutputError) as error:
             asyncio.run(invocation)
         assert error.value.attempts == 2
+        if case == "many-missing-occurrences":
+            # #91: bound retry detail even when many required detections remain uncovered.
+            repair = model.calls[1].messages[-1].content
+            assert (
+                "A2: include every detected occurrence. "
+                "Audit the omitted entries from <detected_spans>: "
+                "#2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13 and more."
+            ) in repair
+            assert "#14" not in repair
+            assert any("#14" in detail for detail in error.value.errors)
         return
     result = asyncio.run(invocation)
-    assert result.passed == {"A1": True, "A2": False, "A3": True}
+    assert result.passed == {"A1": True, "A2": False, "A3": case != "repeat-price"}
     assert result.audits[0]["claims"] == [{**offer, "fact_id": _FACT}]
     assert result.attempts == len(script)
+    if case == "repeat-price":
+        # #91: identify the missing duplicate and the other angle using task ordinals only.
+        repair = model.calls[1].messages[-1].content
+        for angle, ordinal in (("A2", 2), ("A3", 1)):
+            assert (
+                f"{angle}: include every detected occurrence. "
+                f"Audit the omitted entries from <detected_spans>: #{ordinal}."
+            ) in repair
+        assert "$24" not in repair
+        assert "Explore delivery options" not in repair
     if case in ("stale-audit", "remove-inc", "remove-required-cta", "remove-uncited"):
         removal = remove_failed_claims(
             a2, result.audits[1], cta_required=case == "remove-required-cta"

@@ -4,6 +4,7 @@ import hashlib
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import islice
 from typing import NamedTuple
 
 from content_gen.agents.c4_checks import (
@@ -72,6 +73,19 @@ class AuditText(NamedTuple):
 
 
 type AuditSubject = CaptionCandidate | AuditText
+
+
+_MISSING_OCCURRENCE = "include every detected occurrence."
+_MISSING_PREFIX = f"{_MISSING_OCCURRENCE} Audit the omitted entries from <detected_spans>: "
+_MAX_MISSING_ORDINALS = 12
+_SAFE_MISSING_OCCURRENCES = re.compile(
+    rf"A[123]: {re.escape(_MISSING_PREFIX)}#[1-9][0-9]*(?:, #[1-9][0-9]*)*(?: and more)?\."
+)
+
+
+def safe_audit_error(error: str) -> bool:
+    """Expose only the code-owned missing-occurrence diagnostic on repair."""
+    return len(error) <= 180 and _SAFE_MISSING_OCCURRENCES.fullmatch(error) is not None
 
 
 def detect_claim_spans(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
@@ -170,6 +184,8 @@ def audit_errors(
     aliases: Mapping[str, str],
     prices: Sequence[BriefPrice] = (),
     rejected: frozenset[str] = frozenset(),
+    *,
+    include_missing_ordinals: bool = False,
 ) -> list[str]:
     audits = records(value["audits"])
     if sorted(str(a["candidate"]) for a in audits) != sorted(candidates):
@@ -216,7 +232,14 @@ def audit_errors(
             ):
                 errors.append(f"{angle}: use a displayed fact alias for support.")
         if covered != set(detected[angle]):
-            errors.append(f"{angle}: include every detected occurrence.")
+            error = f"{angle}: {_MISSING_OCCURRENCE}"
+            if include_missing_ordinals:
+                missing = (i for i, span in enumerate(detected[angle], 1) if span not in covered)
+                first = list(islice(missing, _MAX_MISSING_ORDINALS))
+                ordinals = ", ".join(f"#{i}" for i in first)
+                suffix = " and more" if next(missing, None) is not None else ""
+                error = f"{angle}: {_MISSING_PREFIX}{ordinals}{suffix}."
+            errors.append(error)
     return errors
 
 
