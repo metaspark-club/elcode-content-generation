@@ -23,6 +23,8 @@ class Usage:
     prompt_tokens: int
     completion_tokens: int
     cost: float | None = None
+    prompt_tokens_reported: bool = True
+    completion_tokens_reported: bool = True
 
 
 @dataclass(frozen=True, slots=True)

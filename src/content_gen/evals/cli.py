@@ -169,7 +169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     copywriter.add_argument("--max-requests", type=int, required=True)
     copywriter.add_argument("--approved-external-data", action="store_true")
     copywriter.add_argument("--no-cache", action="store_true")
-    copywriter.add_argument("--runs-dir", type=Path, default=_DEFAULT_RUNS)
+    copywriter.add_argument("--runs-dir", type=Path)
     args = parser.parse_args(argv)
     try:
         started_at = datetime.now(UTC)

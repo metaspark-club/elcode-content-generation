@@ -3,18 +3,28 @@
 import asyncio
 import json
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
-from content_gen.evals.copywriter import _Models, compare_copywriters
-from content_gen.evals.sets import load_set
-from content_gen.ports.model import ChatMessage, ModelCall, ModelResponse
+from content_gen.evals.compare import Budget
+from content_gen.evals.copywriter import _Models, compare_copywriters, run_copywriter
+from content_gen.evals.sets import ROOT, EvalCase, load_set
+from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping
 from content_gen.wiring import load_default_prompts
 from tests.e2e.caption_scripts import CLEAN, caption_script
+
+
+@pytest.fixture(scope="module")
+def bloom_case() -> EvalCase:
+    return next(
+        case for case in load_set("multi_brand").cases if case.id == "brand-bloom-weekday-toast"
+    )
 
 
 class _ConcurrentAngles(FakeLLM):
@@ -30,6 +40,11 @@ class _ConcurrentAngles(FakeLLM):
         json_schema: Mapping[str, object] | None,
     ) -> ModelResponse:
         response = await super().chat(call, messages, json_schema)
+        if call.prompt_ref == "caption.copywriter@1.1.0":
+            return replace(
+                response,
+                usage=replace(response.usage, prompt_tokens=0, prompt_tokens_reported=False),
+            )
         if call.prompt_ref == "caption.copywriter.angle@1.0.0":
             self.started += 1
             if self.started == 3:
@@ -40,12 +55,9 @@ class _ConcurrentAngles(FakeLLM):
 
 
 @pytest.mark.parametrize("duplicate_opening", [False, True])
-def test_copywriter_paired_arms(duplicate_opening: bool) -> None:
+def test_copywriter_paired_arms(duplicate_opening: bool, bloom_case: EvalCase) -> None:
     """Share inputs and scoring while enforcing cross-angle checks on the split replies."""
-    case = next(
-        case for case in load_set("multi_brand").cases if case.id == "brand-bloom-weekday-toast"
-    )
-    snapshot = mapping(mapping(case.payload()["input"])["snapshot"])
+    snapshot = mapping(mapping(bloom_case.payload()["input"])["snapshot"])
     script = caption_script(snapshot, rounds=(CLEAN,) if duplicate_opening else (CLEAN, CLEAN))
     draft = script.pop("caption.copywriter")[0]
     variants = json.loads(draft.content)["candidates"]
@@ -66,7 +78,7 @@ def test_copywriter_paired_arms(duplicate_opening: bool) -> None:
     registry = ModelRegistry.from_toml(Path("config/models.example.toml"))
     raw_report = asyncio.run(
         compare_copywriters(
-            [case],
+            [bloom_case],
             {"demo": _Models(candidate, registry)},
             _Models(baseline, registry),
             load_default_prompts(),
@@ -99,3 +111,96 @@ def test_copywriter_paired_arms(duplicate_opening: bool) -> None:
         assert one["voice_n"] == three["voice_n"] == 3
         for metric in ("diversity", "voice", "first_pass_lint"):
             assert metrics["metrics"][metric]["three_minus_one"] == {"n": 1, "mean": 0.0}
+        assert metrics["metrics"]["prompt_tokens"]["one_call"]["n"] == 0
+        assert metrics["metrics"]["prompt_tokens"]["three_minus_one"]["n"] == 0
+        assert metrics["metrics"]["completion_tokens"]["three_minus_one"]["n"] == 1
+        caps = metrics["initial_output_caps"]
+        assert caps["three_calls"]["max_tokens_total"] == 3 * caps["one_call"]["max_tokens_total"]
+
+
+@dataclass(frozen=True)
+class _BudgetedFake:
+    inner: ModelPort
+    budget: Budget
+
+    async def chat(
+        self,
+        call: ModelCall,
+        messages: Sequence[ChatMessage],
+        json_schema: Mapping[str, object] | None,
+    ) -> ModelResponse:
+        self.budget.reserve()
+        self.budget.settle(0)
+        return await self.inner.chat(call, messages, json_schema)
+
+
+def test_budget_stop_retains_completed_arm(bloom_case: EvalCase) -> None:
+    """A denied request preserves measured results and stops the remaining experiment."""
+    snapshot = mapping(mapping(bloom_case.payload()["input"])["snapshot"])
+    script = caption_script(snapshot)
+    candidate = FakeLLM({"caption.copywriter": script.pop("caption.copywriter")})
+    script.pop("caption.claim_auditor")
+    baseline = FakeLLM(script)
+    registry = ModelRegistry.from_toml(Path("config/models.example.toml"))
+    budget = Budget(max_requests=5, max_cost=1)
+    models = _Models(_BudgetedFake(candidate, budget), registry)
+    report = json.loads(
+        json.dumps(
+            asyncio.run(
+                compare_copywriters(
+                    [bloom_case, bloom_case],
+                    {"demo": models, "later": models},
+                    _Models(_BudgetedFake(baseline, budget), registry),
+                    load_default_prompts(),
+                    HashEmbedder(),
+                    budget=budget,
+                )
+            )
+        )
+    )
+    baseline.assert_exhausted()
+    candidate.assert_exhausted()
+    assert report["cases_requested"] == 2
+    assert report["cases_started"] == 1
+    assert len(report["cases"]) == 1
+    assert "three_calls" not in report["cases"][0]
+    assert report["interrupted"] == {
+        "case": bloom_case.id,
+        "arm": "three_calls",
+        "model": "demo",
+        "stage": "arm",
+        "started": True,
+        "reason": "max_requests",
+    }
+    for result in report["results"].values():
+        assert result["pairs_with_both_arms"] == 0
+        assert result["metrics"]["fresh_c3_ms"]["three_minus_one"]["n"] == 0
+
+
+@pytest.mark.parametrize(
+    ("attested", "runs_dir", "error"),
+    [
+        (False, None, "attest --approved-external-data"),
+        (True, None, "explicit private --runs-dir"),
+        (True, ROOT / "src", "under evals/private or outside Git"),
+    ],
+)
+def test_external_storage_guard(
+    tmp_path: Path, attested: bool, runs_dir: Path | None, error: str
+) -> None:
+    """Reject external inputs before opening the source, the cache, or the provider."""
+    budget = Budget(max_requests=1, max_cost=1)
+    with pytest.raises(ValueError, match=error):
+        run_copywriter(
+            str(tmp_path / "missing.jsonl"),
+            case_ids=[],
+            model_names=["Qwen3.8-27B-FP8"],
+            matrix_path=Path("evals/matrix.sovereign.toml"),
+            env={},
+            budget=budget,
+            cache_dir=tmp_path,
+            approved_external_data=attested,
+            started_at=datetime.now(UTC),
+            runs_dir=runs_dir,
+        )
+    assert budget.requests == 0

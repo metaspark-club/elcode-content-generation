@@ -94,6 +94,27 @@ class LintContext:
     fact_ids: frozenset[str]  # Eligible real IDs, after C3 resolves display aliases.
     prices: tuple[BriefPrice, ...] = ()
 
+    @classmethod
+    def from_snapshot(
+        cls,
+        snapshot: Mapping[str, object],
+        *,
+        platform: str,
+        cta_required: bool,
+        fact_ids: frozenset[str],
+        prices: tuple[BriefPrice, ...] = (),
+    ) -> LintContext:
+        return cls(
+            fields=mapping(snapshot.get("fields")),
+            platform=platform,
+            cta_required=cta_required,
+            recent_first_lines=[
+                str(post["first_line"]) for post in records(snapshot.get("recent_posts"))
+            ],
+            fact_ids=fact_ids,
+            prices=prices,
+        )
+
 
 @dataclass(frozen=True)
 class Issue:
