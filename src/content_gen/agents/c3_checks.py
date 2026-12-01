@@ -17,6 +17,10 @@ _CTA_SUPPLIED = "supply CTA wording and a rendered CTA alias."
 _ANGLE_REPAIR = frozenset({_HOOK, _OPENING, _CITATION, _CTA_NULL, _CTA_SUPPLIED})
 
 
+def opening_words(caption: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"\w+", caption.casefold())[:6])
+
+
 def safe_caption_error(error: str) -> bool:
     angle, _, diagnostic = error.partition(": ")
     return error in (_ANGLE_SET, _SINGLE_ANGLE) or (
@@ -50,7 +54,7 @@ def caption_errors(
         hook = normalize(str(c["hook"]))
         if not hook or hook != first_sentence(caption):
             errors.append(f"{angle}: {_HOOK}")
-        words = tuple(re.findall(r"\w+", caption.casefold())[:6])
+        words = opening_words(caption)
         if words in openings:
             errors.append(f"{angle}: {_OPENING}")
         openings.add(words)

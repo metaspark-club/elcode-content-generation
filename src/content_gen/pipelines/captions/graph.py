@@ -13,8 +13,9 @@ from langgraph.graph import END, START, StateGraph
 from content_gen.agents.c0_intent import C0Result, build_button_request, parse_intent
 from content_gen.agents.c1_strategist import plan_post
 from content_gen.agents.c2_evidence import select_evidence
-from content_gen.agents.c3_copywriter import write_captions
-from content_gen.agents.c4_lint import LintContext, lint
+from content_gen.agents.c3_checks import opening_words
+from content_gen.agents.c3_copywriter import C3Result, write_captions
+from content_gen.agents.c4_lint import LintContext, LintReport, lint
 from content_gen.agents.c5_voice import C5Result, best_effort, critique_voice
 from content_gen.agents.c6_claims import (
     C6Result,
@@ -92,6 +93,27 @@ async def _capture_invalid[T](call: Awaitable[T]) -> T | StructuredOutputError:
 
 def _ledger_fact_ids(snapshot: Mapping[str, object]) -> set[object]:
     return {row["fact_id"] for row in records(snapshot.get("fact_ledger"))}
+
+
+def _carry_lint_passes(revised: C3Result, previous: LintReport) -> C3Result:
+    """Keep an already clean angle when repairing another angle's lint failure."""
+    facts = frozenset(revised.fact_aliases.values())
+    kept = {
+        row.angle_id: row.fixed
+        for row in previous.results
+        if not row.hard and all(claim.fact_id in facts for claim in row.fixed.claims_used)
+    }
+    if not kept:
+        return revised
+    suggestions = {candidate.angle_id: candidate for candidate in revised.captions.candidates}
+    candidates = tuple(
+        kept.get(row.angle_id, suggestions[row.angle_id]) for row in previous.results
+    )
+    # The combined set still has to satisfy C3's distinct openings. If it
+    # cannot, use the independently validated complete revision and re-lint it.
+    if len({opening_words(candidate.caption) for candidate in candidates}) != len(candidates):
+        return revised
+    return replace(revised, captions=replace(revised.captions, candidates=candidates))
 
 
 def _find_injections(request: CaptionRequest) -> list[InjectionFinding]:
@@ -245,7 +267,9 @@ class _CaptionGraph:
                 prices=state["prices"],
             ),
         )
-        return {"draft": result, "revision": None}
+        if state.get("revision_loop") == "lint":
+            result = _carry_lint_passes(result, state["lint"])
+        return {"draft": result, "revision": None, "revision_loop": None}
 
     def _lint_context(self, state: CaptionState) -> LintContext:
         return LintContext.from_snapshot(
@@ -260,7 +284,11 @@ class _CaptionGraph:
         await self._stage(state, "lint")
         report = await lint(state["draft"].captions, self._lint_context(state), self.deps.embedder)
         if report.revision_instructions and state["progress"].try_revision("lint"):
-            return {"lint": report, "revision": report.revision_instructions}
+            return {
+                "lint": report,
+                "revision": report.revision_instructions,
+                "revision_loop": "lint",
+            }
         return {"lint": report}
 
     async def _audit(self, state: CaptionState, captions: CaptionSet) -> C6Result:
@@ -313,7 +341,7 @@ class _CaptionGraph:
                     or [f"{angle}: Improve the caption against the brand voice rubric."]
                 )
         if fixes and state["progress"].try_revision("critics"):
-            return {"history": history, "revision": "\n".join(fixes)}
+            return {"history": history, "revision": "\n".join(fixes), "revision_loop": "critics"}
         if not fixes and len(current.eligible()) >= 2:
             return {"settled": current, "prior_audits": [], "warnings": []}
 

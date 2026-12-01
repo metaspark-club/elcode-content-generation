@@ -95,6 +95,7 @@ class CaptionUpdate(TypedDict, total=False):
     draft: C3Result
     lint: LintReport
     revision: str | None
+    revision_loop: Loop | None
     history: tuple[CriticRound, ...]
     settled: CriticRound
     prior_audits: list[dict[str, object]]
