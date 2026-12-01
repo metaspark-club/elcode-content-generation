@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://elcode.dev/contracts/content/0.1.0/internal/c5_voice_critic_evidence.output.schema.json",
+  "title": "C5 voice critic evidence model output",
+  "description": "INTERNAL — C5 selects caption evidence IDs. The service resolves each ID to a verbatim quote before returning voice scores.",
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/candidate_score" },
+      "minItems": 1,
+      "maxItems": 3
+    }
+  },
+  "required": ["scores"],
+  "additionalProperties": false,
+  "$defs": {
+    "dimension_score": { "type": "integer", "minimum": 1, "maximum": 5 },
+    "evidence_id": { "type": "string", "pattern": "^A[1-9]-E[1-9][0-9]*$" },
+    "dial_offset": { "type": "string", "pattern": "^[+-]?(?:100|[0-9]{1,2})$" },
+    "dimension": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/dimension_score" },
+        "evidence_id": { "$ref": "#/$defs/evidence_id" }
+      },
+      "required": ["score", "evidence_id"],
+      "additionalProperties": false
+    },
+    "voice_dial_offsets": {
+      "type": "object",
+      "properties": {
+        "humor": { "$ref": "#/$defs/dial_offset" },
+        "formality": { "$ref": "#/$defs/dial_offset" },
+        "respect": { "$ref": "#/$defs/dial_offset" },
+        "enthusiasm": { "$ref": "#/$defs/dial_offset" }
+      },
+      "additionalProperties": false
+    },
+    "evidence_tone_dials": {
+      "type": "object",
+      "properties": {
+        "score": { "$ref": "#/$defs/dimension_score" },
+        "evidence_id": { "$ref": "#/$defs/evidence_id" },
+        "off_by": { "$ref": "#/$defs/voice_dial_offsets" }
+      },
+      "required": ["score", "evidence_id", "off_by"],
+      "additionalProperties": false
+    },
+    "evidence_dimensions": {
+      "type": "object",
+      "properties": {
+        "tone_dials": { "$ref": "#/$defs/evidence_tone_dials" },
+        "personality_traits": { "$ref": "#/$defs/dimension" },
+        "vocabulary_and_style": { "$ref": "#/$defs/dimension" },
+        "hook_strength": { "$ref": "#/$defs/dimension" },
+        "specificity": { "$ref": "#/$defs/dimension" },
+        "audience_relevance": { "$ref": "#/$defs/dimension" },
+        "single_message": { "$ref": "#/$defs/dimension" },
+        "cta_fit": { "$ref": "#/$defs/dimension" },
+        "originality_vs_recent": { "$ref": "#/$defs/dimension" },
+        "readability_for_platform": { "$ref": "#/$defs/dimension" }
+      },
+      "required": [
+        "tone_dials",
+        "personality_traits",
+        "vocabulary_and_style",
+        "hook_strength",
+        "specificity",
+        "audience_relevance",
+        "single_message",
+        "cta_fit",
+        "originality_vs_recent",
+        "readability_for_platform"
+      ],
+      "additionalProperties": false
+    },
+    "candidate_score": {
+      "type": "object",
+      "properties": {
+        "candidate": { "type": "string", "pattern": "^A[1-9]$" },
+        "dimensions": { "$ref": "#/$defs/evidence_dimensions" },
+        "overall": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "hard_fail": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fix": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^\\s*\\S+(?:\\s+\\S+){0,19}\\s*$" },
+          "maxItems": 3
+        }
+      },
+      "required": ["candidate", "dimensions", "overall", "hard_fail", "fix"],
+      "additionalProperties": false
+    }
+  }
+}

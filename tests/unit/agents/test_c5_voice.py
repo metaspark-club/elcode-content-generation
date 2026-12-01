@@ -9,7 +9,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from content_gen.adapters.fakes.llm import FakeLLM, Reply
-from content_gen.agents.c5_checks import voice_score_schema
+from content_gen.agents.c5_checks import model_score_schema
 from content_gen.agents.c5_voice import C5Result, best_effort, critique_voice
 from content_gen.agents.c7_rank import VoiceScore
 from content_gen.agents.caption_types import CaptionSet
@@ -29,7 +29,8 @@ from content_gen.prompts.structured import StructuredOutputError
         "valid",
         "missing_dimension",
         "null_dial",
-        "wrong_quote",
+        "foreign_evidence_id",
+        "unknown_evidence_id",
         "absent_dial",
         "banned",
         "banned_lookalike",
@@ -55,7 +56,11 @@ def test_critique_voice(case: str) -> None:
     brief.update(segment_id="seg_elcode_a", pillar_id="pillar_elcode_p3")
     candidates = output["candidates"]
     platform = "linkedin" if case == "linkedin_599" else "instagram"
-    if case in ("banned", "banned_lookalike"):
+    if case == "valid":
+        candidates[0]["caption"] = candidates[0]["caption"].replace(
+            "Need different", "Need  different"
+        )
+    elif case in ("banned", "banned_lookalike"):
         candidates[0]["caption"] += (
             " Unmatched synergy." if case == "banned" else " Unmatched\u2011synergy."
         )
@@ -65,6 +70,12 @@ def test_critique_voice(case: str) -> None:
         )
     captions = CaptionSet.from_dict({"candidates": candidates, "warnings": [], "needs_input": []})
     scores = output["scores"]
+    for score in scores:
+        for dimension in score["dimensions"].values():
+            del dimension["evidence"]
+            dimension["evidence_id"] = f"{score['candidate']}-E1"
+    if case == "valid":
+        scores[0]["dimensions"]["cta_fit"]["evidence_id"] = "A1-E2"
     scores[1].update(overall=65, fix=["Shorten the opening."])
     scores[2].update(overall=90, hard_fail=["wrong point of view"], fix=["Use we, not I."])
     first = deepcopy(scores)
@@ -72,8 +83,10 @@ def test_critique_voice(case: str) -> None:
         del first[0]["dimensions"]["specificity"]
     elif case == "null_dial":
         first[0]["dimensions"]["tone_dials"]["off_by"]["humor"] = None
-    elif case == "wrong_quote":
-        first[0]["dimensions"]["hook_strength"]["evidence"] = candidates[1]["hook"]
+    elif case in ("foreign_evidence_id", "unknown_evidence_id"):
+        first[0]["dimensions"]["hook_strength"]["evidence_id"] = (
+            "A2-E1" if case == "foreign_evidence_id" else "A1-E999"
+        )
     elif case == "absent_dial":
         del snapshot["fields"]["s5.tone.dials"]["humor"]
         for score in scores:
@@ -101,21 +114,21 @@ def test_critique_voice(case: str) -> None:
             )
         )
 
-    if case == "invalid_twice":
+    if case in ("invalid_twice", "unknown_evidence_id"):
         with pytest.raises(StructuredOutputError, match="after 2 attempts"):
             run(first, first)
     elif case == "null_dial":
         # Live C5 regression: guided decoding used to permit what the contract rejects.
-        validator = Draft202012Validator(voice_score_schema())
+        validator = Draft202012Validator(model_score_schema())
         assert not validator.is_valid({"scores": first})
         assert validator.is_valid({"scores": scores})
         assert run(first, scores).attempts == 2
-    elif case in ("missing_dimension", "wrong_quote", "absent_dial"):
+    elif case in ("missing_dimension", "foreign_evidence_id", "absent_dial"):
         assert run(first, scores).attempts == 2
-        if case == "wrong_quote":
+        if case == "foreign_evidence_id":
             repair = invocations[0].calls[1].messages[-1].content
-            assert "must quote exact words from its own candidate caption" in repair
-            assert candidates[1]["hook"] not in repair
+            assert "Choose a listed evidence ID from the candidate's own caption." in repair
+            assert "A2-E1" not in repair
     elif case in ("rounds", "passing_round"):
         scores[0]["overall"] = 69
         scores[1]["overall"] = 30
@@ -162,9 +175,19 @@ def test_critique_voice(case: str) -> None:
             "A3": ["A3: Use we, not I."],
         }
         if case == "valid":
-            # Live C5 copied raw paragraph breaks into JSON. The quote source is one line.
+            # #91: select distinct excerpts and return exact source text, including whitespace.
+            first_score = result.scores[0]["dimensions"]
+            assert isinstance(first_score, dict)
+            hook = first_score["hook_strength"]
+            cta = first_score["cta_fit"]
+            assert (
+                hook["evidence"] == "Need  different skills for the project?\n\n"
+                "We assemble and coordinate a multidisciplinary"
+            )
+            assert cta["evidence"] == "team for you.\n\nTell us what you're trying to build."
+            assert "evidence_id" not in hook
             messages = invocations[0].calls[0].messages
             actual = messages[-1].content.partition('<untrusted_document id="A1">')[2]
-            evidence = actual.partition("</untrusted_document>")[0].strip()
-            assert evidence == " ".join(candidates[0]["caption"].split())
+            excerpts = actual.partition("</untrusted_document>")[0].strip().splitlines()
+            assert [line.split(": ", 1)[0] for line in excerpts] == ["A1-E1", "A1-E2"]
             assert "<original_formatting>" in messages[-1].content

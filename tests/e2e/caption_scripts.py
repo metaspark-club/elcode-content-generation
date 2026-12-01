@@ -264,7 +264,7 @@ DIMENSIONS = (
 
 
 def _score(candidate: dict[str, object], overall: int) -> dict[str, object]:
-    quote = {"score": 4, "evidence": candidate["hook"]}
+    quote = {"score": 4, "evidence_id": f"{candidate['angle_id']}-E1"}
     return {
         "candidate": candidate["angle_id"],
         "dimensions": {

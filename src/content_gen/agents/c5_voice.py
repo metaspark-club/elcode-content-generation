@@ -7,21 +7,31 @@ from dataclasses import dataclass
 from statistics import fmean
 from typing import cast
 
+from pydantic import ValidationError
+
+from content_gen.contracts.boundary import ContractViolation
 from content_gen.contracts.generated.operations.generate_captions_result_schema import Brief
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
-from content_gen.prompts.blocks.core import Context, records, strings
+from content_gen.prompts.blocks.core import Context, strings
 from content_gen.prompts.registry import PromptRegistry
 from content_gen.prompts.structured import call_structured
 from content_gen.prompts.untrusted import wrap_untrusted
 from content_gen.prompts.views import compile_context
 
-from .c5_checks import EVIDENCE_QUOTE_ERROR, code_hard_fails, score_errors, voice_score_schema
+from .c5_checks import (
+    EVIDENCE_ID_ERROR,
+    VoiceEvidenceError,
+    code_hard_fails,
+    evidence_spans,
+    ground_scores,
+    model_score_schema,
+)
 from .caption_types import CaptionSet
 
-_MODEL_SCHEMA = voice_score_schema()
+_MODEL_SCHEMA = model_score_schema()
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,15 +74,21 @@ async def critique_voice(
         "segment_id": filtered(plan.segment_id),
         "angles": [filtered(angle.name) for angle in plan.angles],
     }
+    texts = {candidate.angle_id: candidate.caption for candidate in captions.candidates}
+    evidence = {angle: evidence_spans(angle, caption) for angle, caption in texts.items()}
     documents = [
-        wrap_untrusted("document", " ".join(c.caption.split()), attrs={"id": c.angle_id})
-        for c in captions.candidates
+        wrap_untrusted(
+            "document",
+            "\n".join(f"{key}: {' '.join(excerpt.split())}" for key, excerpt in choices.items()),
+            attrs={"id": angle},
+        )
+        for angle, choices in evidence.items()
     ]
     formatting = "\n".join(
         f"{len(c.caption)} characters and {c.caption.count('\n')} line breaks"
         for c in captions.candidates
     )
-    prompt = prompts.resolve("caption.voice_critic@1.1.0")
+    prompt = prompts.resolve("caption.voice_critic@1.2.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
@@ -92,18 +108,27 @@ async def critique_voice(
     )
     warnings = () if has_golden else ("voice confidence: low (no voice anchors)",)
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
-    texts = {c.angle_id: c.caption for c in captions.candidates}
     call = models.resolve_call(prompt)
+
+    def validate_scores(value: dict[str, object]) -> list[str]:
+        try:
+            ground_scores(value, evidence, ctx)
+        except (ContractViolation, ValidationError, VoiceEvidenceError) as exc:
+            return [str(exc)]
+        return []
+
     output = await call_structured(
         model,
         call,
         messages,
         _MODEL_SCHEMA,
         guided=models.endpoint(call.model_alias).supports_guided_json,
-        semantic=lambda value: score_errors(value, "schemas/" + prompt.output_schema, texts, ctx),
-        safe_semantic_error=lambda error: error == EVIDENCE_QUOTE_ERROR,
+        semantic=validate_scores,
+        safe_semantic_error=lambda error: error == EVIDENCE_ID_ERROR,
     )
-    by_angle = {str(s["candidate"]): s for s in records(output.value["scores"])}
+    by_angle = {
+        str(score["candidate"]): score for score in ground_scores(output.value, evidence, ctx)
+    }
     scores: list[dict[str, object]] = []
     passed: dict[str, bool] = {}
     revision_lines: dict[str, list[str]] = {}
