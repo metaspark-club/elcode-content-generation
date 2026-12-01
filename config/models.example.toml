@@ -7,6 +7,8 @@
 # json_mode = "json_schema"  # json_schema, json_object, or none.
 # Omit json_mode to use json_schema when supports_guided_json is true, and none otherwise.
 # reasoning_request = { reasoning = { enabled = true } }  # Default reasoning request fields.
+# reasoning_off_request = { reasoning_effort = "none" }  # Request fields when reasoning is off.
+# max_tokens_headroom = 0  # Nonnegative tokens added to each chat request's max_tokens.
 
 [[endpoints]]
 alias = "text-main"

@@ -100,7 +100,7 @@ name = "vision"
 agents = ["V3", "V4"]
 candidates = [
     "gemma-4-31b-it",
-    "GLM-4.5V",
+    "glm-4.5v",
     "ling-3.0-flash-vl",
     "llama-4-scout-17b-16e-instruct",
 ]

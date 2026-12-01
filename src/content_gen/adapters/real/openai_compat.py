@@ -159,7 +159,7 @@ class _ChatAdapter(_OpenAIHTTP):
             "messages": messages,
             "temperature": call.temperature,
             "top_p": call.top_p,
-            "max_tokens": call.max_tokens,
+            "max_tokens": call.max_tokens + endpoint.max_tokens_headroom,
         }
         if call.seed is not None:
             body["seed"] = call.seed
@@ -175,6 +175,8 @@ class _ChatAdapter(_OpenAIHTTP):
         if call.reasoning:
             reasoning = endpoint.reasoning_request
             body.update({"reasoning": {"enabled": True}} if reasoning is None else reasoning)
+        elif endpoint.reasoning_off_request is not None:
+            body.update(endpoint.reasoning_off_request)
 
         key = endpoint_api_key(endpoint, self._env)
         start = monotonic()
@@ -189,10 +191,13 @@ class _ChatAdapter(_OpenAIHTTP):
         )
         usage = response.usage
         choice = response.choices[0]
-        if choice.message.content is None:
+        content = choice.message.content
+        if not content and choice.finish_reason == "length":
+            raise ModelError("Model answer truncated at max_tokens", retryable=False)
+        if content is None:
             raise ModelError("Missing model answer content")
         return ModelResponse(
-            content=_THINK_BLOCK.sub("", choice.message.content, count=1),
+            content=_THINK_BLOCK.sub("", content, count=1),
             model_name=response.model or call.model_name,
             latency_ms=int((monotonic() - start) * 1000),
             finish_reason=choice.finish_reason or "unknown",

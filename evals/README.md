@@ -102,6 +102,8 @@ repository root so the matrix can resolve its baseline config. Pass
 `--image-matrix evals/matrix.sovereign.toml` to a live run to configure image
 generation. The supplied matrix defaults to `smoke` and `claim_traps` and uses
 its optional `[image]` table.
+Candidates can be model ID strings or inline tables such as `{ model = "...", json_mode = "json_object" }`. Image candidate tables accept only `model`.
+Thinking models can override `supports_reasoning`, `reasoning_request`, `reasoning_off_request` and `max_tokens_headroom` per candidate.
 
 The comparison prints Markdown and saves it with JSON under
 `evals/runs/compare-<UTC timestamp>/`. Reported charges use EGP. The cost limit

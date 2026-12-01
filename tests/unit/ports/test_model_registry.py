@@ -71,10 +71,15 @@ def _load(tmp_path: Path, config: str) -> ModelRegistry:
             id="url-port",
         ),
         pytest.param(_TEXT + _C1 + "temperature = 2.1\n", "temperature", id="sampling-range"),
+        pytest.param(
+            _TEXT + "max_tokens_headroom = -1\n",
+            "Input should be greater than or equal to 0",
+            id="headroom-negative-rejected",
+        ),
     ],
 )
 def test_load_errors(tmp_path: Path, config: str, error: str) -> None:
-    """Decision #9 and #89: reject incompatible routing and invalid sampling at config load."""
+    """#9 / #89 / #176: reject incompatible routing and invalid token budgets at config load."""
     with pytest.raises(ModelRegistryError) as exc:
         _load(tmp_path, config)
     assert error in str(exc.value)
@@ -157,16 +162,31 @@ def test_example_config() -> None:
             'provider = "sovereigneg"\napi_key_env = "SOVEREIGN_API_KEY"\n'
             'json_mode = "json_object"\nreasoning_request = {reasoning_effort = "low"}\n',
             True,
-            ("sovereigneg", "SOVEREIGN_API_KEY", "json_object", {"reasoning_effort": "low"}),
+            (
+                "sovereigneg",
+                "SOVEREIGN_API_KEY",
+                "json_object",
+                {"reasoning_effort": "low"},
+                None,
+                0,
+            ),
             id="sovereign-endpoint-options",
         ),
-        pytest.param("", False, ("openai-compatible", None, "none", None), id="legacy-json-mode"),
+        pytest.param(
+            "", False, ("openai-compatible", None, "none", None, None, 0), id="legacy-json-mode"
+        ),
+        pytest.param(
+            "",
+            True,
+            ("openai-compatible", None, "json_schema", None, None, 0),
+            id="defaults-unchanged",
+        ),
     ],
 )
 def test_endpoint_options(
     tmp_path: Path, options: str, guided_json: bool, expected: tuple[object, ...]
 ) -> None:
-    """#89 / #161: expose provider options and preserve behavior of existing model configs."""
+    """#89 / #161 / #176: expose provider options and preserve existing config defaults."""
     config = _TEXT if guided_json else _TEXT.replace("guided_json = true", "guided_json = false")
     endpoint = _load(tmp_path, config + options).endpoint("text-main")
     assert (
@@ -174,4 +194,6 @@ def test_endpoint_options(
         endpoint.api_key_env,
         endpoint.json_mode,
         endpoint.reasoning_request,
+        endpoint.reasoning_off_request,
+        endpoint.max_tokens_headroom,
     ) == (expected)
