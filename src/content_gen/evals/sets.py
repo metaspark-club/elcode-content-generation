@@ -1,7 +1,9 @@
 """Strict JSONL eval sets and repository-local contract fixture resolution."""
 
+import json
 import re
 from dataclasses import dataclass
+from hashlib import sha256
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
@@ -99,6 +101,14 @@ class EvalCase(BaseModel):
 class EvalSet:
     name: str
     cases: list[EvalCase]
+
+    def request_fingerprint(self) -> str:
+        """Identify the selected cases and requests independently of their scoring labels."""
+        digest = sha256()
+        for case in sorted(self.cases, key=lambda case: case.id):
+            row = json.dumps([case.id, case.payload()], sort_keys=True, separators=(",", ":"))
+            digest.update(row.encode("utf-8") + b"\n")
+        return digest.hexdigest()
 
 
 def is_public_synthetic_set(source: str) -> bool:

@@ -184,6 +184,7 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
         cases=cases,
         runs_dir=runs_dir,
         profile_sha256=profile_sha256,
+        dataset_sha256=eval_set.request_fingerprint(),
     )
     print(render_markdown(report), end="")
     if args.parity and (

@@ -16,7 +16,9 @@ Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
 `expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`, `route`),
 and optional `tags`. Validation errors include the line number. The file stem names
-the set; reuse it to compare an edited set with its previous run.
+the set. A previous CLI run is comparable when its set name, selected case IDs and
+request payloads match. Label edits remain comparable. Reports from before request
+fingerprints were recorded start a new baseline on the next run.
 
 Reports are Markdown and JSON under `evals/runs/<set>/<UTC timestamp>/`, or under
 `--runs-dir`. They include case outcomes, metric means/pass rates and previous-run
