@@ -282,9 +282,13 @@ def test_openai_wire_contract(
                     if scenario == "usage-and-cost":
                         assert response.model_name == "actual-model"
                         assert response.usage == Usage(3, 4, cost=0.001)
+                        assert response.usage.prompt_tokens_reported
+                        assert response.usage.completion_tokens_reported
                     else:
                         assert response.model_name == _CALL.model_name
                         assert response.usage == Usage(0, 0, cost=None)
+                        assert not response.usage.prompt_tokens_reported
+                        assert not response.usage.completion_tokens_reported
             finally:
                 await ports.aclose()
 
