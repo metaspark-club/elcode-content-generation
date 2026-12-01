@@ -9,7 +9,8 @@ Stage **Qwen3.8-27B-FP8 for R1 feedback routing**, **Mistral Small 3.2 24B for V
 | Role | First choice | Evidence and release status |
 | --- | --- | --- |
 | R1 feedback routing | `Qwen/Qwen3.8-27B-FP8` | 18/20 on the complete synthetic feedback set. The two misses were caption CTA and hook rewrite routes. Carry both cases into cluster parity testing. [Weights](https://huggingface.co/Qwen/Qwen3.8-27B-FP8) |
-| C0–C3, C5–C6 caption agents | Qwen3.8-27B-FP8 as the test baseline | It led the grouped text screen. Compare individual agents against the same fixed baseline after diagnosing caption failures. Gemma 4 31B is the second candidate to test for C3. |
+| C0–C3 and C5 caption agents | Qwen3.8-27B-FP8 as the test baseline | It led the grouped text screen. Gemma 4 31B is the second C3 candidate. Both C5 judgements validated on the unsupported performance claim brief, and the operation delivered two surviving captions. |
+| C6 claim auditor | Qwen3.8-27B-FP8 with reasoning disabled for the next evaluation | Mistral Small 3.2 24B matched Qwen on three frozen audit inputs. In the larger isolated Qwen test, 27 of 30 labelled traps were audited and withheld. The three unscored examples still count against coverage. |
 | C4 lint | Existing code | Deterministic lint thresholds and the claim guard stay in force. |
 | C7–C9 and V0–V2 | Retain existing staging bindings | The screen had insufficient per-agent coverage for substitutions. Qwen preserved caption meaning for both measured V0 results. The release requirement is 100% across a representative visual set. |
 | V3 critic and V4 alt text | `mistralai/Mistral-Small-3.2-24B-Instruct-2506` | Classified both V3 controls correctly, produced two image-specific V4 descriptions on the first attempt and had a 3.92 s median send. Gemma 4 31B is the alternate. [Mistral weights](https://huggingface.co/mistralai/Mistral-Small-3.2-24B-Instruct-2506) · [Gemma weights](https://huggingface.co/google/gemma-4-31B-it) |
@@ -63,7 +64,34 @@ The first-pass lint metric now includes later failures when provenance shows tha
 
 C6 can be cancelled when its sibling C5 fails. In the earlier claim-trap trace, C6 was cancelled within 2 ms of the C5 failure. In the campaign trace, a Qwen C6 send spent 5,153 of 6,096 output tokens on reasoning and returned truncated JSON. One other historical unavailable response remains unclassified. New comparisons report caller cancellations separately from transport errors and exclude cancelled logical calls from schema and repair rates.
 
-Qwen3.8-27B-FP8 with reasoning disabled and Mistral Small 3.2 24B each returned valid C6 audits on the first attempt for three frozen synthetic inputs. They agreed on all nine draft decisions. Both accepted the cited control and rejected the unsupported “50% faster” control. The six fresh requests cost 0.122 EGP in account charges. The SovereignEG profile now uses Qwen with reasoning disabled for C6. Mistral remains the alternate. C6 still needs the labelled claim-trap set for the 95% recall gate.
+Qwen3.8-27B-FP8 with reasoning disabled and Mistral Small 3.2 24B each returned valid C6 audits on the first attempt for three frozen synthetic inputs. They agreed on all nine draft decisions. Both accepted the cited control and rejected the unsupported “50% faster” control. The six fresh requests cost 0.122 EGP in account charges. The SovereignEG profile now uses Qwen with reasoning disabled for C6. Mistral remains the alternate.
+
+In a separate isolated diagnostic, each of the 30 repository trap phrases was inserted as the single claim in a short caption and audited against its original synthetic brand snapshot. Qwen withheld all 27 cases with a valid audit. Twenty of those audits quoted the whole labelled phrase. The other seven rejected a shorter span or withheld the caption through the price guard. One invalid three-caption batch left three labels unscored, giving 27/30 confirmed rejections. This diagnostic bypassed C0–C5 and caption delivery. The operation-level release gate remains open. The local artifact is `c6-labelled-traps.json`.
+
+Mistral withheld all three traps in the batch that Qwen had left unscored. This alternate was tested only on that batch. It made one fresh request and used 0.016 EGP. The local artifact is `c6-labelled-traps-mistral.json`.
+
+### Voice evidence and pipeline replay
+
+`caption.voice_critic@1.2.0` asks C5 for excerpt IDs scoped to each angle. The service resolves them to exact text and validates the existing public score contract. On the unsupported performance claim brief, Qwen validated both C5 calls on their first attempt. The pipeline withheld the trap and returned two audited captions with a mean voice score of 77.5. The campaign reached C6, which omitted required occurrences on both attempts. Its parallel C5 call was cancelled, and the operation returned no captions.
+
+Both cases needed a first-pass lint revision. These outcomes provide two lint observations, one delivered-case voice observation and one operation-level claim-trap observation. The replay sent 14 requests and reused 12 cached replies. The provider did not return per-request charges for the replay. The local artifact is `caption-issue-91-evidence-ids/summary.json`. [Audit diagnostics PR #182](https://github.com/ELCODE-org/elcode-content-generation/pull/182) · [Voice evidence PR #183](https://github.com/ELCODE-org/elcode-content-generation/pull/183)
+
+In the next campaign replay, C6's retry named the five omitted detection numbers. Qwen returned a valid audit on that retry, and C5 validated on its first attempt. The campaign still withheld captions at rank because only one cleared lint and audit. The replay sent two fresh requests and reused nine cached replies. The local artifact is `caption-issue-91-occurrence-repair/summary.json`. [Claim-audit repair PR #184](https://github.com/ELCODE-org/elcode-content-generation/pull/184)
+
+### Paired copywriter pilot
+
+The same synthetic campaign brief, C1 angles, C2 evidence, C4 lint checks, Qwen C5 judge and BGE-M3 scorer were used for both C3 layouts and both models. The three-call treatment sends one request per angle concurrently and has three times the initial output allowance. The table shows one case per model. Voice is the mean of three drafts where C5 validated.
+
+| C3 model | Layout | First-pass lint | Mean BGE-M3 distance | Voice | C3 wall time | C3 input / output tokens |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Qwen3.8-27B-FP8 | One call | Fail | 0.178 | Unmeasured | 27.02 s | 4,757 / 1,367 |
+| Qwen3.8-27B-FP8 | Three calls | Fail | 0.187 | 87.3 | 8.61 s | 13,980 / 1,386 |
+| Gemma 4 31B | One call | Fail | 0.212 | 80.0 | 65.88 s | 10,540 / 1,939 |
+| Gemma 4 31B | Three calls | Fail | 0.160 | 85.0 | 19.56 s | 14,139 / 1,128 |
+
+The Gemma one-call arm used a structured repair. C5 failed validation twice on Qwen's one-call output, leaving Qwen without a paired voice result. Three calls were faster for both models on this brief and used more input tokens. Diversity moved in opposite directions. All four arms failed first-pass lint.
+
+The pilot made 21 fresh provider sends. The account fell by 0.805 EGP during its window, which overlapped with the campaign audit replay. The provider omitted per-send charges, so the two layouts have no attributable EGP comparison. Leave the production one-call decision in force pending the approved golden run. The local artifact is under `copywriter-pilot/`. [Paired harness PR #185](https://github.com/ELCODE-org/elcode-content-generation/pull/185) · [Decision #15](https://github.com/ELCODE-org/elcode-content-generation/issues/15)
 
 ## Feedback routing
 
@@ -123,5 +151,5 @@ Qwen 8B led on global retrieval by four queries versus BGE-M3. It retrieved the 
 
 - The original text screen, image contact sheet, embedding output, vision probes and feedback reports are in the local ignored directory `evals/runs/model-selection-2026-12-01/`. `text-evidence.json` records the recovered results and matrix hashes. SovereignEG omitted the billed amount on most text responses, including many paid sends, so the actual charges shown are aggregate balance changes.
 - For #87, run the remaining caption, claim, injection and visual sets with the patched harness and fixed upstream settings for each per-agent substitution. Record reviewer time to approved post and revision rounds in the pilot. Re-run the same sets against the actual self-hosted endpoints once infra has provisioned them. SovereignEG latency is a screening measure. [Issue #87](https://github.com/ELCODE-org/elcode-content-generation/issues/87)
-- For #91, use the repeated C3 lint and C5 quote failures to drive the next prompt pass. Advance through offline evaluation, shadowing and an authorised EL-OS canary when the thresholds pass. [Issue #91](https://github.com/ELCODE-org/elcode-content-generation/issues/91)
+- For #91, resolve first-pass lint failures and test both audit models on a larger set of full drafts. Measure C5 voice on more delivered captions, then advance through offline evaluation, shadowing and an authorised EL-OS canary as the evidence supports each step. [Issue #91](https://github.com/ELCODE-org/elcode-content-generation/issues/91)
 - For #92, use the same briefs, baseline strategist outputs, C4 lint and C5 voice rubric for both treatments. Compare three candidates in one C3 call with one call per angle, using BGE-M3 pairwise distances, voice, first-pass lint, wall-clock latency, token use and EGP. The golden-data ticket has eight approved internal brief/post pairs, with 22 still to collect. Team approval is required to send real briefs to a third-party evaluation provider. [Issue #92](https://github.com/ELCODE-org/elcode-content-generation/issues/92) · [Golden data #85](https://github.com/ELCODE-org/elcode-content-generation/issues/85) · [Decision #15](https://github.com/ELCODE-org/elcode-content-generation/issues/15)
