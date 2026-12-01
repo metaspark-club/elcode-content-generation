@@ -160,3 +160,27 @@ def test_vllm(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert exc.value.code == 2
     assert "invalid choice: 'vllm'" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
+
+
+def test_case_selection(tmp_path: Path) -> None:
+    """#87: sample named cases without executing unrelated operations."""
+    case = "clarify_happy_path"
+    assert main(["run", "smoke", "--case", case, "--runs-dir", str(tmp_path)]) == 0
+    report = Report.model_validate_json(latest_report(tmp_path).read_bytes())
+    assert [result.id for result in report.cases] == [case]
+
+
+@pytest.mark.parametrize("command", ["run", "compare"])
+def test_custom_live_source_requires_approval(
+    command: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#161: unapproved custom inputs stop before their path is read or a provider is contacted."""
+    source = str(tmp_path / "private.jsonl")
+    args = (
+        ["run", source, "--backend", "live"]
+        if command == "run"
+        else ["compare", "--matrix", "evals/matrix.sovereign.toml", "--sets", source]
+    )
+    assert main(args) == 2
+    assert "--approved-external-data" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())

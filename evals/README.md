@@ -157,6 +157,33 @@ provider-reported costs on every send. Comparison reports count valid final
 responses after repair and include failed case IDs, failed checks, and available
 operation error codes and stages. OCR-based metrics are not measured.
 
+## Self-hosted parity (#87)
+
+Use the same named synthetic cases on the approved self-hosted serving profile.
+Supply the deployed text, vision and embedding endpoints and served model IDs in
+the model TOML. Model secrets come from the environment variables named by the
+profile. Endpoints without an `api_key_env` use unauthenticated requests.
+
+```bash
+uv run evals run smoke --case clarify_happy_path --backend live --parity --models /path/to/models.toml --runs-dir evals/runs/parity
+```
+
+Repeat `--case` to preserve the same sample across runs. For a set with visual
+operations, provide `--image-worker /path/to/worker.toml` and
+`--objects-dir /path/to/shared/objects`. Mount the object directory shared with
+the #25 worker, using the same storage keys. The worker TOML contains `base_url`
+with the origin before `/v1`, `timeout_s`, and optional `api_key_env`.
+
+```toml
+base_url = "http://image-worker:8000"
+timeout_s = 60.0
+```
+
+Parity runs use the worker's generate, poll and upscale API. The report is marked
+`parity` and records the configuration fingerprint without endpoints or keys.
+Previous reports are compared only for the same profile and selected case IDs.
+Run this against the actual deployed checkpoints to measure production parity.
+
 ## Copywriter call layout (#92)
 
 Set `SOVEREIGN_API_KEY` and select a synthetic Bloom Bakery case for a small

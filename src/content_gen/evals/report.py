@@ -54,6 +54,7 @@ class Report(BaseModel):
     diff: Diff | None
     gates: dict[str, GateResult] = Field(default_factory=dict)
     unmeasured_gates: dict[str, str] = Field(default_factory=dict)
+    profile_sha256: str | None = None
 
 
 def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
@@ -135,12 +136,18 @@ def render_markdown(report: Report) -> str:
         f"# Eval: {_cell(report.set)} ({report.backend})",
         "",
         f"{passed}/{len(report.cases)} cases passed.",
-        "",
-        "## Metrics",
-        "",
-        "| Metric | Count | Mean | Pass rate | Delta mean | Delta pass rate |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
     ]
+    if report.profile_sha256 is not None:
+        lines.extend(["", f"Serving profile SHA-256 `{report.profile_sha256}`"])
+    lines.extend(
+        [
+            "",
+            "## Metrics",
+            "",
+            "| Metric | Count | Mean | Pass rate | Delta mean | Delta pass rate |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for metric, aggregate in sorted(report.aggregates.items()):
         delta = report.diff.metrics.get(metric) if report.diff is not None else None
         lines.append(
@@ -210,7 +217,13 @@ def _read_baseline(path: Path) -> Report:
 
 
 def write_report(
-    *, set_name: str, backend: str, started_at: datetime, cases: list[CaseRun], runs_dir: Path
+    *,
+    set_name: str,
+    backend: str,
+    started_at: datetime,
+    cases: list[CaseRun],
+    runs_dir: Path,
+    profile_sha256: str | None = None,
 ) -> Report:
     """All artifacts stay under runs_dir, including when existing directories are symlinks."""
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", set_name) is None:
@@ -224,11 +237,14 @@ def write_report(
     if not output.resolve().is_relative_to(root):
         raise ValueError("Report path escapes runs-dir")
     previous_paths = sorted(directory.glob("*/report.json"))
+    selected_ids = {case.id for case in cases}
     previous = next(
         (
             candidate
             for path in reversed(previous_paths)
             if (candidate := _read_baseline(path)).backend == backend
+            and candidate.profile_sha256 == profile_sha256
+            and (profile_sha256 is None or {case.id for case in candidate.cases} == selected_ids)
         ),
         None,
     )
@@ -239,8 +255,9 @@ def write_report(
         cases=cases,
         aggregates=aggregate_scores(cases),
         diff=None,
-        gates=compute_gates(cases, live=backend == "live"),
+        gates=compute_gates(cases, live=backend in {"live", "parity"}),
         unmeasured_gates={gate: "not measured" for gate in UNMEASURED_GATES},
+        profile_sha256=profile_sha256,
     )
     if previous is not None:
         report.diff = _difference(report, previous)

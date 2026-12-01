@@ -32,6 +32,7 @@ from content_gen.evals.compare import (
     expand_cells,
     read_matrix,
 )
+from content_gen.evals.runner import require_live_keys
 from content_gen.evals.sets import (
     EvalCase,
     is_public_synthetic_set,
@@ -464,6 +465,7 @@ async def _run_live(
     bge = registry.endpoint("embedding-main")
     if bge.model_name.split("/")[-1].lower() != "bge-m3":
         raise ValueError("The comparison requires BGE-M3 embeddings")
+    require_live_keys(registry, env)
     keys = {endpoint.api_key_env for endpoint in registry.endpoints.values()}
     secrets = tuple(env[name] for name in keys if name is not None and env.get(name))
     async with httpx.AsyncClient(

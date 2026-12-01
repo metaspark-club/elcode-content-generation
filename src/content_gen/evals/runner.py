@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
@@ -35,12 +36,26 @@ from content_gen.operations.store import InMemoryOperationStore
 if TYPE_CHECKING:
     from content_gen.ports.model import ImageInput, ModelPort, VisionModelPort
     from content_gen.ports.registry import ModelRegistry
-    from content_gen.wiring import ImageModelConfig
+    from content_gen.wiring import ImageModelConfig, ImageWorkerConfig
 
 
-def require_live_key(env: Mapping[str, str]) -> None:
-    if not env.get("SOVEREIGN_API_KEY", "").strip():
-        raise ValueError("Set SOVEREIGN_API_KEY to run live SovereignEG evaluations")
+def require_live_keys(
+    registry: ModelRegistry,
+    env: Mapping[str, str],
+    image: ImageModelConfig | ImageWorkerConfig | None = None,
+) -> None:
+    names = {
+        endpoint.api_key_env
+        for endpoint in registry.endpoints.values()
+        if endpoint.api_key_env is not None
+    }
+    if image is not None and image.api_key_env is not None:
+        names.add(image.api_key_env)
+    if any(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) is None for name in names):
+        raise ValueError("Live credential settings require environment variable names")
+    missing = sorted(name for name in names if not env.get(name, "").strip())
+    if missing:
+        raise ValueError(f"Set {', '.join(missing)} to configure live evaluations")
 
 
 @dataclass(frozen=True)
@@ -56,6 +71,9 @@ class LiveConfig:
     case_interrupted: Callable[[], bool] | None = None
     review_final_background: Callable[[ImageInput], bool | None] | None = None
     capture_final_background: Callable[[str, ImageInput], None] | None = None
+    image_worker: ImageWorkerConfig | None = None
+    objects_dir: Path | None = None
+    parity: bool = False
 
 
 def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink) -> FastAPI:
@@ -67,6 +85,8 @@ def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink
         env=live.env,
         workdir=live.workdir,
         image=live.image,
+        image_worker=live.image_worker,
+        objects_dir=live.objects_dir,
         client=client,
         wrap_model=live.wrap_model,
         wrap_vision=live.wrap_vision,
@@ -178,7 +198,17 @@ def run_set(
     if backend == "live":
         if live is None:
             raise ValueError("Live backend requires a model configuration")
-        require_live_key(live.env)
+        if (
+            live.parity
+            and any(
+                case.operation_type
+                in {"content.generate_visual_draft", "content.regenerate_background"}
+                for case in eval_set.cases
+            )
+            and live.image_worker is None
+        ):
+            raise ValueError("Visual parity requires --image-worker and --objects-dir")
+        require_live_keys(live.registry, live.env, live.image_worker or live.image)
     else:
         live = None
     if not isfinite(timeout_s) or timeout_s <= 0:

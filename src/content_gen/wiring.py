@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from content_gen.adapters.fakes import ApproxFontMetrics, FakeOcr
 from content_gen.adapters.fakes.image import FakeImageWorker
+from content_gen.adapters.real.image_worker import HttpImageWorker
 from content_gen.adapters.real.local_object_store import LocalObjectStore
 from content_gen.adapters.real.openai_compat import ModelPorts, build_model_ports
 from content_gen.adapters.real.sovereign_image import SovereignImageClient
@@ -40,15 +41,10 @@ from content_gen.prompts.registry import (
 )
 
 
-class ImageModelConfig(BaseModel):
+class ImageEndpointConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
     base_url: str
-    api_key_env: str = Field(pattern=r"^[A-Za-z_][A-Za-z_0-9]*$")
-    model: str = Field(pattern=r"\S")
-    size: str = Field(pattern=r"^[1-9][0-9]*x[1-9][0-9]*$")
-    supports_seed: bool
-    supports_references: bool
     timeout_s: float = Field(gt=0, allow_inf_nan=False)
 
     @field_validator("base_url")
@@ -65,6 +61,18 @@ class ImageModelConfig(BaseModel):
         ):
             raise ValueError("Image base_url must be an HTTP(S) URL without credentials or a query")
         return value
+
+
+class ImageModelConfig(ImageEndpointConfig):
+    api_key_env: str = Field(pattern=r"^[A-Za-z_][A-Za-z_0-9]*$")
+    model: str = Field(pattern=r"\S")
+    size: str = Field(pattern=r"^[1-9][0-9]*x[1-9][0-9]*$")
+    supports_seed: bool
+    supports_references: bool
+
+
+class ImageWorkerConfig(ImageEndpointConfig):
+    api_key_env: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z_0-9]*$")
 
 
 @cache
@@ -119,7 +127,7 @@ class _StoredFakeImageWorker(FakeImageWorker):
 class LivePipelines:
     pipelines: dict[str, Pipeline]
     _models: ModelPorts
-    _image: SovereignImageClient | None
+    _image: SovereignImageClient | HttpImageWorker | None
 
     async def aclose(self) -> None:
         try:
@@ -135,6 +143,8 @@ def build_live_pipelines(
     env: Mapping[str, str],
     workdir: Path,
     image: ImageModelConfig | None,
+    image_worker: ImageWorkerConfig | None = None,
+    objects_dir: Path | None = None,
     asset_locator: AssetLocatorPort | None = None,
     client: httpx.AsyncClient | None = None,
     wrap_model: Callable[[ModelPort], ModelPort] | None = None,
@@ -143,18 +153,32 @@ def build_live_pipelines(
     """Build all six pipelines without starting any I/O with model providers."""
     if not any(endpoint.kind == "embedding" for endpoint in registry.endpoints.values()):
         raise ModelRegistryError("Live pipelines require an embedding endpoint")
-    api_key = env.get(image.api_key_env, "") if image is not None else ""
-    if image is not None and not api_key.strip():
-        raise ModelRegistryError(f"Set {image.api_key_env} to configure image authentication")
+    if image is not None and image_worker is not None:
+        raise ValueError("Choose one live image backend")
+    if image_worker is not None and (objects_dir is None or not objects_dir.is_dir()):
+        raise ValueError("The image worker requires an existing shared object directory")
+    image_endpoint = image_worker or image
+    key_name = image_endpoint.api_key_env if image_endpoint is not None else None
+    api_key = env.get(key_name, "") if key_name is not None else ""
+    if key_name is not None and not api_key.strip():
+        raise ModelRegistryError(f"Set {key_name} to configure image authentication")
 
     prompts = load_default_prompts()
-    store = _EncodedObjectStore(LocalObjectStore(workdir / "objects"))
+    store = _EncodedObjectStore(LocalObjectStore(objects_dir or workdir / "objects"))
     ports = build_model_ports(registry, env=env, store=store, client=client)
     assert ports.embedder is not None
     model = ports.text if wrap_model is None else wrap_model(ports.text)
     vision = ports.vision if wrap_vision is None else wrap_vision(ports.vision)
-    real_image = (
-        SovereignImageClient(
+    real_image: SovereignImageClient | HttpImageWorker | None = None
+    if image_worker is not None:
+        real_image = HttpImageWorker(
+            image_worker.base_url,
+            auth_token=api_key or None,
+            timeout_s=image_worker.timeout_s,
+            client=client,
+        )
+    elif image is not None:
+        real_image = SovereignImageClient(
             image.base_url,
             api_key=api_key,
             model=image.model,
@@ -166,9 +190,6 @@ def build_live_pipelines(
             writer=store,
             client=client,
         )
-        if image is not None
-        else None
-    )
     model_deps = ModelDeps(model=model, prompts=prompts, models=registry)
     visual_deps = VisualGraphDeps(
         model=model,
