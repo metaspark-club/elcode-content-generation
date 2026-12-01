@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     models_config: Path | None = None
     objects_dir: Path = Path("var/objects")
     image_config: Path | None = None
+    image_worker_config: Path | None = None
     database_url: str = Field(
         default="postgresql+psycopg://content_gen:content_gen@localhost:5432/content_gen",
     )
