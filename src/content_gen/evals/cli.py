@@ -65,6 +65,10 @@ def _compare(args: argparse.Namespace, started_at: datetime) -> int:
 
 
 def _run(args: argparse.Namespace, started_at: datetime) -> int:
+    if args.background_review_dir is not None and not (
+        args.backend == "live" and args.image_matrix is not None
+    ):
+        raise ValueError("Final background export requires --backend live and an image config")
     if args.backend == "live":
         require_live_key(os.environ)
     eval_set = load_set(args.set)
@@ -74,8 +78,23 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
         registry = ModelRegistry.from_toml(args.models)
         image = read_image_config(args.image_matrix) if args.image_matrix else None
         with TemporaryDirectory(prefix="content-gen-evals-") as workdir:
-            live = LiveConfig(registry, os.environ, Path(workdir), image)
+            from content_gen.evals.background_review import BackgroundExport
+
+            export = (
+                BackgroundExport(args.background_review_dir, Path(workdir))
+                if args.background_review_dir is not None
+                else None
+            )
+            live = LiveConfig(
+                registry,
+                os.environ,
+                Path(workdir),
+                image,
+                capture_final_background=export.capture if export is not None else None,
+            )
             cases = run_set(eval_set, backend="live", timeout_s=args.timeout, live=live)
+            if export is not None:
+                export.finish(set_name=eval_set.name, started_at=started_at, cases=len(cases))
     else:
         cases = run_set(eval_set, backend="fake", timeout_s=args.timeout)
     report = write_report(
@@ -142,6 +161,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--backend", choices=("fake", "live"), default="fake")
     run.add_argument("--models", type=Path, default=_DEFAULT_MODELS)
     run.add_argument("--image-matrix", type=Path)
+    run.add_argument(
+        "--background-review-dir",
+        type=Path,
+        help="Export final backgrounds to a new local directory",
+    )
     run.add_argument("--runs-dir", type=Path, default=_DEFAULT_RUNS)
     run.add_argument("--timeout", type=float, default=30.0, help="Per-case timeout in seconds")
     run.add_argument("--fail-on-regression", action="store_true")
@@ -170,6 +194,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     copywriter.add_argument("--approved-external-data", action="store_true")
     copywriter.add_argument("--no-cache", action="store_true")
     copywriter.add_argument("--runs-dir", type=Path)
+    review = commands.add_parser(
+        "review-backgrounds", help="Score independently reviewed final backgrounds"
+    )
+    review.add_argument("directory", type=Path)
     args = parser.parse_args(argv)
     try:
         started_at = datetime.now(UTC)
@@ -177,6 +205,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _compare(args, started_at)
         if args.command == "copywriter":
             return _copywriter(args, started_at)
+        if args.command == "review-backgrounds":
+            from content_gen.evals.background_review import review_backgrounds
+
+            report, passed = review_backgrounds(args.directory)
+            print(report)
+            return int(not passed)
         return _run(args, started_at)
     except (ValueError, OSError, httpx.HTTPError, ModelRegistryError, PromptRegistryError) as exc:
         print(f"evals: {_error_message(exc)}", file=sys.stderr)

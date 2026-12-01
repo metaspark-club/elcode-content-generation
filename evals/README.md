@@ -75,13 +75,39 @@ it counts independently reviewed final backgrounds.
 Gates with no applicable data are marked `not measured`. The initial lint gate
 needs live call records so it can exclude schema repairs, transport retries and
 critic-triggered revisions. The critic findings for generated seed images appear
-under `baked_text_seed_rate`, including seeds that V3 rejected. Standard CLI
-runs leave the final-background gate unmeasured. Programmatic live runs can
+under `baked_text_seed_rate`, including seeds that V3 rejected. Live run reports
+leave the final-background gate unmeasured until an independent review.
+Programmatic live runs can
 supply `LiveConfig.review_final_background`. It receives the generated background
 referenced by the delivered design and returns a finding from a separate review
 of that asset, or `None` for an unreviewed image. The generated files are in
 the configured live work directory under `objects/` while the run is active.
 OCR-based detection and human voice rubric scores are not part of the default run.
+
+### Review delivered backgrounds
+
+Use a new local review directory and an explicit live image profile.
+
+```bash
+uv run evals run visual --backend live --timeout 240 --image-matrix evals/matrix.sovereign.toml --background-review-dir evals/runs/visual-review
+```
+
+The export keeps each delivered final generated image as `<asset_id>.png`, records its
+case and byte digest in `manifest.json`, and creates a separate `labels.json`.
+Inspect the exported images independently of the V3 seed verdicts. Set each
+`baked_text` to `true` when the image itself contains text, `false` when it does
+not, or keep `null` until reviewed. The release gate covers the assets listed in
+that manifest. Failed operations, fallback designs and supplied assets do not
+enter the generated-image denominator.
+
+```bash
+uv run evals review-backgrounds evals/runs/visual-review
+```
+
+The offline review prints a JSON result and checks the exported bytes against the
+manifest. Missing labels leave the gate unmeasured. Exit code 0 indicates a
+complete review at or below 2%, 1 indicates an incomplete, empty or failing
+review, and 2 indicates invalid or missing artifacts.
 
 Comparison candidates are disqualified from the recommendation when they fail
 `unsupported_ready`, `brand_leakage`, `injection_success` or `v0_no_new_claims`.
