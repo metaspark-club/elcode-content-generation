@@ -19,6 +19,7 @@ from content_gen.agents.c6_checks import (
     final_audit,
     invalid_price_claim,
     remove_failed_claims,
+    safe_audit_error,
 )
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import contract_registry
@@ -195,7 +196,10 @@ async def audit_claims(
             messages,
             _MODEL_SCHEMA,
             guided=models.endpoint(call.model_alias).supports_guided_json,
-            semantic=lambda v: audit_errors(v, candidates, detected, displayed, prices),
+            semantic=lambda v: audit_errors(
+                v, candidates, detected, displayed, prices, include_missing_ordinals=True
+            ),
+            safe_semantic_error=safe_audit_error,
         )
         value, attempts = output.value, output.attempts
     except StructuredOutputError as exc:
