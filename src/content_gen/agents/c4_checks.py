@@ -219,6 +219,7 @@ _NUMBER = re.compile(
     rf"{_VALUE}(?:\s*(?:{_PERCENT}|{_CURRENCY}))?))(?!\w|[.,]\d)",
     re.IGNORECASE,
 )
+_ONE_RATIO = re.compile(rf"\s+(?:in|of)\s+{_VALUE}(?!\w|[.,]\d)", re.IGNORECASE)
 
 # ISO 4217 codes and the common shorthand used in English captions.
 _CURRENCY_CODES = (
@@ -505,9 +506,13 @@ def unsupported_numbers(
             covered.extend(
                 match.span() for match in re.finditer(re.escape(claim.text_span), candidate.caption)
             )
+    prose = mask_prices(without_urls(candidate.caption), prices)
+    # Compounds and units are already part of the match. A bare "one" is
+    # numeric only when the following words supply a ratio denominator.
     return any(
-        not any(start <= match.start() and match.end() <= end for start, end in covered)
-        for match in _NUMBER.finditer(mask_prices(without_urls(candidate.caption), prices))
+        (match[0].lower() != "one" or _ONE_RATIO.match(prose, match.end()))
+        and not any(start <= match.start() and match.end() <= end for start, end in covered)
+        for match in _NUMBER.finditer(prose)
     )
 
 
