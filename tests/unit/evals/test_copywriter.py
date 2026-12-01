@@ -98,6 +98,13 @@ def test_copywriter_paired_arms(duplicate_opening: bool, bloom_case: EvalCase) -
     )
     report = json.loads(json.dumps(raw_report))
     row = report["cases"][0]
+    calls = report["call_records"][row["trace_id"]]
+    assert [call["agent"] for call in calls[:3]] == ["C0", "C1", "C2"]
+    c3_calls = [call for call in calls if call["agent"] == "C3"]
+    assert [call["node"] for call in c3_calls] == ["one_call:C3"] + ["three_calls:C3"] * 3
+    assert c3_calls[0]["input_tokens"] is None
+    assert c3_calls[0]["cost_egp"] is None
+    assert all("messages" not in call and "content" not in call for call in calls)
     assert row["one_call"]["c3_attempts"] == 1
     assert row["three_calls"]["c3_attempts"] == 3
     metrics = report["results"]["demo"]

@@ -161,4 +161,4 @@ shows actual reported spend and requests where cost was unavailable. Use
 `--no-cache` to collect fresh latency and cost measurements. Failed
 preparation, draft and scoring stages appear with their case IDs.
 Metrics with unavailable provider token counts are omitted from the corresponding
-mean. Report trace IDs link cases to the standard text call provenance events.
+mean. The report includes redacted text call metadata under each case's trace ID.

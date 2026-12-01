@@ -344,6 +344,7 @@ async def compare_copywriters(
 ) -> dict[str, object]:
     paired: dict[str, list[dict[str, _Arm]]] = {name: [] for name in candidates}
     rows: list[dict[str, object]] = []
+    traces: dict[str, InMemoryProvenanceSink] = {}
     interrupted: dict[str, object] | None = None
     cases_started = 0
 
@@ -360,7 +361,9 @@ async def compare_copywriters(
         cases_started += 1
         operation_id = str(uuid4())
         payload = case.payload()
-        recorder = ProvenanceRecorder(operation_id, payload, InMemoryProvenanceSink())
+        sink = InMemoryProvenanceSink()
+        traces[operation_id] = sink
+        recorder = ProvenanceRecorder(operation_id, payload, sink)
         prepared_models = _Models(
             RetryingModelPort(_RecordedModel(baseline.port, recorder, "prepare")), baseline.registry
         )
@@ -421,6 +424,27 @@ async def compare_copywriters(
             for name, pairs in paired.items()
         },
         "cases": rows,
+        "call_records": {
+            trace_id: [
+                {
+                    "agent": row.agent,
+                    "node": row.node,
+                    "prompt_ref": row.prompt_ref,
+                    "output_schema": row.output_schema,
+                    "model": row.model_name,
+                    "provider": row.params.get("provider"),
+                    "latency_ms": row.latency_ms,
+                    "input_tokens": row.input_tokens,
+                    "output_tokens": row.output_tokens,
+                    "cost_egp": row.params.get("cost"),
+                    "cached": row.params.get("cached", False),
+                    "status": row.status,
+                    "error_code": row.error_code,
+                }
+                for row in sink.records.get(trace_id, ())
+            ]
+            for trace_id, sink in traces.items()
+        },
     }
 
 
@@ -485,6 +509,7 @@ def run_copywriter(
             (parent / ".git").exists() for parent in (destination, *destination.parents)
         ):
             raise ValueError("External eval reports must go under evals/private or outside Git")
+        runs_dir = destination
         cache_dir = None
     if not 1 <= len(model_names) <= 3 or len(set(model_names)) != len(model_names):
         raise ValueError("Select one to three distinct copywriter candidates")
@@ -510,11 +535,11 @@ def run_copywriter(
     baseline_path = Path(matrix.baseline)
     registry = ModelRegistry.from_toml(baseline_path)
     cells = expand_cells(matrix.model_copy(update={"roles": [role]}), registry)
-    report = asyncio.run(_run_live(cases, cells, registry, env, budget, cache_dir))
     path = (
         runs_dir or _DEFAULT_RUNS
     ) / f"{started_at:%Y%m%dT%H%M%S%fZ}-copywriter-{eval_set.name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
+    report = asyncio.run(_run_live(cases, cells, registry, env, budget, cache_dir))
     path.write_text(
         json.dumps(
             {
