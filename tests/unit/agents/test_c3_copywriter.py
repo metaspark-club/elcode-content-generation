@@ -65,6 +65,7 @@ def inputs() -> tuple[dict[str, object], dict[str, object]]:
     ("case", "attempts"),
     [
         ("valid", 1),
+        ("canonical-strategy-ids", 1),  # #178
         # #60 review: C3 -> C4, proof scope, quoted hooks/fixes, short hooks and private text.
         ("lint_real_id", 1),
         ("other_angle_fact", 2),
@@ -206,7 +207,10 @@ def test_write_captions(
     assert a1.cta_id == (None if case == "short_opening" else "cta_elcode_cta4")
     assert result.fact_aliases["F-002"] == "fact_elcode_002"
     user = model.calls[0].messages[-1].content
-    if case == "valid":
+    if case == "canonical-strategy-ids":
+        assert "Pillar pillar_elcode_p1:" in user
+        assert "Segment seg_elcode_a," in user
+    elif case == "valid":
         assert '"allowed_fact_ids": ["F-002"]' in user
         assert '"message_id": "M1"' in user
         assert "F-005 | proof | <untrusted_note>" in user

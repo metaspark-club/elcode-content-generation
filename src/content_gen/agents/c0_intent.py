@@ -132,6 +132,7 @@ async def parse_intent(
             segment_id=options.default_segment,
             brief=request_text,
         ),
+        canonical_strategy_ids=True,
     )
     context = compile_context(
         "C0", inp, system_text=prompt.system_text, task=task, output_schema=schema

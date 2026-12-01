@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 from types import MappingProxyType
 from typing import Literal, Protocol, TypedDict, Unpack, cast
@@ -60,6 +60,8 @@ class RenderInput:
 
     snapshot: Mapping[str, object]
     selection: Selection
+    # Use snapshot IDs where the agent's task or output spec refers to them.
+    canonical_strategy_ids: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         check_selection(self)
@@ -445,7 +447,7 @@ class Context:
         if not self.supports_citations(trusted):
             raise FactScopeError("Fact citation is not in the rendered ledger")
         # Include aliases mentioned in source locators and exclusion notes too.
-        known = {display: real_id for real_id, display in self.allocations.items()}
+        known = self.aliases | {display: real_id for real_id, display in self.allocations.items()}
         for display in _DISPLAY_ID.findall(trusted):
             if display not in known:
                 raise ValueError(f"Unresolvable display id: {display}")

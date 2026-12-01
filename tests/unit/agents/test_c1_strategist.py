@@ -43,6 +43,9 @@ P1, P2, P3, P4, P5 = (f"pillar_elcode_p{i}" for i in range(1, 6))
         ("fractional_tie", 0),
         ("fixed_campaign_wrong_pillar", 2),
         ("fixed_segment", 2),
+        ("intent-cta-rendered-as-alias", 1),  # #178
+        ("repair-names-cta-error", 2),  # #178
+        ("canonical-strategy-ids", 1),  # #178
     ],
 )
 def test_plan_post(case: str, attempts: int) -> None:
@@ -141,6 +144,8 @@ def test_plan_post(case: str, attempts: int) -> None:
         first["pillar_id"] = P2
     elif case == "forbidden_style":
         angle["hook_style"] = "bold_claim"
+    elif case == "repair-names-cta-error":
+        first["cta_id"] = intent["cta_id"]
     replies = [Reply.json(first)]
     if attempts == 2:
         replies.append(Reply.json(first if case == "repeated_pair_twice" else good))
@@ -180,6 +185,20 @@ def test_plan_post(case: str, attempts: int) -> None:
             assert "Allowed hook styles: direct (proposed), question (proposed)" in voice
             assert "Avoid: bold_claim (proposed), number (proposed)" in voice
     assert result.brief["cta_id"] == intent["cta_id"]
+    if case == "intent-cta-rendered-as-alias":
+        user = model.calls[0].messages[-1].content
+        rendered_intent = user.partition("<intent>")[2].partition("</intent>")[0]
+        positioning = user.partition("<positioning>")[2].partition("</positioning>")[0]
+        assert "CTA1 Bring us a problem." in positioning
+        assert '"cta_id": "CTA1"' in rendered_intent
+        assert str(intent["cta_id"]) not in rendered_intent
+    elif case == "repair-names-cta-error":
+        repair = model.calls[1].messages[-1].content
+        assert "cta_id must be a rendered CTA alias" in repair
+    elif case == "canonical-strategy-ids":
+        user = model.calls[0].messages[-1].content
+        assert f"Pillar {P1}:" in user
+        assert "Segment seg_elcode_a," in user
     if case == "valid":
         assert result.aliases_used == {
             "M2": "msg_elcode_m2",

@@ -50,6 +50,7 @@ _PRIVATE = "Internal bonuses depend on quarterly margins."
     ("case", "script", "expected_facts", "expected_passages"),
     [
         ("valid-mixed-selection", [_GOOD], (_FACT,), (_PASSAGE,)),
+        ("canonical-pillar-id", [_GOOD], (_FACT,), (_PASSAGE,)),  # #178
         ("withheld-brief", [_GOOD], (_FACT,), (_PASSAGE,)),
         ("pinned-not-retrieved", [selection(pick("F-013")), _GOOD], (_FACT,), (_PASSAGE,)),
         (
@@ -147,6 +148,8 @@ def test_select_evidence(
         "warnings": [],
         "needs_input": [],
     }
+    if case == "canonical-pillar-id":
+        snapshot["fields"]["s7.pillars"][0]["id"] = brief["pillar_id"] = "M901"
     model = FakeLLM({"caption.evidence_selector": [Reply.json(value) for value in script]})
     invocation = select_evidence(
         brief,
@@ -166,6 +169,8 @@ def test_select_evidence(
     if case == "withheld-brief":
         assert _PRIVATE not in message
         assert "<brief>\n<untrusted_note>" in message
+    elif case == "canonical-pillar-id":
+        assert "Pillar M901:" in message
     elif case == "pinned-not-retrieved":
         assert "F-013 [offer]" in message
     elif case == "hidden-id-in-prose":

@@ -13,6 +13,16 @@ ID_FIELDS = {
     "segment_id": "s3.segments",
     "objective_id": "s4.objectives",
 }
+_ALIASED_FIELDS = (("message_id", "M"), ("cta_id", "CTA"))
+_RENDERED_ALIAS_ERRORS = {
+    key: f"{key} must be a rendered {prefix} alias" for key, prefix in _ALIASED_FIELDS
+}
+_ANGLE_IDS_ERROR = "Use A1, A2 and A3 exactly once each"
+_LEVER_ERROR = "emotional_lever must fully match [a-z][a-z0-9_]*"
+_DIVERSITY_ERROR = "Each pair of angles must differ in hook_style or emotional_lever"
+SAFE_PLAN_ERRORS = frozenset(
+    (*_RENDERED_ALIAS_ERRORS.values(), _ANGLE_IDS_ERROR, _LEVER_ERROR, _DIVERSITY_ERROR)
+)
 
 
 def rotation_ranking(snapshot: Mapping[str, object]) -> list[str]:
@@ -51,20 +61,20 @@ def plan_errors(
     for key in ("pillar_id", "segment_id", "campaign_id"):
         if intent.get(key) is not None and plan.get(key) != intent[key]:
             errors.append(f"{key} must match the intent: {intent[key]}")
-    for key, prefix in (("message_id", "M"), ("cta_id", "CTA")):
+    for key, prefix in _ALIASED_FIELDS:
         alias = plan[key]
         if key == "cta_id" and alias is None:
             continue
         if not isinstance(alias, str) or not alias.startswith(prefix) or alias not in aliases:
-            errors.append(f"{key} must be a rendered {prefix} alias")
+            errors.append(_RENDERED_ALIAS_ERRORS[key])
 
     angles = records(plan["angles"])
     if {angle["id"] for angle in angles} != {"A1", "A2", "A3"}:
-        errors.append("Use A1, A2 and A3 exactly once each")
+        errors.append(_ANGLE_IDS_ERROR)
     if any(not re.fullmatch(r"[a-z][a-z0-9_]*", str(a["emotional_lever"])) for a in angles):
-        errors.append("emotional_lever must fully match [a-z][a-z0-9_]*")
+        errors.append(_LEVER_ERROR)
     elif len({(a["hook_style"], a["emotional_lever"]) for a in angles}) != len(angles):
-        errors.append("Each pair of angles must differ in hook_style or emotional_lever")
+        errors.append(_DIVERSITY_ERROR)
     styles = records(fields.get("s5.hooks.styles"))
     allowed = {s["style"] for s in styles if s.get("allowed") in (True, "yes")}
     for angle in angles:

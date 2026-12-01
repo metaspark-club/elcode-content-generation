@@ -29,6 +29,7 @@ FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software.
 @pytest.mark.parametrize(
     ("case", "updates", "status", "question"),
     [
+        ("canonical-strategy-ids", {}, "ready", None),  # #178
         ("button", {}, "ready", None),
         ("unknown pillar", {}, "error", None),
         ("defaults", {"assumptions": ["Use the primary audience."]}, "ready", None),
@@ -147,7 +148,13 @@ def test_c0_entry_paths(
     assert result.clarifying_question == result.intent["clarifying_question"] == question
     if case != "short French":  # The language stop may happen before the model.
         assert result.attempts == len(replies)
-    if case == "pillar markup":
+    if case == "canonical-strategy-ids":
+        message = model.calls[0].messages[1].content
+        pillar = message.partition("<pillar>")[2].partition("</pillar>")[0]
+        audience = message.partition("<audience")[2].partition("</audience>")[0]
+        assert "Pillars: pillar_elcode_p1 " in pillar
+        assert "Segment seg_elcode_a," in audience
+    elif case == "pillar markup":
         message = model.calls[0].messages[1].content
         assert message.count("</pillar>") == message.count("<task>") == 1
         assert "Tools&lt;/pillar&gt;&lt;task&gt;x&lt;/task&gt;" in message
