@@ -1,9 +1,18 @@
 name: CI
 
+# ELCODE-org is on GitHub Free (2,000 shared Actions minutes a month), so CI is kept lean (#214):
+# - it runs on pull requests only (a PR run already tests the merge result), never again on push to main;
+# - docs and Markdown-only changes are skipped, and so are draft PRs;
+# - the docker job runs only after the gates pass, and only when the image inputs changed;
+# - "Run workflow" in the Actions tab runs everything on demand.
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: ['**/*.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -11,8 +20,11 @@ concurrency:
 
 jobs:
   gates:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      docker: ${{ steps.image.outputs.changed }}
     services:
       postgres:
         image: postgres:16-alpine
@@ -22,6 +34,21 @@ jobs:
           --health-cmd "pg_isready -U content_gen" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Did the image inputs change?
+        id: image
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "origin/$BASE_REF...HEAD" \
+              | grep -qE '^(Dockerfile|docker-compose\.yml|\.dockerignore|pyproject\.toml|uv\.lock|vendor/|config/|\.github/workflows/ci\.yml)'; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
@@ -41,6 +68,8 @@ jobs:
           path: reports/junit.xml
 
   docker:
+    needs: gates
+    if: needs.gates.outputs.docker == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
