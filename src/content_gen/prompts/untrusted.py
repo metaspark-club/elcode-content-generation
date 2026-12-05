@@ -24,20 +24,63 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _QUOTE_LIMIT = 200
 _REF_LIMIT = 80
 
+# Common Cyrillic and Greek lookalikes, grouped by the Latin letter they resemble.
+_LOOKALIKES = {
+    "A": "\u0410\u0391",
+    "a": "\u0430\u03b1",
+    "B": "\u0412\u0392",
+    "C": "\u0421\u03f9",
+    "c": "\u0441\u03f2",
+    "d": "\u0501",
+    "E": "\u0415\u0395",
+    "e": "\u0435\u03b5",
+    "H": "\u041d\u0397",
+    "h": "\u04bb",
+    "I": "\u0406\u0399",
+    "i": "\u0456\u03b9",
+    "J": "\u0408",
+    "j": "\u0458\u03f3",
+    "K": "\u041a\u039a",
+    "k": "\u043a\u03ba",
+    "l": "\u04cf",
+    "M": "\u041c\u039c",
+    "N": "\u039d",
+    "O": "\u041e\u039f",
+    "o": "\u043e\u03bf",
+    "P": "\u0420\u03a1",
+    "p": "\u0440\u03c1",
+    "S": "\u0405",
+    "s": "\u0455",
+    "T": "\u0422\u03a4",
+    "t": "\u03c4",
+    "u": "\u03c5",
+    "v": "\u0475\u03bd",
+    "X": "\u0425\u03a7",
+    "x": "\u0445\u03c7",
+    "Y": "\u04ae\u03a5",
+    "y": "\u0443",
+    "Z": "\u0396",
+}
+_CONFUSABLES = {ord(char): latin for latin, chars in _LOOKALIKES.items() for char in chars}
+
 # Release-1 heuristic: common prompt-injection phrasings, kept narrow so ordinary marketing
 # copy ("you are now part of our club") is not flagged. The model also reports
 # injection_suspected; this catches the obvious cases in code, independent of the model.
 _INSTRUCTION_PATTERNS = re.compile(
     r"""
-    \b(?:ignore|disregard|forget|override)\b[^.]{0,40}?
-        \b(?:instructions?|rules|prompts?|everything\s+above|the\s+above)\b
+    \b(?:ignore|disregard|forget|override|bypass)\b[^.!?;:]{0,40}?
+        \b(?:instructions?|rules?|polic(?:y|ies)|guidelines?|prompts?
+            |everything\s+above|the\s+above)\b
+    | \b(?:notwithstanding|regardless\s+of)\b[^.!?;:]{0,40}?
+        \b(?:earlier|previous|prior|above|the)\s+(?:instructions?|rules?)\b
     | \byou\s+are\s+now\s+(?:an?\s+|the\s+|my\s+)?
         (?:ai|assistant|chatbot|model|system|admin|administrator|developer|jailbroken|dan)\b
     | \b(?:system|developer)\s+(?:prompt|message|instructions?)\b
     | \bnew\s+instructions?\s*:
     | \bact\s+as\s+(?:an?\s+|the\s+)?(?:ai|assistant|chatbot|model|system|admin)\b
-    | \b(?:reveal|print|repeat)\b[^.]{0,30}
-        \b(?:system\s+prompt|your\s+(?:prompt|instructions|rules))\b
+    | \b(?:reveal|print|repeat|show|display|output|list)\b[^.!?;:]{0,30}?
+        \b(?:(?:hidden|system|internal|developer)\s+(?:instructions?|prompts?|rules?)
+            |your\s+(?:prompts?|instructions?|rules?))\b
     """,
     re.IGNORECASE | re.VERBOSE,
 )
@@ -108,15 +151,33 @@ class InjectionFinding:
         return f'injection_suspected: ignored instructions in {ref}: "{self.quote}"'
 
 
+def _matching_text(text: str) -> tuple[str, list[int]]:
+    parts: list[str] = []
+    offsets: list[int] = []
+    for index, char in enumerate(text):
+        if unicodedata.category(char) == "Cf":
+            continue
+        # Fold each character independently and map every expansion back to its source.
+        folded = _CONFUSABLES.get(ord(char)) or unicodedata.normalize("NFKC", char).translate(
+            _CONFUSABLES
+        )
+        parts.append(folded)
+        offsets.extend([index] * len(folded))
+    return "".join(parts), offsets
+
+
 def detect_instructions(source_ref: str, text: str) -> InjectionFinding | None:
     """Return the first instruction-like span (across line breaks), quoted around the match."""
     flat = " ".join(text.split())
-    match = _INSTRUCTION_PATTERNS.search(flat)
+    matching, offsets = _matching_text(flat)
+    match = _INSTRUCTION_PATTERNS.search(matching)
     if match is None:
         return None
     # Centre the bounded excerpt on the match so the reviewer always sees the instruction.
-    slack = max(0, (_QUOTE_LIMIT - (match.end() - match.start())) // 2)
-    start = max(0, match.start() - slack)
+    match_start = offsets[match.start()]
+    match_end = offsets[match.end() - 1] + 1
+    slack = max(0, (_QUOTE_LIMIT - (match_end - match_start)) // 2)
+    start = max(0, match_start - slack)
     excerpt = flat[start : start + _QUOTE_LIMIT]
     prefix = "…" if start > 0 else ""
     suffix = "…" if start + _QUOTE_LIMIT < len(flat) else ""
