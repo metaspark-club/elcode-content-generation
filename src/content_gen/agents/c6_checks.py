@@ -279,7 +279,7 @@ def _atomic_error(label: str, hits: Sequence[tuple[int, DetectedSpan]]) -> str:
     return prefix + wrap_untrusted("document", "\n".join(rows)) + "."
 
 
-def _failed_claim(text: str, hit: DetectedSpan, verdict: object) -> Mapping[str, object]:
+def _failed_claim(text: str, hit: DetectedSpan, verdict: object) -> dict[str, object]:
     return {
         "span": text[hit.start : hit.end],
         "type": hit.type,
@@ -465,17 +465,27 @@ def _measures(text: str, bounds: Bounds) -> set[str]:
 class CaptionAudit(dict[str, object]):
     """Contract audit with a local receipt, never a model-supplied hash or wire field."""
 
-    def __init__(self, candidate: AuditSubject, claims: list[dict[str, object]]) -> None:
+    def __init__(
+        self, candidate: AuditSubject, claims: list[dict[str, object]], *, rejected: bool = False
+    ) -> None:
         super().__init__(
             {
                 "candidate": candidate.angle_id,
                 "claims": claims,
-                "pass": not any(map(failing, claims)),
+                "pass": not rejected and not any(map(failing, claims)),
             }
         )
         self.caption_hash = (
             hashlib.sha256(candidate.caption.encode()).digest() if self["pass"] else None
         )
+
+
+def rejected_audit(candidate: AuditSubject, detected: Sequence[DetectedSpan]) -> CaptionAudit:
+    return CaptionAudit(
+        candidate,
+        [_failed_claim(candidate.caption, span, "unsupported") for span in detected],
+        rejected=True,
+    )
 
 
 def assert_displayable(candidate: CaptionCandidate, audit: Mapping[str, object]) -> None:
