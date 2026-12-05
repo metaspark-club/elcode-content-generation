@@ -62,6 +62,9 @@ def inputs() -> tuple[dict[str, object], dict[str, object]]:
     return snapshot, output
 
 
+_DROPPED_CITATION = frozenset({"angle_fact", "other_angle_fact", "message_proof_only", "span"})
+
+
 @pytest.mark.parametrize(
     ("case", "attempts"),
     [
@@ -69,17 +72,17 @@ def inputs() -> tuple[dict[str, object], dict[str, object]]:
         ("canonical-strategy-ids", 1),  # #178
         # #60 review: C3 -> C4, proof scope, quoted hooks/fixes, short hooks and private text.
         ("lint_real_id", 1),
-        ("other_angle_fact", 2),
-        ("message_proof_only", 2),
+        ("other_angle_fact", 1),
+        ("message_proof_only", 1),
         ("quoted_hook", 1),
         ("quoted_revision", 1),
         ("short_opening", 2),
         ("withheld_spacing", 1),
         ("withheld_price_item", 0),  # #148: a legacy private fact in an item stays off the wire.
         ("two_candidates", 2),
-        ("hook", 2),
-        ("angle_fact", 2),
-        ("span", 2),
+        ("hook", 1),
+        ("angle_fact", 1),
+        ("span", 1),
         ("opening", 2),
         ("revision", 1),
         ("regenerate", 1),
@@ -213,15 +216,23 @@ def test_write_captions(
         # #91: fresh and regenerated copy use the new prompt, while draft repairs use v1.2.0.
         expected_version = "1.2.0" if case == "oversized-revision" else "1.6.0"
         assert model.calls[0].call.prompt_ref == f"caption.copywriter@{expected_version}"
-    if case == "span":
-        repair = model.calls[1].messages[-1].content
-        assert "A1: cite an allowed F alias and a nonempty verbatim span." in repair
-        assert "Missing span" not in repair
     a1, a2, a3 = result.captions.candidates
-    expected_ids = ["fact_elcode_002"]
-    if case != "message_proof_only":
-        expected_ids.append("fact_elcode_005")
-    assert [c.fact_id for c in (*a1.claims_used, *a2.claims_used, *a3.claims_used)] == expected_ids
+    if case in _DROPPED_CITATION:
+        # #91: a disallowed or non-verbatim C3 citation is dropped without a repair call;
+        # C6 rebuilds displayed citations from its audit (#202), so nothing looks supported.
+        dropped = a3 if case == "angle_fact" else a1
+        assert dropped.claims_used == ()
+        assert len(model.calls) == 1
+    else:
+        expected_ids = ["fact_elcode_002"]
+        if case != "message_proof_only":
+            expected_ids.append("fact_elcode_005")
+        assert [
+            c.fact_id for c in (*a1.claims_used, *a2.claims_used, *a3.claims_used)
+        ] == expected_ids
+    if case == "hook":
+        # #91: the hook is derived from the caption's first sentence, never repaired.
+        assert a1.hook == "Need different skills for one project?" or a1.caption.startswith(a1.hook)
     assert a1.char_count == len(a1.caption)
     assert a1.cta_id == (None if case == "short_opening" else "cta_elcode_cta4")
     assert result.fact_aliases["F-002"] == "fact_elcode_002"
