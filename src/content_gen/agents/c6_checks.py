@@ -67,7 +67,13 @@ _NOT_SUPERLATIVES = {
     "forest",
     "suggest",
 }
-_FACTUAL_COMPARISONS = {"#1", "number one", "only", "leading"}
+_FACTUAL_COMPARISONS = {"#1", "number one", "only", "leading", "cheaper", "cheapest"}
+
+
+def _factual_comparison(span: str) -> bool:
+    """Explicit rankings, price comparisons and "... than" comparisons always need a fact."""
+    words = " ".join(span.casefold().split())
+    return words in _FACTUAL_COMPARISONS or words.endswith(" than")
 
 
 def _masked(text: str) -> str:
@@ -531,11 +537,7 @@ def final_audit(
                 continue
         # The auditor uses context to distinguish reader advice from business comparisons.
         elif claim["verdict"] != "belief_ok" or not any(
-            _contains(bounds, s)
-            and (
-                s.type != "comparison"
-                or " ".join(s.span.casefold().split()) in _FACTUAL_COMPARISONS
-            )
+            _contains(bounds, s) and (s.type != "comparison" or _factual_comparison(s.span))
             for s in detected
         ):
             continue

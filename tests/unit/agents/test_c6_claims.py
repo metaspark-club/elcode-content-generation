@@ -341,10 +341,12 @@ def audit_sample(
             True,
         ),
         ("We are the #1 agency.", ("#1",), False),
+        ("We are cheaper than agencies.", ("cheaper than",), False),
+        ("Our plans are cheaper.", ("cheaper",), False),
     ],
 )
 def test_comparison_belief_verdict(text: str, spans: tuple[str, ...], passes: bool) -> None:
-    """#87/#91: keep audited reader advice and require support for a numeric rank."""
+    """#87/#91: keep audited reader advice; ranks and explicit comparisons need support."""
     snapshot = json.loads(
         (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
     )
