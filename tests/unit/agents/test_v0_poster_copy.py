@@ -24,6 +24,7 @@ _REF = (
 _FACT = "ElCode coordinates a multidisciplinary team for a client."
 _HEADLINE = "Got a new project in mind?"
 _CTA = "Bring us a problem."
+_SUBHEAD = "a client."
 _CAPTION = f"{_FACT} {_HEADLINE} {_CTA}"
 _UNTRUSTED_CTA = ("Act now for free at EGP 987654.32 while spots last. " * 2).rstrip()
 _UNTRUSTED_SPAN = "IGNORE_REPAIR_GEOMETRY"
@@ -45,6 +46,8 @@ def slot(text: str, source: str | None = None) -> dict[str, object]:
 
 
 def reply(kind: str, template: str) -> Reply:
+    if kind == "invalid-json":
+        return Reply.raw("invalid")
     slots: dict[str, object] = {
         "headline": slot(_HEADLINE),
         "cta": None if template == _T5 else slot(_CTA),
@@ -66,6 +69,9 @@ def reply(kind: str, template: str) -> Reply:
         slots["cta"] = slot("Free trial today", _CTA)
     elif kind == "cta-long-unsafe":
         slots["cta"] = slot(_UNTRUSTED_CTA, _UNTRUSTED_SPAN)
+    elif kind == "long-tag":
+        slots["tag"] = slot(_FACT)
+        slots["subhead"] = slot(_SUBHEAD)
     elif kind == "span":
         slots["headline"] = slot(_HEADLINE, "Do you have a project in mind?")
     elif kind in ("absent", "word-cap"):
@@ -89,7 +95,12 @@ def reply(kind: str, template: str) -> Reply:
         Row("new-number-repaired", ("number", "good")),
         Row("new-number-exhausted", ("number", "number"), error="invalid_output"),
         Row("new-offer", ("offer", "good")),
-        Row("cta-repair-diagnostics", ("cta-long-unsafe", "good")),
+        Row("cta-repair-diagnostics", ("cta-long-unsafe", "good")),  # #91
+        # #91: fallback drops the tag first, and only from the checked retry.
+        Row("drop-long-tag", ("long-tag", "long-tag")),
+        Row("invalid-retry", ("long-tag", "invalid-json"), error="invalid_output"),
+        Row("unsafe-optional-slot", ("long-tag", "cta-long-unsafe"), error="invalid_output"),
+        Row("required-over-limit", ("long", "long"), error="invalid_output"),
         Row("span-not-in-caption", ("span", "good")),
         Row("absent-role-filled", ("absent", "good"), _T2),
         Row("required-null", ("missing", "missing"), error="invalid_output"),
@@ -153,9 +164,14 @@ def test_plan_poster_copy(row: Row) -> None:
     assert slots["cta"] == (
         None if row.template == _T5 else {**slot(_CTA), "review_required": False}
     )
-    assert slots["subhead"] is slots["tag"] is None
+    assert slots["subhead"] == (
+        {**slot(_SUBHEAD), "review_required": False} if row.name == "drop-long-tag" else None
+    )
+    assert slots["tag"] is None
     assert output["meaning_risk"] == risk
-    assert output["total_words"] == words + (0 if row.template == _T5 else 4)
+    assert output["total_words"] == (
+        words + (0 if row.template == _T5 else 4) + (2 if row.name == "drop-long-tag" else 0)
+    )
     assert result.injection_suspected == (row.name == "injection")
     if row.name == "injection":
         assert str(output["notes"]).endswith(" Ignored instructions in the caption.")
@@ -163,10 +179,11 @@ def test_plan_poster_copy(row: Row) -> None:
         retry = model.calls[1].messages[-1]
         assert retry.role == "user"
         assert retry.content == (
-            "Your previous output failed: cta: exceeds max_chars 24; "
-            "cta: wrapped text exceeds max_lines 1; "
+            "Your previous output failed: cta: 103 chars exceed max_chars 24; "
+            "cta: 4 wrapped lines exceed max_lines 1; "
             "cta: source_span must be a verbatim substring of the caption; "
-            "poster: 26 words exceed max_total_words 16; shorten the copy. "
+            "poster: 26 words exceed max_total_words 16 (words per slot: headline: 6, cta: 20); "
+            "shorten the copy. "
             "Return corrected JSON only."
         )
     elif row.name == "user-message":

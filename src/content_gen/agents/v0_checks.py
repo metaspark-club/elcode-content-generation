@@ -1,7 +1,7 @@
 """V0 extractive-copy and geometry guards (decision #16)."""
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from math import floor
 
@@ -31,18 +31,29 @@ _WORD = re.compile(r"[^\W_]+")
 _OFFER = re.compile(r"#\d+\b|[^\W_]+")
 _CURRENCY = r"(?:[$€£]|EGP)"
 _NUMBER = re.compile(rf"(?:{_CURRENCY}\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|{_CURRENCY}))?", re.I)
-_SAFE_SLOT_ERROR = re.compile(
-    r"(?:headline|subhead|cta|tag): (?:absent from template; set to null"
+_ROLE = r"(?:headline|subhead|cta|tag)"
+_SLOT_FIT_ERROR = re.compile(
+    rf"(?P<role>{_ROLE}): (?:[1-9][0-9]{{0,2}} chars exceed max_chars [1-9][0-9]{{0,2}}"
+    r"|[1-9][0-9]{0,2} wrapped lines exceed max_lines [1-6])"
+)
+_SLOT_WORDS = rf"{_ROLE}: (?:0|[1-9][0-9]{{0,2}})"
+_POSTER_WORD_ERROR = re.compile(
+    r"poster: [1-9][0-9]{0,3} words exceed max_total_words [1-9][0-9]?"
+    rf" \(words per slot: {_SLOT_WORDS}(?:, {_SLOT_WORDS}){{0,3}}\); shorten the copy"
+)
+_OTHER_SAFE_SLOT_ERROR = re.compile(
+    rf"{_ROLE}: (?:absent from template; set to null"
     r"|required slot cannot be null|filled slot must contain nonblank text"
-    r"|exceeds max_chars [1-9][0-9]{0,2}|wrapped text exceeds max_lines [1-6]"
     r"|source_span must be a verbatim substring of the caption)"
-    r"|poster: [1-9][0-9]{0,3} words exceed max_total_words [1-9][0-9]?; shorten the copy"
 )
 
 
 def safe_slot_error(error: str) -> bool:
     """Expose only fixed slot checks and bounded geometry counts in a repair."""
-    return _SAFE_SLOT_ERROR.fullmatch(error) is not None
+    return any(
+        pattern.fullmatch(error)
+        for pattern in (_SLOT_FIT_ERROR, _POSTER_WORD_ERROR, _OTHER_SAFE_SLOT_ERROR)
+    )
 
 
 def _slots(out: V0ModelOutput) -> tuple[tuple[str, Slot1 | None], ...]:
@@ -131,8 +142,10 @@ def slot_errors(
 ) -> list[str]:
     limits: dict[str, TextSlot] = {slot.role: slot for slot in template.text_slots}
     errors: list[str] = []
-    words = 0
+    slot_words = {}
     for role, slot in _slots(out):
+        if slot is not None:
+            slot_words[role] = len(slot.text.split())
         limit = limits.get(role)
         if limit is None:
             if slot is not None:
@@ -145,11 +158,11 @@ def slot_errors(
         text = slot.text
         if not text.strip():
             errors.append(f"{role}: filled slot must contain nonblank text")
-        if len(text) > limit.max_chars:
-            errors.append(f"{role}: exceeds max_chars {limit.max_chars}")
+        if (chars := len(text)) > limit.max_chars:
+            errors.append(f"{role}: {chars} chars exceed max_chars {limit.max_chars}")
         width = floor(limit.bbox.w / (CHAR_WIDTH_EM * limit.font_size_min))
-        if _lines(text, width) > limit.max_lines:
-            errors.append(f"{role}: wrapped text exceeds max_lines {limit.max_lines}")
+        if (lines := _lines(text, width)) > limit.max_lines:
+            errors.append(f"{role}: {lines} wrapped lines exceed max_lines {limit.max_lines}")
         if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
         numbers, offers = introduced_numbers_and_offers(text, caption)
@@ -157,10 +170,39 @@ def slot_errors(
             errors.append(f'{role}: new number "{number}" not in caption')
         for term in offers:
             errors.append(f'{role}: new offer or claim word "{term}" not in caption')
-        words += len(text.split())
+    words = sum(slot_words.values())
     if words > word_cap:
-        errors.append(f"poster: {words} words exceed max_total_words {word_cap}; shorten the copy")
+        breakdown = ", ".join(f"{role}: {count}" for role, count in slot_words.items())
+        errors.append(
+            f"poster: {words} words exceed max_total_words {word_cap} "
+            f"(words per slot: {breakdown}); shorten the copy"
+        )
     return errors
+
+
+def drop_optional_slots(
+    out: V0ModelOutput,
+    caption: str,
+    template: PosterTemplate,
+    word_cap: int,
+    errors: Sequence[str],
+) -> V0ModelOutput | None:
+    """Fit a checked draft by dropping slots only when every failure is eligible."""
+    optional = {slot.role for slot in template.text_slots if not slot.required}
+    for error in errors:
+        if _POSTER_WORD_ERROR.fullmatch(error):
+            continue
+        fit_error = _SLOT_FIT_ERROR.fullmatch(error)
+        if fit_error is None or fit_error["role"] not in optional:
+            return None
+
+    candidate = out.model_copy(update={"slots": out.slots.model_copy()})
+    for role in ("tag", "subhead", "cta", "headline"):
+        if role in optional and getattr(candidate.slots, role) is not None:
+            setattr(candidate.slots, role, None)
+            if not slot_errors(candidate, caption, template, word_cap):
+                return candidate
+    return None
 
 
 def finalize(out: V0ModelOutput, caption: str) -> dict[str, object]:
