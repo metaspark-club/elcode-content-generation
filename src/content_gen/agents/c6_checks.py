@@ -224,6 +224,20 @@ def align_claim_spans(value: dict[str, object], candidates: Mapping[str, AuditSu
     value["audits"] = audits
 
 
+def audited_caption_citations(
+    text: str, claims: Sequence[Mapping[str, object]]
+) -> tuple[ClaimUse, ...]:
+    """Project a final audit's supported ledger citations in caption order."""
+    located = [
+        (bounds[0], ClaimUse(str(fact_id), str(claim["span"])))
+        for claim, bounds in zip(claims, _locate(text, claims), strict=True)
+        if bounds is not None
+        and claim["verdict"] == "supported"
+        and (fact_id := claim.get("fact_id")) is not None
+    ]
+    return tuple(use for _, use in sorted(located, key=lambda item: item[0]))
+
+
 def field_citations(
     post: str, projection: str, claims: Sequence[Mapping[str, object]], start: int, length: int
 ) -> list[ClaimUse] | None:

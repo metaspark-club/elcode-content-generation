@@ -17,6 +17,7 @@ from content_gen.agents.c3_checks import opening_words
 from content_gen.agents.c3_copywriter import C3Result, write_captions
 from content_gen.agents.c4_lint import LintContext, LintReport, lint
 from content_gen.agents.c5_voice import C5Result, best_effort, critique_voice
+from content_gen.agents.c6_checks import audited_caption_citations
 from content_gen.agents.c6_claims import (
     C6Result,
     assert_displayable,
@@ -27,7 +28,7 @@ from content_gen.agents.c6_claims import (
 from content_gen.agents.c7_rank import VoiceScore, rank_and_pick
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.contracts.boundary import contract_registry
-from content_gen.operations.caption_result import caption_audit_receipts
+from content_gen.operations.caption_result import _caption_uses_match, caption_audit_receipts
 from content_gen.operations.provenance import RecordingModelPort
 from content_gen.operations.retry import RetryingModelPort
 from content_gen.operations.runner import StageContext
@@ -477,13 +478,34 @@ class _CaptionGraph:
                 if (fact_id := claim.get("fact_id")) is not None
             ):
                 return {"result": _invalid_request("Prior audit cites a fact outside the snapshot")}
+        plan = state["plan"]
+        allowed_facts = {
+            str(angle["id"]): set(strings(angle["allowed_fact_ids"]))
+            for angle in records(plan.brief["angles"])
+        }
+        audits = {str(a["candidate"]): a for a in settled.claims.audits}
+        reconciled = []
+        citation_mismatches: set[str] = set()
+        for candidate in settled.captions.candidates:
+            angle = candidate.angle_id
+            if settled.claims.passed[angle]:
+                claims = records(audits[angle]["claims"])
+                uses = audited_caption_citations(candidate.caption, claims)
+                candidate = replace(candidate, claims_used=uses)
+                if any(use.fact_id not in allowed_facts[angle] for use in uses) or (
+                    not _caption_uses_match(
+                        candidate.caption, [asdict(use) for use in uses], claims
+                    )
+                ):
+                    citation_mismatches.add(angle)
+            reconciled.append(candidate)
         result = rank_and_pick(
-            settled.captions,
+            replace(settled.captions, candidates=tuple(reconciled)),
             settled.lint,
             [VoiceScore.from_dict(score) for score in settled.voice.scores],
             settled.claims.passed,
+            citation_mismatches=citation_mismatches,
         )
-        plan = state["plan"]
         _, voice_warnings = best_effort([settled.voice])
         if any(not settled.voice.passed[item.angle_id] for item in result.ranked):
             voice_warnings.append("voice confidence: low")
@@ -511,7 +533,6 @@ class _CaptionGraph:
             }
 
         rank = [item.angle_id for item in result.ranked]
-        audits = {str(a["candidate"]): a for a in settled.claims.audits}
         scores = {str(s["candidate"]): s for s in settled.voice.scores}
         candidates = []
         for item in result.ranked:

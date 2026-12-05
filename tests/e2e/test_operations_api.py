@@ -18,6 +18,7 @@ from pydantic import SecretStr
 from content_gen.config import Settings
 from content_gen.contracts.shared import operation_schema, validate_shared
 from content_gen.main import create_app
+from content_gen.operations.caption_result import caption_audit_receipts
 from content_gen.operations.executor import Executor, StubExecutor
 from content_gen.operations.models import (
     ErrorCode,
@@ -235,6 +236,11 @@ def altered_proposal(record: OperationRecord, defect: str) -> TerminalOutcome:
         candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
         text = str(candidate["caption"]).replace("\n\n", "\n\nWe serve 850 clients.\n\n", 1)
         candidate.update(caption=text, char_count=len(text))
+    elif defect == "mismatched-caption-citations":
+        candidates = cast(list[dict[str, object]], outcome.output["candidates"])
+        next(candidate for candidate in candidates if candidate["claims_used"])["claims_used"] = []
+        # #87/#91: isolate the boundary's citation check by reissuing the receipt.
+        return replace(outcome, receipts=caption_audit_receipts(outcome.output))
     elif defect == "unaudited-caption-edit":
         candidate = cast(list[dict[str, object]], outcome.output["candidates"])[0]
         text = str(candidate["caption"]) + "\n\nWe employ surgeons."
@@ -328,6 +334,7 @@ def assert_result_failure(client: TestClient, url: str, expected: str) -> None:
 # #150: a replaced pipeline can return a schema-valid result unrelated to the stored request.
 RESULT_DEFECTS = {
     "uncited-claim": "generate_captions",
+    "mismatched-caption-citations": "generate_captions",  # #87/#91: reject missing citations.
     "unaudited-caption-edit": "generate_captions",  # #160: bind all caption text to its audit.
     "foreign-plan-fact": "generate_captions",  # #160: scope even unused plan facts.
     "foreign-selected-evidence": "generate_captions",  # #160: evidence must come from candidates.
