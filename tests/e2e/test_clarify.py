@@ -1,4 +1,4 @@
-"""C9 clarification scenarios (doc 12 C9, #67)."""
+"""Clarification scenarios for C9 (doc 12, #67) and C0 (#211)."""
 
 import asyncio
 import json
@@ -9,7 +9,7 @@ from typing import Literal, cast
 
 import pytest
 
-from content_gen.adapters.fakes.llm import FakeLLM, Reply
+from content_gen.adapters.fakes import FakeLLM, HashEmbedder, Reply
 from content_gen.contracts.shared import operation_schema, validate_shared
 from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.provenance import InMemoryProvenanceSink
@@ -25,6 +25,8 @@ from content_gen.prompts.registry import (
     PromptRegistry,
 )
 from content_gen.prompts.untrusted import wrap_untrusted
+
+from .caption_scripts import pin_snapshot
 
 
 def load_fixture(path: str) -> dict[str, object]:
@@ -168,5 +170,65 @@ def test_clarify(scenario: str, replies: tuple[str, ...], error: str | None) -> 
             for key, text in context.items():
                 kind: Literal["comment", "note"] = "comment" if key == "comment" else "note"
                 assert wrap_untrusted(kind, text, attrs={"field": key}) in message
+
+    asyncio.run(run())
+
+
+def test_missing_requested_fact_stops_caption_operation() -> None:
+    """#211: succeed with a clarification and spend no downstream model calls."""
+    from content_gen.operations.generate_captions import (
+        CaptionOperationDeps,
+        make_generate_captions_pipeline,
+    )
+
+    operation = "content.generate_captions"
+    request = load_fixture("generate_captions/happy_path.request.json")
+    request["input"] = {
+        "language": "en",
+        "user_request": "Write a post with the confirmed weekend support hours.",
+    }
+    pin_snapshot(request, load_fixture("context_snapshot/elcode_full.json"))
+    fixture_output = cast(
+        dict[str, object], load_fixture("generate_captions/happy_path.result.json")["output"]
+    )
+    intent = cast(dict[str, object], fixture_output["intent"])
+    intent.update(
+        dict.fromkeys(
+            ("platform", "segment_id", "pillar_id", "objective_id", "campaign_id", "cta_id")
+        ),
+        topic="Weekend support",
+        requested_claims=[{"type": "other", "text": "weekend support hours"}],
+    )
+    model = FakeLLM({"caption.intent_parser": [Reply.json(intent)]})
+    prompts, models = registries()
+    deps = CaptionOperationDeps(
+        model=model, prompts=prompts, models=models, embedder=HashEmbedder()
+    )
+
+    async def run() -> None:
+        store, record, _ = await running_operation(request)
+        pipeline = make_generate_captions_pipeline(deps)
+        runner = OperationRunner(store, {operation: pipeline}, RunnerConfig(workers=1))
+        await runner.start()
+        try:
+            runner.schedule(record.operation_id)
+            await asyncio.wait_for(runner.drain(), timeout=5)
+        finally:
+            await runner.stop()
+
+        final = await store.get(record.operation_id)
+        assert final is not None
+        assert final.outcome is not None
+        assert final.status == "succeeded", final.outcome.error
+        output = final.outcome.output
+        assert output is not None
+        validate_output(operation, output)
+        assert "candidates" not in output
+        assert output["needs_input"] == []
+        assert cast(dict[str, object], output["intent"])["clarifying_question"] == (
+            "I couldn't find “weekend support hours” in the confirmed facts. "
+            "Please add the missing facts to the fact ledger or remove them from the request."
+        )
+        assert [call.call.prompt_ref for call in model.calls] == ["caption.intent_parser@1.1.0"]
 
     asyncio.run(run())

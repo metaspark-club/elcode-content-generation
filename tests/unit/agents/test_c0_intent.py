@@ -24,6 +24,11 @@ EXPLICIT = {"platform": "instagram", "segment_id": "seg_elcode_b"}
 CAMPAIGN = "campaign_elcode_start_with_work"
 AMOUNT = [{"type": "number", "text": "EL-OS custom software: save 50%"}]
 FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software."}]
+OTHER_FACT = [{"type": "other", "text": "EL-OS modular custom software platform"}]
+ADD_FACTS = "Please add the missing facts to the fact ledger or remove them from the request."
+OTHER_QUESTION = (
+    f"I couldn't find “EL-OS modular custom software platform” in the confirmed facts. {ADD_FACTS}"
+)
 
 
 @pytest.mark.parametrize(
@@ -36,7 +41,46 @@ FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software.
         ("repair id", {"pillar_id": "pillar_elcode_p1"}, "ready", None),
         ("high", {"ambiguities": HIGH, "clarifying_question": QUESTION}, "clarify", QUESTION),
         ("fallback", {"ambiguities": HIGH, "requested_claims": TRAP}, "clarify", FALLBACK),
-        ("claim trap", {"requested_claims": TRAP}, "ready", None),
+        # #211: named requests require public, confirmed ledger evidence before drafting.
+        (
+            "missing price",
+            {"requested_claims": [{"type": "number", "text": "EL-OS starting price"}]},
+            "clarify",
+            f"I couldn't find “EL-OS starting price” in the confirmed facts. {ADD_FACTS}",
+        ),
+        (
+            "missing named-client quote",
+            {
+                "requested_claims": [
+                    {"type": "other", "text": "  approved\tquote\n from Nor\u200dthwind  "},
+                ],
+            },
+            "clarify",
+            f"I couldn't find “approved quote from Northwind” in the confirmed facts. {ADD_FACTS}",
+        ),
+        ("supported other claim", {"requested_claims": OTHER_FACT}, "ready", None),
+        ("non-public fact", {"requested_claims": OTHER_FACT}, "clarify", OTHER_QUESTION),
+        ("unconfirmed fact", {"requested_claims": OTHER_FACT}, "clarify", OTHER_QUESTION),
+        (
+            "vague other claim",
+            {"requested_claims": [{"type": "other", "text": "it is for us"}]},
+            "ready",
+            None,
+        ),
+        (
+            "bounded missing facts",
+            {
+                "requested_claims": [
+                    {"type": "other", "text": "Northwind testimonial " + "x" * 80},
+                    {"type": "other", "text": "weekend support hours"},
+                    {"type": "other", "text": "registration deadline"},
+                    {"type": "other", "text": "approved measured outcome"},
+                ],
+            },
+            "clarify",
+            f"I couldn't find “Northwind testimonial {'x' * 57}…”, “weekend support hours” and "
+            f"“registration deadline” in the confirmed facts. {ADD_FACTS}",
+        ),
         ("supported claim", {"requested_claims": FACT}, "ready", None),
         ("French", {}, "unsupported_language", None),
         ("model language", {"unsupported_language_detected": True}, "unsupported_language", None),
@@ -55,7 +99,13 @@ FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software.
         ("button scope", {}, "error", None),
         ("brand language", {}, "ready", None),
         ("short French", {"unsupported_language_detected": True}, "unsupported_language", None),
-        ("claim amount", {"requested_claims": AMOUNT}, "ready", None),
+        (
+            "claim amount",
+            {"requested_claims": AMOUNT},
+            "clarify",
+            "I couldn't find “EL-OS custom software: save 50%” in the confirmed facts. "
+            f"{ADD_FACTS}",
+        ),
         ("normalize ambiguity", EXPLICIT, "ready", None),  # #91
         ("explicit", EXPLICIT, "ready", None),
     ],
@@ -65,6 +115,12 @@ def test_c0_entry_paths(
 ) -> None:
     """Doc 12 C0 / #57: defaults, stop conditions, claim screening and one repair."""
     snapshot = json.loads((FIXTURES / "context_snapshot/elcode_full.json").read_bytes())
+    if case in ("non-public fact", "unconfirmed fact"):
+        fact = next(row for row in snapshot["fact_ledger"] if row["fact_id"] == "fact_elcode_012")
+        if case == "non-public fact":
+            fact["public_use"] = "no"
+        else:
+            fact["status"] = "unconfirmed"
     base = json.loads((FIXTURES / "generate_captions/happy_path.result.json").read_bytes())[
         "output"
     ]["intent"]
@@ -205,12 +261,7 @@ def test_c0_entry_paths(
     elif case == "French":
         assert model.calls == []
         assert result.intent["unsupported_language_detected"] is True
-    if case in ("claim trap", "claim amount"):
-        (item,) = result.needs_input
-        assert "fact_ledger" in item
-        assert (AMOUNT if case == "claim amount" else TRAP)[0]["text"] in item
-    else:
-        assert result.needs_input == []
+    assert result.needs_input == []
 
 
 @pytest.mark.parametrize(

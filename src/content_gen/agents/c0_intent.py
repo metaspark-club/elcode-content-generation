@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
+from unicodedata import category
 
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
@@ -24,6 +25,23 @@ from .c0_checks import (
 )
 
 _FALLBACK = "Which platform and audience is this post for?"
+
+
+def _missing_facts_question(claims: list[str]) -> str:
+    names = []
+    for claim in claims[:3]:
+        cleaned = "".join(
+            char for char in claim if char.isspace() or category(char) not in {"Cc", "Cf", "Cs"}
+        )
+        name = " ".join(cleaned.split())
+        if len(name) > 80:
+            name = name[:79].rstrip() + "…"
+        names.append(f"“{name}”")
+    listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+    return (
+        f"I couldn't find {listed} in the confirmed facts. "
+        "Please add the missing facts to the fact ledger or remove them from the request."
+    )
 
 
 @dataclass(frozen=True)
@@ -121,7 +139,7 @@ async def parse_intent(
         intent_validator().validate(intent)
         return C0Result("unsupported_language", intent, None, [], [], 0)
 
-    prompt = prompts.resolve("caption.intent_parser@1.0.0")
+    prompt = prompts.resolve("caption.intent_parser@1.1.0")
     call = models.resolve_call(prompt)
     task = (
         prompt.user_template.rstrip().removesuffix(FINAL_REMINDER).format(options=options.render())
@@ -164,7 +182,6 @@ async def parse_intent(
 
     status: Status = "ready"
     question = None
-    needs_input: list[str] = []
     if intent["unsupported_language_detected"]:
         status = "unsupported_language"
     elif not has_defaults:
@@ -173,15 +190,16 @@ async def parse_intent(
     elif any(row["importance"] == "high" for row in records(intent["ambiguities"])):
         status = "clarify"
         question = str(intent["clarifying_question"] or _FALLBACK)
-    else:
-        needs_input = missing_claims(intent, snapshot)
+    elif missing := missing_claims(intent, snapshot):
+        status = "clarify"
+        question = _missing_facts_question(missing)
     intent["clarifying_question"] = question
     intent_validator().validate(intent)
     return C0Result(
         status,
         intent,
         question,
-        needs_input,
+        [],
         strings(intent["assumptions"]),
         parsed.attempts,
         normalizations,

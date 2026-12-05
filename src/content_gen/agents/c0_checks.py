@@ -297,7 +297,7 @@ def _amounts(text: str) -> set[tuple[str, str]]:
 
 
 def missing_claims(intent: Mapping[str, object], snapshot: Mapping[str, object]) -> list[str]:
-    """Screen requests for missing evidence; C6, not word overlap, is the real claim gate."""
+    """Screen requested claims for confirmed public evidence before drafting."""
     facts = [
         (_words(str(row["statement"])), _amounts(str(row["statement"])))
         for row in records(snapshot.get("fact_ledger"))
@@ -305,15 +305,14 @@ def missing_claims(intent: Mapping[str, object], snapshot: Mapping[str, object])
     ]
     missing = []
     for claim in records(intent["requested_claims"]):
-        if claim["type"] not in ("number", "offer", "comparison", "guarantee"):
-            continue
         text = str(claim["text"])
         words = _words(text)
+        if not words:
+            continue
         amounts = _amounts(text)
-        if not words or not any(
+        if not any(
             len(words & fact) >= 0.6 * len(words) and amounts <= fact_amounts
             for fact, fact_amounts in facts
         ):
-            # The vendored needs_input_item is a nonempty string, not an object.
-            missing.append(f"fact_ledger: provide support for requested claim: {text[:80]}")
+            missing.append(text)
     return missing
