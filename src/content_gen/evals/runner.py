@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Iterator, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
+from itertools import batched
 from math import isfinite
 from pathlib import Path
 from secrets import token_urlsafe
@@ -16,11 +17,13 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import Field, SecretStr
+from pydantic import Field, JsonValue, SecretStr
 
 from content_gen.agents.c4_checks import ISSUE_ORDER, IssueCode
 from content_gen.config import Settings
+from content_gen.contracts import ContractViolation
 from content_gen.contracts.shared import CONTENT_OPERATIONS
+from content_gen.evals.replay import ReplayArm, ReplayCase, ReplayResult
 from content_gen.evals.scorers import (
     CaseResult,
     FinalBackgroundReview,
@@ -32,6 +35,7 @@ from content_gen.evals.sets import JSON_OBJECT, EvalCase, EvalSet, OperationType
 from content_gen.main import create_app
 from content_gen.operations.models import TERMINAL_STATUSES, ErrorCode
 from content_gen.operations.provenance import InMemoryProvenanceSink, LlmCallRecord
+from content_gen.operations.requests import parse_content_request
 from content_gen.operations.serialization import STAGE_NAME
 from content_gen.operations.store import InMemoryOperationStore
 
@@ -79,7 +83,12 @@ class LiveConfig:
     operation_timeout_s: float | None = None
 
 
-def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink) -> FastAPI:
+def _live_app(
+    settings: Settings,
+    live: LiveConfig,
+    sink: InMemoryProvenanceSink,
+    image_seed_keys: Mapping[str, str],
+) -> FastAPI:
     from content_gen.wiring import build_live_pipelines
 
     client = httpx.AsyncClient(transport=live.transport) if live.transport is not None else None
@@ -99,6 +108,7 @@ def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink
         store=InMemoryOperationStore(),
         pipelines=wiring.pipelines,
         provenance_sink=sink,
+        image_seed_keys=image_seed_keys,
         operation_timeouts=(
             dict.fromkeys(CONTENT_OPERATIONS, live.operation_timeout_s)
             if live.operation_timeout_s is not None
@@ -153,23 +163,25 @@ class CaseRun:
     ] = ()
 
 
-def _rank_failure_lint_codes(result: CaseResult) -> tuple[IssueCode, ...]:
+def _rank_failure_lint_codes(result: CaseResult) -> tuple[IssueCode, ...] | None:
     """Rank failures expose hard codes from the final round in the operation error."""
     error = result.payload.get("error")
     if not isinstance(error, dict) or error.get("code") != ErrorCode.INVALID_OUTPUT:
-        return ()
+        return None
     message = error.get("message")
     prefix = "Fewer than two valid captions: "
     if not isinstance(message, str) or not message.startswith(prefix):
-        return ()
+        return None
     reasons = re.split(r"(?:^|; )A[1-3]: |, ", message.removeprefix(prefix))
     known = {f"lint:{code}": code for code in ISSUE_ORDER}
     return tuple(known[reason] for reason in reasons if reason in known)
 
 
-def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[CaseResult, str | None]:
+def _execute(
+    client: TestClient, case: EvalCase, request_id: str, timeout_s: float
+) -> tuple[CaseResult, str | None]:
     request = case.payload()
-    request["request_id"] = str(uuid4())
+    request["request_id"] = request_id
     started = monotonic()
     submitted = client.post("/v1/operations", json=request)
     if submitted.status_code == 422:
@@ -221,6 +233,17 @@ def run_set(
     live: LiveConfig | None = None,
 ) -> list[CaseRun]:
     """Exercise the real operation API with fixture stubs by default."""
+    return [run for run, _ in _run_cases(eval_set.cases, backend, timeout_s, live)]
+
+
+def _run_cases(
+    cases: list[EvalCase],
+    backend: str,
+    timeout_s: float,
+    live: LiveConfig | None,
+    *,
+    paired: bool = False,
+) -> Iterator[tuple[CaseRun, CaseResult]]:
     if backend not in {"fake", "live"}:
         raise ValueError(f"Unknown backend: {backend}")
     if backend == "live":
@@ -231,7 +254,7 @@ def run_set(
             and any(
                 case.operation_type
                 in {"content.generate_visual_draft", "content.regenerate_background"}
-                for case in eval_set.cases
+                for case in cases
             )
             and live.image_worker is None
         ):
@@ -250,19 +273,27 @@ def run_set(
         store_backend="memory",
         auth_disabled=False,
         runner_workers=1,
+        pipeline_backend="stub",
     )
     sink = InMemoryProvenanceSink()
+    requests = [(case, str(uuid4())) for case in cases]
+    image_seed_keys = {
+        request_id: f"eval-replay:{case.id}"
+        for case, request_id in requests
+        if paired and case.operation_type == "content.generate_visual_draft"
+    }
     app = (
-        _live_app(settings, live, sink)
+        _live_app(settings, live, sink, image_seed_keys)
         if live is not None
-        else create_app(settings, store=InMemoryOperationStore())
+        else create_app(settings, store=InMemoryOperationStore(), image_seed_keys=image_seed_keys)
     )
-    runs: list[CaseRun] = []
     with TestClient(app, headers={"X-Service-Secret": secret}) as client:
-        for case in eval_set.cases:
+        for case, request_id in requests:
             if live is not None and live.before_case is not None and not live.before_case(case):
                 break
-            result, operation_id = _execute(client, case, timeout_s)
+            result, operation_id = _execute(client, case, request_id, timeout_s)
+            if paired and operation_id is None:
+                raise ValueError(f"Replay request for case {case.id} was rejected")
             if live is not None and live.case_interrupted is not None and live.case_interrupted():
                 break
             if live is not None and (live.capture_final_background or live.review_final_background):
@@ -279,7 +310,7 @@ def run_set(
                             ),
                         )
             rows = score(case, result)
-            runs.append(
+            yield (
                 CaseRun(
                     id=case.id,
                     operation_type=case.operation_type,
@@ -290,11 +321,82 @@ def run_set(
                     failure=CaseFailure.from_payload(result.payload)
                     if result.state == "failed"
                     else None,
-                    lint_issue_codes=_rank_failure_lint_codes(result)
+                    lint_issue_codes=(_rank_failure_lint_codes(result) or ())
                     if live is not None
                     and case.operation_type == "content.generate_captions"
                     and result.state == "failed"
                     else (),
-                )
+                ),
+                result,
             )
-    return runs
+
+
+SnapshotTreatment = Callable[[EvalCase, dict[str, JsonValue]], dict[str, JsonValue]]
+DEFAULT_VOICE_MARGIN = 2.5
+
+
+def run_paired(
+    eval_set: EvalSet,
+    treatment: list[JsonValue] | SnapshotTreatment,
+    *,
+    backend: str = "fake",
+    timeout_s: float = 30.0,
+    live: LiveConfig | None = None,
+    voice_margin: float = DEFAULT_VOICE_MARGIN,
+) -> ReplayResult:
+    """Run adjacent control/treatment arms with a shared visual seed key per case."""
+    if not isfinite(voice_margin) or not 0 <= voice_margin <= 100:
+        raise ValueError("Voice margin must be finite and between 0 and 100")
+    cases = eval_set.cases
+    if not cases or len({case.id for case in cases}) != len(cases):
+        raise ValueError("Replay requires a nonempty set of unique case IDs")
+
+    variants = []
+    for case in cases:
+        if case.operation_type not in {
+            "content.generate_captions",
+            "content.generate_visual_draft",
+        }:
+            raise ValueError(f"Replay does not support {case.operation_type} (case {case.id})")
+        payload = case.payload()
+        data = payload.get("input")
+        snapshot = data.get("snapshot") if isinstance(data, dict) else None
+        if not isinstance(data, dict) or not isinstance(snapshot, dict):
+            raise ValueError(f"Replay case {case.id} has no snapshot")
+        data["snapshot"] = (
+            treatment(case, snapshot)
+            if callable(treatment)
+            else {**snapshot, "learned_rules": treatment}
+        )
+        try:
+            parse_content_request(payload)
+        except ContractViolation as exc:
+            if isinstance(treatment, list):
+                raise ValueError(
+                    f"Learned rules for case {case.id} violate the shared snapshot contract"
+                ) from exc
+            raise ValueError(f"Invalid treatment snapshot for case {case.id}") from exc
+        variants.append(case.model_copy(update={"request": payload, "request_fixture": None}))
+
+    paired_cases = [arm for pair in zip(cases, variants, strict=True) for arm in pair]
+    arms = []
+    for run, result in _run_cases(paired_cases, backend, timeout_s, live, paired=True):
+        lint = (
+            _rank_failure_lint_codes(result)
+            if run.operation_type == "content.generate_captions"
+            else None
+        )
+        arms.append(ReplayArm.observe(result, run.metrics, lint))
+    if len(arms) != len(paired_cases):
+        raise ValueError("Replay interrupted before all arms completed")
+    return ReplayResult(
+        eval_set.name,
+        backend,
+        voice_margin,
+        eval_set.request_fingerprint(),
+        EvalSet(eval_set.name, variants).request_fingerprint(),
+        tuple(
+            ReplayCase.compare(case.id, case.operation_type, control, variant, voice_margin)
+            for case, (control, variant) in zip(cases, batched(arms, 2), strict=True)
+        ),
+    )

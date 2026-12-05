@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,6 +21,7 @@ from content_gen.operations.runner import DEFAULT_TIMEOUTS
 
 if TYPE_CHECKING:
     from content_gen.evals.compare import Comparison, ScoredCell
+    from content_gen.evals.replay import ReplayArm, ReplayResult
 
 
 class Aggregate(BaseModel):
@@ -493,5 +494,87 @@ def write_comparison(
     (output / "report.json").write_text(
         json.dumps(data, indent=2, sort_keys=True, default=_json_model) + "\n", encoding="utf-8"
     )
+    (output / "report.md").write_text(markdown, encoding="utf-8")
+    return markdown
+
+
+def _replay_counts(counts: Mapping[str, int]) -> str:
+    return _cell(", ".join(f"{key} ({count})" for key, count in sorted(counts.items()))) or "-"
+
+
+def _replay_arm(arm: ReplayArm) -> str:
+    vision = ", ".join(
+        f"{score.overall} ({'pass' if score.passed else 'fail'})" for score in arm.vision_scores
+    )
+    lint = "-" if arm.lint_issue_codes is None else ", ".join(arm.lint_issue_codes) or "none"
+    return f"{arm.status} / {_number(arm.voice_score)} / {vision or '-'} / {lint}"
+
+
+def write_replay(report: ReplayResult, *, started_at: datetime, runs_dir: Path) -> str:
+    """Write paired reports beside ordinary runs without entering their baseline history."""
+    if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", report.set_name) is None:
+        raise ValueError("Unsafe eval set name")
+    stamp = started_at.astimezone(UTC)
+    root = runs_dir.resolve()
+    output = (root / report.set_name / "replay" / stamp.strftime("%Y%m%dT%H%M%S%fZ")).resolve()
+    if not output.is_relative_to(root):
+        raise ValueError("Report path escapes runs-dir")
+
+    added = Counter(warning for case in report.cases for warning in case.warnings_added)
+    removed = Counter(warning for case in report.cases for warning in case.warnings_removed)
+    control, treatment = report.control, report.treatment
+    lines = [
+        f"# Paired replay on {_cell(report.set_name)}",
+        "",
+        f"{len(report.cases)} cases on {report.backend}. "
+        f"Voice drop margin {report.voice_margin:g}.",
+        "",
+        "| Arm | Status counts | Mean voice (n) | Mean V3 | V3 pass / fail | Hard lint counts |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for name, arm in (("Control", control), ("Treatment", treatment)):
+        lines.append(
+            f"| {name} | {_replay_counts(arm.statuses)} | "
+            f"{_number(arm.voice_mean)} ({arm.voice_count}) | {_number(arm.vision_overall_mean)} | "
+            f"{arm.vision_passed} / {arm.vision_failed} | {_replay_counts(arm.lint_issue_counts)} "
+            f"({arm.lint_observed_cases} observable cases) |"
+        )
+    lines.extend(
+        [
+            "",
+            f"Warnings added: {_replay_counts(added)}",
+            "",
+            f"Warnings removed: {_replay_counts(removed)}",
+            "",
+            "Each arm shows status, voice score, V3 seed scores, and observable hard lint codes.",
+            "A dash marks an unavailable measurement.",
+            "",
+            "| Case | Control | Treatment | Warnings added | Warnings removed | Regression |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for case in report.cases:
+        lines.append(
+            f"| {_cell(case.id)} | {_replay_arm(case.control)} | {_replay_arm(case.treatment)} | "
+            f"{_cell(', '.join(case.warnings_added)) or '-'} | "
+            f"{_cell(', '.join(case.warnings_removed)) or '-'} | "
+            f"{', '.join(case.regression_reasons) or '-'} |"
+        )
+    lines.extend(["", f"regressions: {report.regressions}", "", f"verdict: {report.verdict}"])
+    markdown = "\n".join(lines) + "\n"
+    data = asdict(report)
+    data.update(
+        started_at=stamp.isoformat(),
+        aggregates={
+            "control": asdict(control),
+            "treatment": asdict(treatment),
+            "warnings_added": dict(added),
+            "warnings_removed": dict(removed),
+        },
+        regressions=report.regressions,
+        verdict=report.verdict,
+    )
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "report.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     (output / "report.md").write_text(markdown, encoding="utf-8")
     return markdown

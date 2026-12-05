@@ -101,6 +101,7 @@ def create_app(
     pipelines: Mapping[str, Pipeline] | None = None,
     provenance_sink: ProvenanceSink | None = None,
     operation_timeouts: Mapping[str, float] | None = None,
+    image_seed_keys: Mapping[str, str] | None = None,
 ) -> FastAPI:
     configure_logging()
     settings = settings if settings is not None else get_settings()
@@ -204,6 +205,8 @@ def create_app(
                         else operation_timeouts,
                     ),
                     provenance_sink=sink,
+                    # In-process evals can pin seed derivation for preassigned request IDs.
+                    image_seed_keys=image_seed_keys,
                 )
                 runner = operation_runner
 
