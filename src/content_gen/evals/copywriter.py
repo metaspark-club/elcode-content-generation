@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field, fields, replace
 from datetime import datetime
@@ -20,7 +21,7 @@ from content_gen.agents.c0_intent import build_button_request, parse_intent
 from content_gen.agents.c1_strategist import plan_post
 from content_gen.agents.c2_evidence import C2Result, select_evidence
 from content_gen.agents.c3_copywriter import write_captions
-from content_gen.agents.c4_checks import BriefPrice, brief_prices
+from content_gen.agents.c4_checks import BriefPrice, IssueCode, brief_prices
 from content_gen.agents.c4_lint import LintContext, cosine, lint
 from content_gen.agents.c5_voice import critique_voice
 from content_gen.evals.compare import (
@@ -199,6 +200,13 @@ class _Metrics:
     c3_egp: float | None = None
 
 
+@dataclass(frozen=True)
+class _DraftIssues:
+    angle: str
+    hard: list[IssueCode]
+    soft: list[IssueCode]
+
+
 @dataclass
 class _Arm:
     metrics: _Metrics = field(default_factory=_Metrics)
@@ -208,6 +216,7 @@ class _Arm:
     voice_n: int = 0
     failure: str | None = None
     failure_detail: list[str] = field(default_factory=list)
+    first_pass_issues: list[_DraftIssues] = field(default_factory=list)
 
     def set_failure(self, stage: str, exc: Exception) -> None:
         self.failure = f"{stage}/{type(exc).__name__}"
@@ -275,6 +284,14 @@ async def _arm(
         result.set_failure("C4", exc)
         return result
     result.metrics.first_pass_lint = checked.passed
+    result.first_pass_issues = [
+        _DraftIssues(
+            row.angle_id,
+            [issue.code for issue in row.hard],
+            [issue.code for issue in row.soft],
+        )
+        for row in checked.results
+    ]
     result.pairwise_distances = tuple(
         1 - min(1.0, max(-1.0, cosine(left, right)))
         for left, right in combinations(embedding.vectors, 2)
@@ -343,6 +360,18 @@ def _summarize(pairs: Sequence[dict[str, _Arm]]) -> dict[str, object]:
             len(pair) == 2 and all(arm.failure is None for arm in pair.values()) for pair in pairs
         ),
         "metrics": metrics,
+        "first_pass_issue_counts": {
+            arm: dict(
+                Counter(
+                    code
+                    for pair in pairs
+                    if arm in pair
+                    for draft in pair[arm].first_pass_issues
+                    for code in draft.hard
+                )
+            )
+            for arm in _ARMS
+        },
     }
 
 

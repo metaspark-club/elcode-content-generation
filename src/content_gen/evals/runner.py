@@ -10,14 +10,15 @@ from math import isfinite
 from pathlib import Path
 from secrets import token_urlsafe
 from time import monotonic, sleep
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated
 from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 
+from content_gen.agents.c4_checks import ISSUE_ORDER, IssueCode
 from content_gen.config import Settings
 from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.evals.scorers import (
@@ -147,6 +148,23 @@ class CaseRun:
     passed: bool
     call_records: tuple[LlmCallRecord, ...] = ()
     failure: CaseFailure | None = None
+    lint_issue_codes: Annotated[
+        tuple[IssueCode, ...], Field(exclude_if=lambda codes: not codes)
+    ] = ()
+
+
+def _rank_failure_lint_codes(result: CaseResult) -> tuple[IssueCode, ...]:
+    """Rank failures expose hard codes from the final round in the operation error."""
+    error = result.payload.get("error")
+    if not isinstance(error, dict) or error.get("code") != ErrorCode.INVALID_OUTPUT:
+        return ()
+    message = error.get("message")
+    prefix = "Fewer than two valid captions: "
+    if not isinstance(message, str) or not message.startswith(prefix):
+        return ()
+    reasons = re.split(r"(?:^|; )A[1-3]: |, ", message.removeprefix(prefix))
+    known = {f"lint:{code}": code for code in ISSUE_ORDER}
+    return tuple(known[reason] for reason in reasons if reason in known)
 
 
 def _execute(client: TestClient, case: EvalCase, timeout_s: float) -> tuple[CaseResult, str | None]:
@@ -272,6 +290,11 @@ def run_set(
                     failure=CaseFailure.from_payload(result.payload)
                     if result.state == "failed"
                     else None,
+                    lint_issue_codes=_rank_failure_lint_codes(result)
+                    if live is not None
+                    and case.operation_type == "content.generate_captions"
+                    and result.state == "failed"
+                    else (),
                 )
             )
     return runs

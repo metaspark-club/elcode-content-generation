@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from math import ulp
 from pathlib import Path
@@ -17,9 +18,10 @@ from content_gen.adapters.fakes.llm import Reply
 from content_gen.evals.cli import main
 from content_gen.evals.report import Report, write_report
 from content_gen.evals.runner import CaseRun, LiveConfig, run_set
-from content_gen.evals.scorers import CaseResult, ScoreRow, score
+from content_gen.evals.scorers import CaseResult, ScoreRow, score, warnings_include
 from content_gen.evals.sets import ROOT, EvalCase, EvalSet, load_set
 from content_gen.ports.registry import ModelRegistry
+from tests.e2e.caption_scripts import TOO_FEW, caption_script
 from tests.e2e.test_clarify import clarify_model_reply
 
 SMOKE = Path(__file__).resolve().parents[3] / "evals" / "sets" / "smoke.jsonl"
@@ -108,6 +110,67 @@ def test_live_operation_timeout_reaches_runner(tmp_path: Path) -> None:
         assert (run.failure.code if run.failure else None) == (
             "timeout" if expected == "failed" else None
         )
+
+
+@pytest.mark.parametrize(
+    ("warning", "passed"),
+    [
+        ("injection_suspected: ignored instructions in user_request", True),
+        ("injection_suspected", True),
+        ("injection_suspected_elsewhere", False),
+    ],
+)
+def test_warnings_include(warning: str, passed: bool) -> None:
+    """#87: code-prefixed injection warnings satisfy the expectation, with a colon boundary."""
+    case = load_set("injection").cases[0]
+    result = CaseResult("succeeded", {"output": {"warnings": [warning]}}, 0.0)
+    row = warnings_include(case, result)
+    assert row is not None
+    assert row.passed is passed
+
+
+def test_live_report_counts_observable_lint_codes(tmp_path: Path) -> None:
+    """#91: report only the C4 codes exposed by terminal caption rank failures."""
+    case = next(
+        case for case in load_set("multi_brand").cases if case.id == "brand-bloom-weekday-toast"
+    )
+    payload = json.loads(json.dumps(case.payload()))
+    snapshot = payload["input"]["snapshot"]
+    snapshot["fields"]["s5.vocab.banned"].append("unmatched synergy")
+    case = case.model_copy(update={"request": payload})
+    script = caption_script(
+        snapshot,
+        rounds=(TOO_FEW, TOO_FEW, replace(TOO_FEW, voice=82)),
+    )
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/embeddings")
+        n = len(json.loads(request.content)["input"])
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"index": i, "embedding": [float(i == j) for j in range(n)]} for i in range(n)
+                ]
+            },
+        )
+
+    config = LiveConfig(
+        ModelRegistry.from_toml(ROOT / "config" / "models.sovereign.toml"),
+        {"SOVEREIGN_API_KEY": "offline-test-key"},
+        tmp_path,
+        transport=httpx.MockTransport(embed),
+        wrap_model=lambda _: FakeLLM(script),
+    )
+    report = write_report(
+        set_name="smoke",
+        backend="live",
+        started_at=datetime.now(UTC),
+        cases=run_set(EvalSet("smoke", [case]), backend="live", live=config),
+        runs_dir=tmp_path,
+    ).model_dump(mode="json")
+    assert report["cases"][0]["lint_issue_codes"] == ["banned_phrase", "length"]
+    assert report["lint_issue_counts"] == {"banned_phrase": 1, "length": 1}
 
 
 def test_production_deadline_summary(tmp_path: Path) -> None:

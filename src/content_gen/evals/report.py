@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -76,6 +76,9 @@ class Report(BaseModel):
     )
     latency_by_operation: dict[str, OperationLatency] | None = Field(
         default=None, exclude_if=lambda value: value is None
+    )
+    lint_issue_counts: dict[str, int] = Field(
+        default_factory=dict, exclude_if=lambda counts: not counts
     )
 
 
@@ -342,6 +345,7 @@ def write_report(
         operation_timeout_s=operation_timeout_s,
         within_production_deadline=sla,
         latency_by_operation=latencies,
+        lint_issue_counts=dict(Counter(code for case in cases for code in case.lint_issue_codes)),
     )
     if previous is not None:
         report.diff = _difference(report, previous)

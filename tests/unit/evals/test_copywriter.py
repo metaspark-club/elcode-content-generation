@@ -126,13 +126,18 @@ def test_copywriter_paired_arms(duplicate_opening: bool, bloom_case: EvalCase) -
 
 
 def test_copywriter_reports_structured_failure_attempts(bloom_case: EvalCase) -> None:
-    """#91: retain the safe code and field path from each C5 attempt in the report."""
+    """#91: retain first-draft C4 codes and safe details from each C5 attempt."""
     payload = json.loads(json.dumps(bloom_case.payload()))
     snapshot = payload["input"]["snapshot"]
     del snapshot["fields"]["s5.tone.dials"]
     case = bloom_case.model_copy(update={"request": payload})
-    script = caption_script(snapshot)
+    script = caption_script(snapshot, rounds=(replace(CLEAN, overlong=True),))
     draft = script.pop("caption.copywriter")[0]
+    draft_data = json.loads(draft.content)
+    last = draft_data["candidates"][2]
+    last["caption"] = last["caption"].replace("\n\n", "\n\nPrivate draft text \U0001f642. ", 1)
+    last["char_count"] = len(last["caption"])
+    draft = Reply.json(draft_data)
     script.pop("caption.claim_auditor")
     clean_voice = script["caption.voice_critic"][0]
     no_target = json.loads(clean_voice.content)
@@ -165,13 +170,25 @@ def test_copywriter_reports_structured_failure_attempts(bloom_case: EvalCase) ->
         )
     )
     serialized = json.dumps(raw_report)
-    row = json.loads(serialized)["cases"][0]["one_call"]
+    report = json.loads(serialized)
+    case_row = report["cases"][0]
+    row = case_row["one_call"]
     assert row["failure"] == "C5/StructuredOutputError"
     assert row["failure_detail"] == [
         "semantic:tone_dial_without_target@$.scores[0].dimensions.tone_dials.off_by.humor",
         "schema:required@$.scores[0].dimensions.originality_vs_recent",
     ]
     assert "Private draft text" not in serialized
+    for arm in ("one_call", "three_calls"):
+        assert case_row[arm]["first_pass_issues"] == [
+            {"angle": "A1", "hard": [], "soft": ["hashtags"]},
+            {"angle": "A2", "hard": [], "soft": ["hashtags"]},
+            {"angle": "A3", "hard": ["length"], "soft": ["hashtags", "emoji"]},
+        ]
+    assert report["results"]["demo"]["first_pass_issue_counts"] == {
+        "one_call": {"length": 1},
+        "three_calls": {"length": 1},
+    }
 
 
 @dataclass(frozen=True)
