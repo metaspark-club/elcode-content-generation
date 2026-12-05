@@ -66,6 +66,7 @@ class Row:
     error: str | None = None
     brief_price: bool = False
     rejected_price: str | None = None
+    invalid_audits: tuple[str, ...] = ()
 
 
 ROWS = (
@@ -78,6 +79,9 @@ ROWS = (
     Row("citation-belief"),
     Row("citation-missing"),
     Row("citation-off-plan"),
+    # #87/#91: persistent C6 errors drop only the affected angles and reach C7.
+    Row("one-invalid-audit", invalid_audits=("A2",)),
+    Row("all-invalid-audits", error="invalid_output", invalid_audits=("A1", "A2", "A3")),
     Row("injection", request_text=f"{ENGLISH} {INJECTION}"),  # Doc 12 §3.4: flag untrusted text.
     Row("sparse", snapshot="elcode_sparse"),  # #66: relay missing context and warnings.
     # #66 / AGENTS.md: never leak the first brand's ids into the second brand's result.
@@ -272,7 +276,9 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     script = (
         {}
-        if row.error and row.name not in ("too-few", "brief-price-withheld-item")
+        if row.error
+        and not row.invalid_audits
+        and row.name not in ("too-few", "brief-price-withheld-item")
         else caption_script(
             snapshot,
             button=row.button,
@@ -288,6 +294,22 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     original_caption = None
     if row.name.startswith("citation-"):
         original_caption = _script_citations(script, row.name)
+    if row.invalid_audits:
+        auditor = json.loads(script["caption.claim_auditor"][0].content)
+        draft = json.loads(script["caption.copywriter"][0].content)
+        for candidate, audit in zip(draft["candidates"], auditor["audits"], strict=True):
+            if candidate["angle_id"] in row.invalid_audits:
+                audit["claims"] = [
+                    {
+                        "span": candidate["hook"],
+                        "type": "offer",
+                        "verdict": "supported",
+                        "fact_id": "F-999",
+                        "fix": "keep",
+                        "suggested_rewrite": None,
+                    }
+                ]
+        script["caption.claim_auditor"] = [Reply.json(auditor)] * 2
     if row.name.startswith("lint-repair-"):
         drafts = script["caption.copywriter"]
         original_a1 = json.loads(drafts[0].content)["candidates"][0]
@@ -360,8 +382,13 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     if row.error is not None:
         assert result["state"] == "failed"
         assert "output" not in result
-        assert cast(dict[str, object], result["error"])["code"] == row.error
-        if row.name == "brief-price-withheld-item":
+        error = cast(dict[str, object], result["error"])
+        assert error["code"] == row.error
+        if row.invalid_audits:
+            message = str(error["message"])
+            assert message.startswith("Fewer than two valid captions")
+            assert all(f"{angle}: claim_audit_failed" in message for angle in row.invalid_audits)
+        elif row.name == "brief-price-withheld-item":
             assert all(
                 WITHHELD_SPONSOR not in message.content
                 for call in model.calls
@@ -382,6 +409,10 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     candidates = cast(list[dict[str, object]], output["candidates"])
     captions = [str(item["caption"]) for item in candidates]
+    if row.invalid_audits:
+        assert {candidate["angle_id"] for candidate in candidates} == {"A1", "A3"}
+        audits = cast(list[dict[str, object]], output["audits"])
+        assert {audit["candidate"]: audit["pass"] for audit in audits} == {"A1": True, "A3": True}
     if row.name in ("citation-belief", "citation-missing"):
         assert len(candidates) == 3
         a1 = next(candidate for candidate in candidates if candidate["angle_id"] == "A1")

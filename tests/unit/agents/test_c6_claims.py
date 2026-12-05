@@ -205,7 +205,10 @@ def test_claim_auditor(case: str) -> None:
         ]
         if case == "extra-non-verbatim":
             bad[1]["claims"] = [trap, {**trap, "span": "invented content"}]
-        script = [{"audits": bad}, {"audits": bad if case == "invalid-twice" else audits}]
+        repaired = deepcopy(audits)
+        if case == "invalid-twice":
+            repaired[1]["claims"] = [{"span": "faster"}]
+        script = [{"audits": bad}, {"audits": repaired}]
     model = FakeLLM({"caption.claim_auditor": [Reply.json(v) for v in script]})
     invocation = audit_claims(
         captions,
@@ -302,25 +305,25 @@ def audit_sample(
 
 
 @pytest.mark.parametrize(
-    ("offer", "span", "kind", "alias", "diagnostic"),
+    ("offer", "span", "kind", "alias", "keep_offer"),
     [
-        pytest.param(_OFFER, "12", "number", "F-002", None, id="number"),
-        pytest.param(_OFFER, "$24", "price", "F-002", None, id="price"),
-        pytest.param(_OFFER, "12", "number", "F-999", "use a displayed fact alias", id="bad-alias"),
+        pytest.param(_OFFER, "12", "number", "F-002", True, id="number"),
+        pytest.param(_OFFER, "$24", "price", "F-002", True, id="price"),
+        pytest.param(_OFFER, "12", "number", "F-999", False, id="bad-alias"),
         pytest.param(
             "https://example.com/12. " + _OFFER,
             "12",
             "number",
             "F-002",
-            "include every detected occurrence",
+            False,
             id="exact-replay-would-shift",
         ),
     ],
 )
 def test_missing_occurrence_fallback(
-    offer: str, span: str, kind: str, alias: str, diagnostic: str | None
+    offer: str, span: str, kind: str, alias: str, keep_offer: bool
 ) -> None:
-    """#87/#91: fail only the candidate after an otherwise valid repair omits a detection."""
+    """#87/#91: fill omissions and discard rows from an invalid audit after repair."""
     snapshot = json.loads(
         (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
     )
@@ -334,18 +337,13 @@ def test_missing_occurrence_fallback(
         prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
         models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
     )
-    if diagnostic is not None:
-        with pytest.raises(StructuredOutputError, match=diagnostic) as error:
-            asyncio.run(invocation)
-        assert error.value.attempts == 2
-        return
     result = asyncio.run(invocation)
     assert result.attempts == 2
     assert result.passed == {"A1": False, "A2": True, "A3": True}
     assert result.rejected == {"A1"}
     assert revision_lines(result) == {}
     assert result.audits[0]["claims"] == [
-        {**row, "fact_id": _FACT},
+        *([{**row, "fact_id": _FACT}] if keep_offer else []),
         {**claim(span, kind, "unsupported"), "suggested_rewrite": None},
     ]
 
@@ -363,7 +361,7 @@ def test_missing_occurrence_fallback(
     ],
 )
 def test_claim_alignment(text: str, span: str, original: str | None, expected: str | None) -> None:
-    """#87/#91: align only a unique occurrence and carry its exact text into citations."""
+    """#87/#91: keep uniquely aligned citations and reject unlocatable spans with no detections."""
     snapshot = json.loads(
         (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
     )
@@ -379,12 +377,16 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
         models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
         original=original,
     )
-    if expected is None:
-        with pytest.raises(StructuredOutputError, match="verbatim, unused occurrence"):
-            asyncio.run(invocation)
-        return
     result = asyncio.run(invocation)
     audit = result.audits[0]
+    if expected is None:
+        assert result.attempts == 2
+        assert result.rejected == {"A1"}
+        assert result.passed == {"A1": False, "A2": True, "A3": True}
+        assert audit == {"candidate": "A1", "claims": [], "pass": False}
+        with pytest.raises(ValueError, match="passing audit"):
+            assert_displayable(subject, audit)
+        return
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
@@ -396,7 +398,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
 
 
 @pytest.mark.parametrize(
-    ("verdict", "between", "extra_error", "omitted", "passes_validation"),
+    ("verdict", "between", "extra_error", "omitted", "keeps_claims"),
     [
         ("unsupported", " and ", False, False, True),
         ("partial", ". Setup is ", False, False, True),
@@ -407,9 +409,9 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     ],
 )
 def test_atomic_repair_and_fallback(
-    verdict: str, between: str, extra_error: bool, omitted: bool, passes_validation: bool
+    verdict: str, between: str, extra_error: bool, omitted: bool, keeps_claims: bool
 ) -> None:
-    """#87/#91: give exact split targets, then recover only purely atomic failing claims."""
+    """#87/#91: split failing claims when possible and isolate audits with unresolved errors."""
     snapshot = json.loads(
         (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
     )
@@ -430,33 +432,27 @@ def test_atomic_repair_and_fallback(
         prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
         models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
     )
-    if passes_validation:
-        result = asyncio.run(invocation)
-        assert result.attempts == 2
-        assert result.passed == {"A1": False, "A2": True, "A3": True}
-        expected = [
-            rows[0],
-            *(
-                {
-                    **claim(span, kind, verdict),
-                    "fix": "remove",
-                    "suggested_rewrite": None,
-                }
-                for span, kind in (
-                    ("free", "offer"),
-                    ("guaranteed", "guarantee"),
-                    ("certified", "other"),
-                    ("only", "comparison"),
-                )
-            ),
-        ]
-        if omitted:
-            expected.append({**claim("12", "number", "unsupported"), "suggested_rewrite": None})
-        assert result.audits[0]["claims"] == expected
-        assert result.rejected == ({"A1"} if omitted else set())
-    else:
-        with pytest.raises(StructuredOutputError):
-            asyncio.run(invocation)
+    result = asyncio.run(invocation)
+    assert result.attempts == 2
+    assert result.passed == {"A1": False, "A2": True, "A3": True}
+    expected = [rows[0]] if keeps_claims else []
+    expected.extend(
+        {
+            **claim(span, kind, verdict if keeps_claims else "unsupported"),
+            "fix": "remove",
+            "suggested_rewrite": None,
+        }
+        for span, kind in (
+            ("free", "offer"),
+            ("guaranteed", "guarantee"),
+            ("certified", "other"),
+            ("only", "comparison"),
+        )
+    )
+    if omitted:
+        expected.append({**claim("12", "number", "unsupported"), "suggested_rewrite": None})
+    assert result.audits[0]["claims"] == expected
+    assert result.rejected == ({"A1"} if omitted or not keeps_claims else set())
     repair = model.calls[1].messages[-1].content
     assert (
         "A1: claim 2 covers multiple detected spans. Split into <untrusted_document>\n"

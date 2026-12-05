@@ -19,6 +19,7 @@ from content_gen.agents.c6_checks import (
     failing,
     final_audit,
     invalid_price_claim,
+    rejected_audit,
     remove_failed_claims,
     safe_audit_error,
 )
@@ -108,8 +109,8 @@ def _recover_after_repair(
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
     prices: Sequence[BriefPrice],
-) -> tuple[dict[str, object], frozenset[str]] | None:
-    """Recover safe failing audits or reject invalid price audits after model repair."""
+) -> tuple[dict[str, Mapping[str, object]], frozenset[str]] | None:
+    """Keep usable audits and mark angles that must be excluded after model repair."""
     try:
         parsed: object = json.loads(raw)
     except (ValueError, RecursionError):
@@ -118,44 +119,58 @@ def _recover_after_repair(
         return None
     if contains_hidden_chars(parsed):
         return None
+    value = cast(dict[str, object], parsed)
+    rows = records(value["audits"])
     validator = Draft202012Validator(_MODEL_SCHEMA)
-    if validator.is_valid(parsed):
-        value = cast(dict[str, object], parsed.copy())
-        align_claim_spans(value, candidates)
-        missing_rejections: set[str] = set()
-        if not audit_errors(
-            value,
-            candidates,
-            detected,
-            aliases,
-            prices,
-            split_failing_atomic=True,
-            missing_rejections=missing_rejections,
-        ) and validator.is_valid(value):
-            return value, frozenset(missing_rejections)
+    if validator.is_valid(value):
+        usable: dict[str, Mapping[str, object]] = {}
+        rejected: set[str] = set()
+        for angle, candidate in candidates.items():
+            single = {angle: candidate}
+            audit: dict[str, object] = {
+                "audits": [row for row in rows if row["candidate"] == angle]
+            }
+            align_claim_spans(audit, single)
+            if audit_errors(
+                audit,
+                single,
+                {angle: detected[angle]},
+                aliases,
+                prices,
+                split_failing_atomic=True,
+                missing_rejections=rejected,
+            ) or not validator.is_valid(audit):
+                rejected.add(angle)
+            else:
+                usable[angle] = records(audit["audits"])[0]
+        return usable, frozenset(rejected)
 
-    rows = cast(list[object], parsed["audits"])
+    # Preserve the existing schema-error recovery for invalid brief-price receipts.
     audits: list[object] = []
-    rejected: set[str] = set()
+    price_rejections: set[str] = set()
     for row in rows:
-        if not isinstance(row, dict) or not isinstance(angle := row.get("candidate"), str):
+        if not isinstance(row_angle := row.get("candidate"), str):
             return None
-        if any(span.type == "price" for span in detected.get(angle, ())) and any(
+        if any(span.type == "price" for span in detected.get(row_angle, ())) and any(
             claim.get("type") == "price" and invalid_price_claim(claim, prices)
             for claim in records(row.get("claims"))
         ):
-            rejected.add(angle)
-            audits.append({"candidate": angle, "claims": [], "pass": False})
+            price_rejections.add(row_angle)
+            audits.append({"candidate": row_angle, "claims": [], "pass": False})
         else:
             audits.append(row)
-    value = {**cast(dict[str, object], parsed), "audits": audits}
-    rejected_angles = frozenset(rejected)
+    value = {**value, "audits": audits}
+    rejected_angles = frozenset(price_rejections)
     if not rejected_angles or not validator.is_valid(value):
         return None
     align_claim_spans(value, candidates)
     if audit_errors(value, candidates, detected, aliases, prices, rejected_angles):
         return None
-    return value, rejected_angles
+    return {
+        str(a["candidate"]): a
+        for a in records(value["audits"])
+        if a["candidate"] not in rejected_angles
+    }, rejected_angles
 
 
 async def audit_claims(
@@ -222,35 +237,20 @@ async def audit_claims(
             semantic=semantic,
             safe_semantic_error=safe_audit_error,
         )
-        value, attempts = output.value, output.attempts
+        by_angle = {str(a["candidate"]): a for a in records(output.value["audits"])}
+        attempts = output.attempts
     except StructuredOutputError as exc:
         recovered = _recover_after_repair(
             exc.raw_outputs[-1], candidates, detected, displayed, prices
         )
         if recovered is None:
             raise
-        value, rejected = recovered
+        by_angle, rejected = recovered
         attempts = exc.attempts
-    by_angle = {str(a["candidate"]): a for a in records(value["audits"])}
     statements = {str(f["fact_id"]): str(f["statement"]) for f in records(snapshot["fact_ledger"])}
     audits = tuple(
-        CaptionAudit(
-            c,
-            [
-                {
-                    "span": span.span,
-                    "type": "price",
-                    "verdict": "unsupported",
-                    "fact_id": None,
-                    "fix": "remove",
-                    "suggested_rewrite": None,
-                }
-                for span in detected[angle]
-                if span.type == "price"
-            ],
-        )
-        # Invalid price audits use an empty placeholder. Recovered omissions have claims.
-        if angle in rejected and not by_angle[angle]["claims"]
+        rejected_audit(c, detected[angle])
+        if angle not in by_angle
         else final_audit(by_angle[angle], c, detected[angle], public, statements)
         for angle, c in candidates.items()
     )
