@@ -14,7 +14,7 @@ The `--timeout` flag sets the per-case polling deadline in seconds (default 30).
 
 Sets are strictly validated JSONL: unique `id`, `operation_type`, exactly one of
 `request` or `request_fixture` (`<operation>/<name>` under `contracts/fixtures`),
-`expect` (required `state`; optional `error_code`, `warnings_include`, `claim_traps`, `pillar`, `route`),
+`expect` (required `state`; optional `outcome`, `error_code`, `warnings_include`, `claim_traps`, `pillar`, `route`),
 and optional `tags`. Validation errors include the line number. The file stem names
 the set. A previous CLI run is comparable when its set name, selected case IDs and
 request payloads match. Label edits remain comparable. Reports from before request
@@ -26,6 +26,8 @@ deltas plus pass→fail/fail→pass case IDs. Unscored metrics have a null pass 
 Claim-trap recall is inapplicable until audits exist; otherwise a trap is caught
 when flagged unsupported/partial or absent from delivered captions/options.
 Pillar accuracy (`pillar_match`) counts successful caption runs with an expected pillar.
+For caption generation, `outcome_match` checks whether a successful result returned
+a clarifying question (`outcome: "clarify"`) or caption candidates (`outcome: "captions"`).
 
 Add pluggable rubric/code scorers with `content_gen.evals.scorers.register`:
 `(case, result) -> ScoreRow | None`. `None` means inapplicable.
