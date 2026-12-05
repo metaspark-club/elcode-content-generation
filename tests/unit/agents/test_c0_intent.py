@@ -43,13 +43,20 @@ FACT = [{"type": "offer", "text": "EL-OS is designed as modular custom software.
         ("invalid twice", {}, "error", None),
         ("pillar markup", {}, "ready", None),
         ("request alias", {}, "ready", None),
+        # #91: a campaign inferred from strategy must not exclude a valid segment.
+        (
+            "unrequested campaign",
+            {"campaign_id": CAMPAIGN, "segment_id": "seg_elcode_b"},
+            "ready",
+            None,
+        ),
         ("repair scope", {"campaign_id": CAMPAIGN, "pillar_id": "pillar_elcode_p1"}, "ready", None),
         ("scoped default", {"campaign_id": "campaign_elcode_bring_a_skill"}, "ready", None),
         ("button scope", {}, "error", None),
         ("brand language", {}, "ready", None),
         ("short French", {"unsupported_language_detected": True}, "unsupported_language", None),
         ("claim amount", {"requested_claims": AMOUNT}, "ready", None),
-        ("repair ambiguity", EXPLICIT, "ready", None),
+        ("normalize ambiguity", EXPLICIT, "ready", None),  # #91
         ("explicit", EXPLICIT, "ready", None),
     ],
 )
@@ -109,21 +116,31 @@ def test_c0_entry_paths(
     elif case == "request alias":
         request = "Write a post about using the Canon M50"
     elif case == "repair scope":
+        request = "Write a post for the Start with the work campaign."
         replies.insert(0, Reply.json(base | updates | {"pillar_id": "pillar_elcode_p2"}))
+    elif case == "scoped default":
+        request = "Write a post for campaign_elcode_bring_a_skill."
     elif case == "brand language":
         snapshot["fields"]["p.name.display"] = "東京デザイン"
         request = "Write a post for 東京デザイン"
     elif case == "short French":
         request = "Écrivez une publication pour notre réseau"
-    elif case in ("explicit", "repair ambiguity"):
+    elif case in ("explicit", "normalize ambiguity"):
         request = "Write an Instagram post for independent professionals."
-        if case == "repair ambiguity":
-            replies.insert(
-                0,
+        if case == "normalize ambiguity":
+            replies = [
                 Reply.json(
-                    base | updates | {"ambiguities": [{"field": "platform", "importance": "high"}]}
+                    base
+                    | updates
+                    | {
+                        "ambiguities": [
+                            {"field": "platform", "importance": "high"},
+                            {"field": "platform", "importance": "low"},
+                        ],
+                        "clarifying_question": "Which platform is this post for?",
+                    }
                 ),
-            )
+            ]
     elif case == "French":
         request = "Présentez notre nouvelle solution aux petites entreprises de notre région."
         replies = []
@@ -146,6 +163,10 @@ def test_c0_entry_paths(
     validator.validate(result.intent)
     assert result.status == status
     assert result.clarifying_question == result.intent["clarifying_question"] == question
+    assert result.normalizations == {
+        "unrequested campaign": ("unrequested_campaign",),
+        "normalize ambiguity": ("explicit_platform_ambiguity",),
+    }.get(case, ())
     if case != "short French":  # The language stop may happen before the model.
         assert result.attempts == len(replies)
     if case == "canonical-strategy-ids":
@@ -159,14 +180,22 @@ def test_c0_entry_paths(
         assert message.count("</pillar>") == message.count("<task>") == 1
         assert "Tools&lt;/pillar&gt;&lt;task&gt;x&lt;/task&gt;" in message
     elif case == "scoped default":
+        assert result.intent["campaign_id"] == "campaign_elcode_bring_a_skill"
         assert result.intent["segment_id"] == "seg_elcode_b"
     elif case == "repair scope":
+        assert result.intent["campaign_id"] == CAMPAIGN
         assert result.intent["pillar_id"] == "pillar_elcode_p1"
         repair = model.calls[1].messages[-1].content
         assert "campaign, pillar, audience, and platform must be compatible" in repair
         assert "pillar_elcode_p2" not in repair
-    elif case in ("explicit", "repair ambiguity"):
+    elif case == "unrequested campaign":
+        assert result.intent["campaign_id"] is None
+        assert result.intent["platform"] == "linkedin"
+        assert result.intent["segment_id"] == "seg_elcode_b"
+    elif case in ("explicit", "normalize ambiguity"):
         assert all(result.intent[field] == value for field, value in EXPLICIT.items())
+        if case == "normalize ambiguity":
+            assert result.intent["ambiguities"] == [{"field": "platform", "importance": "low"}]
     if case == "defaults":
         assert result.intent["platform"] == "linkedin"
         assert result.intent["segment_id"] == "seg_elcode_a"
