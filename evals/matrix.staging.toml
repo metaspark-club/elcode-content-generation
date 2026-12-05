@@ -1,0 +1,120 @@
+# Confirm the served model IDs and capabilities with uv run smoke models.
+baseline = "config/models.staging.toml"
+sets = ["smoke", "claim_traps"]
+
+[image]
+base_url = "https://backend.sovereigneg.com/v1"
+api_key_env = "SOVEREIGN_API_KEY"
+model = "flux-2-klein-4b"
+size = "896x1120"
+supports_seed = false
+supports_references = false
+timeout_s = 120.0
+
+[[roles]]
+name = "intent"
+agents = ["C0"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "strategist"
+agents = ["C1"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "copywriter"
+agents = ["C3"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "claim auditor"
+agents = ["C6"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    { model = "mistral-small-3.2-24b-instruct-2506", supports_reasoning = false, reasoning_request = {}, reasoning_off_request = {}, max_tokens_headroom = 0 },
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "field rewriter"
+agents = ["C8"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "feedback"
+agents = ["R1"]
+candidates = [
+    "Qwen3.8-27B-FP8",
+    "gemma-4-31b-it",
+    "gpt-oss-120b",
+    "gpt-oss-20b",
+    "deepseek-v4-flash",
+    "glm-5.2",
+    "llama-3.3-70b-instruct-turbo",
+    "mistral-small-24b-instruct-2501",
+]
+
+[[roles]]
+name = "vision"
+agents = ["V3", "V4"]
+candidates = [
+    "mistral-small-3.2-24b-instruct-2506",
+    "gemma-4-31b-it",
+    "glm-4.5v",
+    "ling-3.0-flash-vl",
+    "llama-4-scout-17b-16e-instruct",
+]
+
+[[roles]]
+name = "image"
+kind = "image"
+candidates = [
+    "flux-2-dev",
+    "flux-2-klein-9b",
+    "flux-2-klein-4b",
+    "flux-1-dev",
+    "flux-1-schnell",
+    "bria-3.2",
+]
