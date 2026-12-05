@@ -42,8 +42,13 @@ _ORDINAL = (
 _TIME = re.compile(
     rf"\b(?:{_MONTH}\s+(?:{_ORDINAL})|since\s+\d{{4}}|in\s+{_VALUE}\s+(?:hours?|days?))\b", re.I
 )
+_ONE_UNIT = re.compile(
+    r"(?:\s+|[-\u2010\u2011])(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|times|x)\b",
+    re.I,
+)
 _KEYWORDS = re.compile(
-    r"(?P<comparison>(?<!\w)#1\b|\b(?:\w+er\s+than|(?:more|less|fewer)(?:\s+[\w-]+)*?\s+than|"
+    r"(?P<comparison>(?<!\w)#1\b|\b(?:(?!(?:rather|other)\b)\w+er\s+than|"
+    r"(?:more|less|fewer)(?:\s+[\w-]+)*?\s+than|"
     r"better|faster|cheaper|best|first|only|leading|largest|fastest|cheapest|number\s+one|\w+est)\b)"
     r"|(?P<ownership>\b(?:owns?|ownership|yours\s+to\s+keep)\b)|(?P<offer>\bfree\b)"
     r"|(?P<guarantee>\b(?:guarantee[ds]?|promise[sd]?|lifetime|unlimited|never|always)\b)"
@@ -62,6 +67,7 @@ _NOT_SUPERLATIVES = {
     "forest",
     "suggest",
 }
+_FACTUAL_COMPARISONS = {"#1", "number one", "only", "leading"}
 
 
 def _masked(text: str) -> str:
@@ -105,6 +111,9 @@ def detect_claim_spans(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
     hits = [DetectedSpan(m[0], *m.span(), "time") for m in _TIME.finditer(text)]
     hits.extend(DetectedSpan(text[p.start : p.end], p.start, p.end, "price") for p in prices)
     for match in _NUMBER.finditer(numbers):
+        # _NUMBER already includes written scales and percentages in the match.
+        if match[0].casefold() == "one" and not _ONE_UNIT.match(numbers, match.end()):
+            continue
         kind = "time" if _DATE.search(match[0]) else "number"
         hits.append(DetectedSpan(match[0], *match.span(), kind))
     for match in _KEYWORDS.finditer(text):
@@ -520,7 +529,15 @@ def final_audit(
                 statement, (0, len(statement))
             ):
                 continue
-        elif claim["verdict"] != "belief_ok" or not any(_contains(bounds, s) for s in detected):
+        # The auditor uses context to distinguish reader advice from business comparisons.
+        elif claim["verdict"] != "belief_ok" or not any(
+            _contains(bounds, s)
+            and (
+                s.type != "comparison"
+                or " ".join(s.span.casefold().split()) in _FACTUAL_COMPARISONS
+            )
+            for s in detected
+        ):
             continue
         claim.update(verdict="unsupported", fact_id=None, fix="remove")
     return CaptionAudit(candidate, claims)

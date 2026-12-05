@@ -57,6 +57,33 @@ def claim(span: str, kind: str, verdict: str, fact: str | None = None) -> dict[s
 
 
 @pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Designed around your needs rather than forcing you to adapt", []),
+        ("Choose anything other than that", []),
+        ("A task leaves one pair of hands", []),
+        ("That one step makes a difference", []),
+        ("Choose one of the options", []),
+        ("In one week", [("one", "number")]),
+        ("One hour", [("One", "number")]),
+        ("In one hour", [("In one hour", "time")]),
+        ("One hundred clients", [("One hundred", "number")]),
+        ("Twenty-one clients", [("Twenty-one", "number")]),
+        ("One per cent", [("One per cent", "number")]),
+        ("One x", [("One", "number")]),
+        ("Number one", [("Number one", "comparison")]),
+        ("21 clients", [("21", "number")]),
+        ("Cheaper than agencies", [("Cheaper than", "comparison")]),
+        ("The first agency", [("first", "comparison")]),
+        ("The best place to begin", [("best", "comparison")]),
+    ],
+)
+def test_claim_detection(text: str, expected: list[tuple[str, str]]) -> None:
+    """#87/#91: skip contrast and bare 'one' while retaining measured and ranking spans."""
+    assert [(s.span, s.type) for s in detect_claim_spans(candidate("A1", text))] == expected
+
+
+@pytest.mark.parametrize(
     "case",
     [
         "detect",
@@ -305,6 +332,39 @@ def audit_sample(
 
 
 @pytest.mark.parametrize(
+    ("text", "spans", "passes"),
+    [
+        (
+            "Pick the best place to begin. Which step would you explain first? "
+            "You just make a flawed process faster.",
+            ("best", "first", "faster"),
+            True,
+        ),
+        ("We are the #1 agency.", ("#1",), False),
+    ],
+)
+def test_comparison_belief_verdict(text: str, spans: tuple[str, ...], passes: bool) -> None:
+    """#87/#91: keep audited reader advice and require support for a numeric rank."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    rows = [claim(span, "comparison", "belief_ok") for span in spans]
+    captions, reply = audit_sample(candidate("A1", text), rows)
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert result.passed["A1"] is passes
+    if passes:
+        assert result.audits[0]["claims"] == rows
+
+
+@pytest.mark.parametrize(
     ("offer", "span", "kind", "alias", "keep_offer"),
     [
         pytest.param(_OFFER, "12", "number", "F-002", True, id="number"),
@@ -390,7 +450,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.3.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.4.0" if original is None else "caption.claim_auditor@1.2.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims
