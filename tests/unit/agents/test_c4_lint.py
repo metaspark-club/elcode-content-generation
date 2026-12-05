@@ -9,6 +9,7 @@ from typing import cast
 import pytest
 
 from content_gen.adapters.fakes import HashEmbedder
+from content_gen.agents.c4_checks import check_candidate
 from content_gen.agents.c4_lint import LintContext, lint
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet, ClaimUse
 
@@ -331,6 +332,31 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
         assert "Expand the caption to at least 600 characters." in report.revision_instructions
     if not hard:
         assert report.revision_instructions is None
+
+
+@pytest.mark.parametrize(
+    ("hook", "aligned"),
+    [
+        ("Where does your tool stop fitting the work? 🚀", True),
+        ("Where does your tool stop fitting the work? #Tools #Work", True),
+        ("  WHERE does\tyour tool stop fitting the work?  ", True),
+        ("“Where does your tool stop fitting the work!”", True),
+        ("Where does your tool", True),
+        ("stop fitting the work?", True),
+        ("A different opening.", False),
+        ("Where does your tool stop fit", False),
+        ("your tool stop", False),
+        ("🚀 #Tools", False),
+    ],
+)
+def test_hook_normalization(hook: str, aligned: bool) -> None:
+    """#91: C4 fixes opening metadata without editing the copy or accepting unrelated hooks."""
+    candidates, ctx = base()
+    first = candidates.candidates[0]
+    result = check_candidate(replace(first, hook=hook), ctx)
+    assert result.fixed.hook == (first.hook if aligned else hook)
+    assert result.fixed.caption == first.caption
+    assert tuple(issue.code for issue in result.hard) == (() if aligned else ("hook_cta",))
 
 
 def test_revision_instructions() -> None:

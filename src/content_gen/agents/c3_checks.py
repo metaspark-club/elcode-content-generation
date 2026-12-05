@@ -3,7 +3,7 @@
 import re
 from collections.abc import Mapping
 
-from content_gen.agents.c4_checks import first_sentence, normalize
+from content_gen.agents.c4_checks import first_sentence, normalize, normalize_hook
 from content_gen.agents.caption_types import CaptionSet
 from content_gen.prompts.blocks.core import records
 
@@ -51,7 +51,7 @@ def caption_errors(
     openings: set[tuple[str, ...]] = set()
     for c in candidates:
         angle, caption = str(c["angle_id"]), str(c["caption"])
-        hook = normalize(str(c["hook"]))
+        hook = normalize(normalize_hook(caption, str(c["hook"])))
         if not hook or hook != first_sentence(caption):
             errors.append(f"{angle}: {_HOOK}")
         words = opening_words(caption)
@@ -79,6 +79,7 @@ def map_captions(
     candidates = [
         {
             **c,
+            "hook": normalize_hook(str(c["caption"]), str(c["hook"])),
             "claims_used": [
                 {**claim, "fact_id": facts[str(claim["fact_id"])]}
                 for claim in records(c["claims_used"])
