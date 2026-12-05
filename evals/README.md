@@ -34,6 +34,38 @@ The CLI prints the Markdown report. It exits 1 only with `--fail-on-regression`
 and a previously passing case that now fails; otherwise 0 (configuration/input
 errors exit 2). Generated reports are ignored by git.
 
+## Paired replay of learned rules (#205)
+
+```bash
+uv run evals replay path/to/briefs.jsonl --rules rules.json --backend live --models config/models.sovereign.toml --approved-external-data --runs-dir evals/private/replay
+```
+
+Use a set of caption generation and visual draft cases. Add repeatable `--case`
+flags to select cases from a mixed set. Each control uses the original snapshot.
+Each treatment replaces its `learned_rules` with the JSON file's list. The current
+shared contract accepts only `[]`. A nonempty list exits 2 until the contract is
+updated. The Python `run_paired` API also accepts a callable that supplies a
+contract-valid treatment snapshot for each case.
+
+Replay counts a case once as a regression if treatment loses a successful status,
+its C5 voice score drops by more than `--voice-margin` (default 2.5 points out of
+100), its V3 result goes from any passing seed to all scored seeds failing, or a
+new C4 hard lint code appears in the final caption rank failure. Only terminal
+rank failures expose C4 codes, so earlier rounds and successful captions leave
+C4 unmeasured. Warnings are reported as additions and removals. The V3 mean uses
+each arm's highest passing score, or its highest failing score if all seeds fail.
+
+Replay pins image generation seeds per case and generation round in both arms.
+For live image generation, use a seed-capable provider with `--image-matrix`
+or `--image-worker` with `--objects-dir`. The default fake backend returns
+fixture results. C5 and V3 receive the snapshot of their own arm. The
+`--fixed-critic` option is unsupported because it would require passing a
+separate snapshot through both critic paths.
+
+JSON and Markdown reports go under `evals/runs/<set>/replay/<UTC timestamp>/`
+or under `--runs-dir`. Exit status is 0 for zero regressions (accept), 1 for any
+regression (reject), and 2 for invalid input or configuration.
+
 ## Synthetic sets (#84 / doc 12 §12.1)
 
 All 180 cases are **draft — team review pending**. Expected outcomes describe the

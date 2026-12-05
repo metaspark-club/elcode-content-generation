@@ -116,10 +116,16 @@ class _InvalidStageNameError(ValueError):
 
 class StageContext:
     def __init__(
-        self, store: OperationStore, record: OperationRecord, provenance_sink: ProvenanceSink
+        self,
+        store: OperationStore,
+        record: OperationRecord,
+        provenance_sink: ProvenanceSink,
+        *,
+        image_seed_key: str | None = None,
     ) -> None:
         self._store = store
         self._record = record
+        self.image_seed_key = image_seed_key
         self.provenance = ProvenanceRecorder(record.operation_id, record.request, provenance_sink)
 
     async def stage(self, name: str, done: int, total: int) -> None:
@@ -156,10 +162,12 @@ class OperationRunner:
         config: RunnerConfig,
         *,
         provenance_sink: ProvenanceSink | None = None,
+        image_seed_keys: Mapping[str, str] | None = None,
     ) -> None:
         self._store = store
         self._pipelines = pipelines
         self._config = config
+        self._image_seed_keys = dict(image_seed_keys or {})
         self._provenance_sink = (
             provenance_sink if provenance_sink is not None else InMemoryProvenanceSink()
         )
@@ -409,7 +417,12 @@ class OperationRunner:
         timeout = self._config.timeouts.get(record.operation_type)
         deadline = loop.time() + timeout if timeout is not None else float("inf")
         finished_at = float("inf")
-        ctx = StageContext(self._store, record, self._provenance_sink)
+        ctx = StageContext(
+            self._store,
+            record,
+            self._provenance_sink,
+            image_seed_key=self._image_seed_keys.get(record.request_id),
+        )
 
         async def invoke() -> TerminalOutcome:
             nonlocal finished_at

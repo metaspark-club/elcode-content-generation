@@ -14,10 +14,16 @@ from tomllib import TOMLDecodeError, loads
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import ValidationError
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
-from content_gen.evals.report import render_markdown, write_comparison, write_report
-from content_gen.evals.runner import LiveConfig, require_live_keys, run_set
+from content_gen.evals.report import render_markdown, write_comparison, write_replay, write_report
+from content_gen.evals.runner import (
+    DEFAULT_VOICE_MARGIN,
+    LiveConfig,
+    require_live_keys,
+    run_paired,
+    run_set,
+)
 from content_gen.evals.sets import (
     EvalSet,
     is_public_synthetic_set,
@@ -26,7 +32,7 @@ from content_gen.evals.sets import (
 )
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
 from content_gen.prompts.registry import PromptRegistryError
-from content_gen.wiring import ImageWorkerConfig
+from content_gen.wiring import ImageModelConfig, ImageWorkerConfig
 
 _DEFAULT_MODELS = Path("config/models.sovereign.toml")
 _DEFAULT_RUNS = Path("evals/runs")
@@ -107,6 +113,36 @@ def _parity_profile(
     return sha256("\n".join(hashes).encode("ascii")).hexdigest()
 
 
+def _select_cases(eval_set: EvalSet, case_ids: list[str] | None) -> EvalSet:
+    if not case_ids:
+        return eval_set
+    cases = [case for case in eval_set.cases if case.id in case_ids]
+    if len(cases) != len(case_ids):
+        raise ValueError("Select unique, existing cases from the set")
+    return EvalSet(eval_set.name, cases)
+
+
+def _live_images(
+    args: argparse.Namespace,
+) -> tuple[ImageModelConfig | None, ImageWorkerConfig | None]:
+    from content_gen.evals.compare import read_image_config
+
+    image = read_image_config(args.image_matrix) if args.image_matrix else None
+    worker = (
+        ImageWorkerConfig.model_validate(loads(args.image_worker.read_text("utf-8")))
+        if args.image_worker is not None
+        else None
+    )
+    return image, worker
+
+
+def _validate_image_options(args: argparse.Namespace) -> None:
+    if (args.image_worker is None) != (args.objects_dir is None):
+        raise ValueError("--image-worker and --objects-dir must be supplied together")
+    if args.image_worker is not None and (args.backend != "live" or args.image_matrix is not None):
+        raise ValueError("--image-worker requires a live run without --image-matrix")
+
+
 def _run(args: argparse.Namespace, started_at: datetime) -> int:
     operation_timeout_s: float | None = args.operation_timeout
     timeout_s: float = args.timeout
@@ -129,10 +165,7 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
             raise ValueError("Parity requires a named synthetic set")
         if args.image_matrix is not None:
             raise ValueError("Parity requires --image-worker for image generation")
-    if (args.image_worker is None) != (args.objects_dir is None):
-        raise ValueError("--image-worker and --objects-dir must be supplied together")
-    if args.image_worker is not None and (args.backend != "live" or args.image_matrix is not None):
-        raise ValueError("--image-worker requires a live run without --image-matrix")
+    _validate_image_options(args)
 
     export_dir, objects_dir = args.background_review_dir, args.objects_dir
     if export_dir is not None and not (
@@ -151,23 +184,13 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
         if objects_dir is not None:
             objects_dir = private_eval_destination(objects_dir)
     eval_set = _load_live_set(args.set) if args.backend == "live" else load_set(args.set)
-    if args.case:
-        selected_cases = [case for case in eval_set.cases if case.id in args.case]
-        if len(selected_cases) != len(args.case):
-            raise ValueError("Select unique, existing cases from the set")
-        eval_set = EvalSet(eval_set.name, selected_cases)
+    eval_set = _select_cases(eval_set, args.case)
     profile_sha256 = None
     if args.backend == "live":
         from content_gen.evals.background_review import BackgroundExport
-        from content_gen.evals.compare import read_image_config
 
         registry = ModelRegistry.from_toml(args.models or _DEFAULT_MODELS)
-        image = read_image_config(args.image_matrix) if args.image_matrix else None
-        image_worker = (
-            ImageWorkerConfig.model_validate(loads(args.image_worker.read_text("utf-8")))
-            if args.image_worker is not None
-            else None
-        )
+        image, image_worker = _live_images(args)
         require_live_keys(registry, os.environ, image_worker or image)
         if args.parity:
             profile_sha256 = _parity_profile(args, registry, image_worker)
@@ -210,6 +233,44 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
     ):
         return 1
     return int(bool(args.fail_on_regression and report.diff and report.diff.regressions))
+
+
+def _replay(args: argparse.Namespace, started_at: datetime) -> int:
+    _validate_image_options(args)
+    rules = TypeAdapter(list[JsonValue]).validate_json(args.rules.read_bytes(), strict=True)
+    live_backend = args.backend == "live"
+    runs_dir = (
+        _live_destination([args.set], args) if live_backend else args.runs_dir or _DEFAULT_RUNS
+    )
+    eval_set = _load_live_set(args.set) if live_backend else load_set(args.set)
+    eval_set = _select_cases(eval_set, args.case)
+    if live_backend:
+        registry = ModelRegistry.from_toml(args.models or _DEFAULT_MODELS)
+        image, image_worker = _live_images(args)
+        objects_dir = args.objects_dir
+        if objects_dir is not None and not is_public_synthetic_set(args.set):
+            objects_dir = private_eval_destination(objects_dir)
+        with TemporaryDirectory(prefix="content-gen-evals-") as workdir:
+            live = LiveConfig(
+                registry,
+                os.environ,
+                Path(workdir),
+                image,
+                image_worker=image_worker,
+                objects_dir=objects_dir,
+            )
+            report = run_paired(
+                eval_set,
+                rules,
+                backend="live",
+                live=live,
+                timeout_s=args.timeout,
+                voice_margin=args.voice_margin,
+            )
+    else:
+        report = run_paired(eval_set, rules, timeout_s=args.timeout, voice_margin=args.voice_margin)
+    print(write_replay(report, started_at=started_at, runs_dir=runs_dir), end="")
+    return report.exit_code
 
 
 def _copywriter(args: argparse.Namespace, started_at: datetime) -> int:
@@ -256,26 +317,30 @@ def _error_message(error: BaseException) -> str:
     return str(error)
 
 
+def _add_run_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("set")
+    parser.add_argument("--backend", choices=("fake", "live"), default="fake")
+    parser.add_argument("--models", type=Path)
+    parser.add_argument("--case", action="append", help="Select a case ID, repeatable")
+    parser.add_argument("--image-matrix", type=Path)
+    parser.add_argument("--image-worker", type=Path)
+    parser.add_argument("--objects-dir", type=Path)
+    parser.add_argument("--approved-external-data", action="store_true")
+    parser.add_argument("--runs-dir", type=Path)
+    parser.add_argument("--timeout", type=float, default=30.0, help="Per-case timeout in seconds")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="evals", description="Content operation evaluations")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="Run a named set or a JSONL file")
-    run.add_argument("set")
-    run.add_argument("--backend", choices=("fake", "live"), default="fake")
-    run.add_argument("--models", type=Path)
-    run.add_argument("--case", action="append", help="Select a case ID, repeatable")
+    _add_run_options(run)
     run.add_argument("--parity", action="store_true", help="Evaluate self-hosted serving parity")
-    run.add_argument("--image-matrix", type=Path)
     run.add_argument(
         "--background-review-dir",
         type=Path,
         help="Export final backgrounds to a new local directory",
     )
-    run.add_argument("--image-worker", type=Path)
-    run.add_argument("--objects-dir", type=Path)
-    run.add_argument("--approved-external-data", action="store_true")
-    run.add_argument("--runs-dir", type=Path)
-    run.add_argument("--timeout", type=float, default=30.0, help="Per-case timeout in seconds")
     run.add_argument(
         "--operation-timeout",
         type=float,
@@ -283,6 +348,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Override the operation deadline for live evals",
     )
     run.add_argument("--fail-on-regression", action="store_true")
+    replay = commands.add_parser(
+        "replay", help="Run paired control and learned-rule treatment arms"
+    )
+    _add_run_options(replay)
+    replay.add_argument(
+        "--rules", type=Path, required=True, help="JSON list replacing learned rules"
+    )
+    replay.add_argument(
+        "--voice-margin",
+        type=float,
+        default=DEFAULT_VOICE_MARGIN,
+        help="Allowed C5 voice drop in points (default: %(default)s)",
+    )
     compare = commands.add_parser(
         "compare", help="Compare models one role at a time on SovereignEG"
     )
@@ -316,6 +394,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         started_at = datetime.now(UTC)
+        if args.command == "replay":
+            return _replay(args, started_at)
         if args.command == "compare":
             return _compare(args, started_at)
         if args.command == "copywriter":

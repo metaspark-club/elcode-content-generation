@@ -112,13 +112,17 @@ async def generate_background(
         await run.stage("image_generation")
         suffix = f"bg{round_no}"
         request_id = f"{run.operation_id}:{suffix}"
+        seed_key = run.ctx.image_seed_key
         plan = mapping(direction.output["background"])
         try:
             outputs = await run.image_job(
                 GenerateImageRequest(
                     request_id=request_id,
                     prompt=str(plan["prompt"]),
-                    seeds=derive_seeds(request_id, cast(int, plan["seeds"])),
+                    seeds=derive_seeds(
+                        request_id if seed_key is None else f"{seed_key}:{suffix}",
+                        cast(int, plan["seeds"]),
+                    ),
                     palette_hint=_palette(direction),
                     output_prefix=f"{prefix}/{suffix}",
                 ),
