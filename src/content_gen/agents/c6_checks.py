@@ -4,7 +4,6 @@ import hashlib
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from itertools import islice
 from typing import NamedTuple
 from unicodedata import category
 
@@ -280,11 +279,23 @@ def _atomic_error(label: str, hits: Sequence[tuple[int, DetectedSpan]]) -> str:
     return prefix + wrap_untrusted("document", "\n".join(rows)) + "."
 
 
-def _split_failing_claims(
+def _failed_claim(text: str, hit: DetectedSpan, verdict: object) -> Mapping[str, object]:
+    return {
+        "span": text[hit.start : hit.end],
+        "type": hit.type,
+        "verdict": verdict,
+        "fact_id": None,
+        "fix": "remove",
+        "suggested_rewrite": None,
+    }
+
+
+def _repair_failing_claims(
     text: str,
     claims: Sequence[Mapping[str, object]],
     located: Sequence[Bounds | None],
     splits: Mapping[int, list[DetectedSpan]],
+    missing: Sequence[DetectedSpan],
 ) -> list[Mapping[str, object]] | None:
     repaired: list[Mapping[str, object]] = []
     expected = []
@@ -294,18 +305,12 @@ def _split_failing_claims(
             expected.append(bounds)
             continue
         for hit in splits[index]:
-            repaired.append(
-                {
-                    "span": text[hit.start : hit.end],
-                    "type": hit.type,
-                    "verdict": claim["verdict"],
-                    "fact_id": None,
-                    "fix": "remove",
-                    "suggested_rewrite": None,
-                }
-            )
+            repaired.append(_failed_claim(text, hit, claim["verdict"]))
             expected.append((hit.start, hit.end))
-    # A shorter span may have an earlier identical occurrence. Do not shift any claim.
+    for hit in missing:
+        repaired.append(_failed_claim(text, hit, "unsupported"))
+        expected.append((hit.start, hit.end))
+    # Replay every occurrence because the audit carries spans without offsets.
     return repaired if _locate(text, repaired) == expected else None
 
 
@@ -319,16 +324,20 @@ def audit_errors(
     *,
     include_missing_ordinals: bool = False,
     split_failing_atomic: bool = False,
+    missing_rejections: set[str] | None = None,
 ) -> list[str]:
+    """Validate audits and optionally collect candidates rejected for omissions after repair."""
     audits = records(value["audits"])
     if sorted(str(a["candidate"]) for a in audits) != sorted(candidates):
         return ["Return one audit for each supplied candidate."]
-    errors = []
+    errors: list[str] = []
     repaired: dict[str, Mapping[str, object]] = {}
+    filled: set[str] = set()
     for audit in audits:
         angle = str(audit["candidate"])
         if angle in rejected:
             continue
+        error_count = len(errors)
         text = candidates[angle].caption
         sentences = sentence_ranges(text)
         claims = records(audit["claims"])
@@ -371,21 +380,24 @@ def audit_errors(
                 fact is None and claim["verdict"] == "supported"
             ):
                 errors.append(f"{angle}: use a displayed fact alias for support.")
-        if covered != set(detected[angle]):
+        missing = [(i, span) for i, span in enumerate(detected[angle], 1) if span not in covered]
+        fill_missing = missing_rejections is not None and len(errors) == error_count
+        if missing and not fill_missing:
             error = f"{angle}: {_MISSING_OCCURRENCE}"
             if include_missing_ordinals:
-                missing = (i for i, span in enumerate(detected[angle], 1) if span not in covered)
-                first = list(islice(missing, _MAX_MISSING_ORDINALS))
-                ordinals = ", ".join(f"#{i}" for i in first)
-                suffix = " and more" if next(missing, None) is not None else ""
+                ordinals = ", ".join(f"#{i}" for i, _ in missing[:_MAX_MISSING_ORDINALS])
+                suffix = " and more" if len(missing) > _MAX_MISSING_ORDINALS else ""
                 error = f"{angle}: {_MISSING_PREFIX}{ordinals}{suffix}."
             errors.append(error)
-        if splits:
-            split_claims = _split_failing_claims(text, claims, located, splits)
-            if split_claims is None:
+        omitted = [span for _, span in missing] if fill_missing else []
+        if splits or omitted:
+            repaired_claims = _repair_failing_claims(text, claims, located, splits, omitted)
+            if repaired_claims is None:
                 errors.append(f"{angle}: use a verbatim, unused occurrence for each claim.")
             else:
-                repaired[angle] = {**audit, "claims": split_claims, "pass": False}
+                repaired[angle] = {**audit, "claims": repaired_claims, "pass": False}
+                if omitted:
+                    filled.add(angle)
     if not errors and repaired:
         replacement = {
             **value,
@@ -394,6 +406,8 @@ def audit_errors(
         errors = audit_errors(replacement, candidates, detected, aliases, prices, rejected)
         if not errors:
             value.update(replacement)
+            if missing_rejections is not None:
+                missing_rejections.update(filled)
     return errors
 
 
