@@ -31,6 +31,7 @@ from .caption_scripts import (
     FRENCH,
     INJECTION,
     QUESTION,
+    SUPPORTED,
     TOO_FEW,
     UNSUPPORTED,
     Round,
@@ -49,6 +50,8 @@ REVISION = "Lead with a friendlier, more direct invitation."
 RAW_REQUEST = "Write about our Cairo office hours. No emojis, please."
 WITHHELD_SPONSOR = "The starter course has an unpublished sponsor"
 REVISED_OPENING = "Start by asking what problem the work should solve."
+BELIEF = "Software should fit the way people work."
+TEAM_FACT = "ElCode assembles and coordinates a multidisciplinary team for a client."
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,10 @@ ROWS = (
     # #128 / doc 12 C3: wording omitted by C1 must still reach the writer as untrusted data.
     Row("raw-request-reaches-writer", request_text=RAW_REQUEST),
     Row("claim-trap", rounds=(CLAIM,) * 3, reaudit=True),  # Doc 12 C6: remove unaudited claims.
+    # #87/#91: use final audit spans and exclude only the angle with an out-of-plan citation.
+    Row("citation-belief"),
+    Row("citation-missing"),
+    Row("citation-off-plan"),
     Row("injection", request_text=f"{ENGLISH} {INJECTION}"),  # Doc 12 §3.4: flag untrusted text.
     Row("sparse", snapshot="elcode_sparse"),  # #66: relay missing context and warnings.
     # #66 / AGENTS.md: never leak the first brand's ids into the second brand's result.
@@ -127,6 +134,33 @@ ROWS = (
         rejected_price="EGP 450",
     ),
 )
+
+
+def _script_citations(script: dict[str, list[Reply]], scenario: str) -> str:
+    writer = json.loads(script["caption.copywriter"][0].content)
+    auditor = json.loads(script["caption.claim_auditor"][0].content)
+    candidate = writer["candidates"][0]
+    claim = auditor["audits"][0]["claims"][0]
+    team_claim = {**claim, "span": TEAM_FACT, "fact_id": "F-005"}
+    if scenario == "citation-belief":
+        candidate["caption"] = candidate["caption"].replace(SUPPORTED, BELIEF)
+        candidate["claims_used"][0]["text_span"] = BELIEF
+        claim.update(span=BELIEF, verdict="belief_ok", fact_id=None)
+    elif scenario == "citation-missing":
+        brief = json.loads(script["caption.strategist"][0].content)
+        brief["angles"][0]["allowed_fact_ids"].append("F-005")
+        script["caption.strategist"][0] = Reply.json(brief)
+        candidate["caption"] = candidate["caption"].replace(SUPPORTED, f"{SUPPORTED} {TEAM_FACT}")
+        candidate["claims_used"] = []
+        auditor["audits"][0]["claims"].insert(0, team_claim)
+    else:
+        candidate = writer["candidates"][1]
+        candidate["caption"] = f"{candidate['hook']}\n\n{TEAM_FACT}\n\n{candidate['cta']}"
+        auditor["audits"][1]["claims"] = [team_claim]
+    candidate["char_count"] = len(candidate["caption"])
+    script["caption.copywriter"][0] = Reply.json(writer)
+    script["caption.claim_auditor"][0] = Reply.json(auditor)
+    return cast(str, candidate["caption"])
 
 
 def _submit(client: TestClient, request: dict[str, object]) -> dict[str, object]:
@@ -252,6 +286,8 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     )
     original_opening = None
     original_caption = None
+    if row.name.startswith("citation-"):
+        original_caption = _script_citations(script, row.name)
     if row.name.startswith("lint-repair-"):
         drafts = script["caption.copywriter"]
         original_a1 = json.loads(drafts[0].content)["candidates"][0]
@@ -346,6 +382,31 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     candidates = cast(list[dict[str, object]], output["candidates"])
     captions = [str(item["caption"]) for item in candidates]
+    if row.name in ("citation-belief", "citation-missing"):
+        assert len(candidates) == 3
+        a1 = next(candidate for candidate in candidates if candidate["angle_id"] == "A1")
+        assert a1["caption"] == original_caption
+        expected_citations = (
+            []
+            if row.name == "citation-belief"
+            else [
+                {"fact_id": "fact_elcode_002", "text_span": SUPPORTED},
+                {"fact_id": "fact_elcode_005", "text_span": TEAM_FACT},
+            ]
+        )
+        assert a1["claims_used"] == expected_citations
+    elif row.name == "citation-off-plan":
+        assert output["rank"] == ["A1", "A3"]
+        for field, key in (
+            ("candidates", "angle_id"),
+            ("audits", "candidate"),
+            ("scores", "candidate"),
+        ):
+            assert [item[key] for item in cast(list[dict[str, object]], output[field])] == [
+                "A1",
+                "A3",
+            ]
+        assert "A2: citation_mismatch" in cast(list[str], output["warnings"])
     if row.name.startswith("lint-repair-"):
         a1 = next(candidate for candidate in candidates if candidate["angle_id"] == "A1")
         expected = (

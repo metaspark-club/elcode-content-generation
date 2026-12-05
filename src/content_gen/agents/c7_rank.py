@@ -1,6 +1,6 @@
 """C7 deterministic ranking and partial-results policy (doc 12 C7 / decision #28)."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal, Self
@@ -74,11 +74,13 @@ def rank_and_pick(
     lint: LintReport,
     scores: Sequence[VoiceScore],
     audits_passed: Mapping[str, bool],
+    *,
+    citation_mismatches: Collection[str] = (),
 ) -> RankResult:
     """Return all survivors; only a successful batch receives a recommendation.
 
-    Exclusion reasons are ordered lint codes, voice failures, claim audit, then
-    missing score. Missing lint/audit entries are invalid input, never passes.
+    Exclusion reasons are ordered lint codes, voice failures, claim audit,
+    citation mismatch, then missing score. Missing lint/audit entries are invalid input.
     """
     angles = {candidate.angle_id for candidate in candidates.candidates}
     by_score: dict[str, VoiceScore] = {}
@@ -102,6 +104,8 @@ def rank_and_pick(
             reasons.extend(f"voice:{reason}" for reason in score.hard_fail)
         if audits_passed[angle] is not True:
             reasons.append("claim_audit_failed")
+        elif angle in citation_mismatches:
+            reasons.append("citation_mismatch")
         if score is None:
             reasons.append("no_score")
         if reasons:
@@ -124,7 +128,14 @@ def rank_and_pick(
     if failed:
         warnings = tuple(f"{angle}: {', '.join(reasons)}" for angle, reasons in excluded.items())
     elif len(ranked) == 2:
-        warnings = ("only 2 of 3 candidates passed checks",)
+        warnings = (
+            "only 2 of 3 candidates passed checks",
+            *(
+                f"{angle}: citation_mismatch"
+                for angle, reasons in excluded.items()
+                if "citation_mismatch" in reasons
+            ),
+        )
     return RankResult(
         ranked=tuple(ranked),
         recommended=None if failed else ranked[0].angle_id,
