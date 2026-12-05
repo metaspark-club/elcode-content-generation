@@ -67,11 +67,12 @@ def _scope_snapshot(
     def own_items(rows: object, kind: str, id_key: str) -> list[Mapping[str, object]]:
         kept: list[Mapping[str, object]] = []
         for row in records(rows):
-            if row.get("brand_id") == brand_id:
+            row_brand = row.get("brand_id")
+            if row_brand is not None and row_brand == brand_id:
                 kept.append(row)
                 continue
-            item_id = row[id_key]
             if log_drops:
+                item_id = row.get(id_key)
                 logger.warning(
                     "Dropped cross-brand snapshot %s %s",
                     kind,
@@ -79,11 +80,16 @@ def _scope_snapshot(
                     extra={**log_context, "item_kind": kind, "item_id": item_id},
                 )
             if kind in foreign_assets:
-                foreign_assets[kind].add(item_id)
+                foreign_assets[kind].add(row[id_key])
         return kept
 
     scoped = dict(snapshot)
     scoped["fact_ledger"] = own_items(snapshot["fact_ledger"], "fact", "fact_id")
+    scoped["learned_rules"] = [
+        row
+        for row in own_items(snapshot.get("learned_rules"), "learned rule", "rule_id")
+        if row.get("status") == "active"
+    ]
     retrieved = mapping(snapshot["retrieval_candidates"])
     candidates = {
         group: own_items(retrieved[group], group.removesuffix("s"), id_key)

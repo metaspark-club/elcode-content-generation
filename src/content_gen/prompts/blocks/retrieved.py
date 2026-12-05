@@ -76,7 +76,7 @@ def learned_rules(inp: RenderInput, **options: Unpack[RenderOptions]) -> Rendere
     rules = [
         (i, rule)
         for i, rule in rules
-        if rule.get("status", "active") == "active"
+        if rule.get("status") == "active"
         and (variant is None or rule.get("domain") in (None, variant))
     ]
     limit = min(8, options.get("max_learned", 8))
