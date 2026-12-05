@@ -122,10 +122,17 @@ def _recover_after_repair(
     if validator.is_valid(parsed):
         value = cast(dict[str, object], parsed.copy())
         align_claim_spans(value, candidates)
+        missing_rejections: set[str] = set()
         if not audit_errors(
-            value, candidates, detected, aliases, prices, split_failing_atomic=True
+            value,
+            candidates,
+            detected,
+            aliases,
+            prices,
+            split_failing_atomic=True,
+            missing_rejections=missing_rejections,
         ) and validator.is_valid(value):
-            return value, frozenset()
+            return value, frozenset(missing_rejections)
 
     rows = cast(list[object], parsed["audits"])
     audits: list[object] = []
@@ -242,7 +249,8 @@ async def audit_claims(
                 if span.type == "price"
             ],
         )
-        if angle in rejected
+        # Invalid price audits use an empty placeholder. Recovered omissions have claims.
+        if angle in rejected and not by_angle[angle]["claims"]
         else final_audit(by_angle[angle], c, detected[angle], public, statements)
         for angle, c in candidates.items()
     )
