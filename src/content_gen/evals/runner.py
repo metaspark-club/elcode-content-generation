@@ -19,6 +19,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from content_gen.config import Settings
+from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.evals.scorers import (
     CaseResult,
     FinalBackgroundReview,
@@ -74,6 +75,7 @@ class LiveConfig:
     image_worker: ImageWorkerConfig | None = None
     objects_dir: Path | None = None
     parity: bool = False
+    operation_timeout_s: float | None = None
 
 
 def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink) -> FastAPI:
@@ -92,7 +94,15 @@ def _live_app(settings: Settings, live: LiveConfig, sink: InMemoryProvenanceSink
         wrap_vision=live.wrap_vision,
     )
     app = create_app(
-        settings, store=InMemoryOperationStore(), pipelines=wiring.pipelines, provenance_sink=sink
+        settings,
+        store=InMemoryOperationStore(),
+        pipelines=wiring.pipelines,
+        provenance_sink=sink,
+        operation_timeouts=(
+            dict.fromkeys(CONTENT_OPERATIONS, live.operation_timeout_s)
+            if live.operation_timeout_s is not None
+            else None
+        ),
     )
     original_lifespan = app.router.lifespan_context
 
