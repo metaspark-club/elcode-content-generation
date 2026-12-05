@@ -64,6 +64,8 @@ def claim(span: str, kind: str, verdict: str, fact: str | None = None) -> dict[s
         ("A task leaves one pair of hands", []),
         ("That one step makes a difference", []),
         ("Choose one of the options", []),
+        ("Fit your own process", []),
+        ("You own the code", [("own", "ownership")]),
         ("In one week", [("one", "number")]),
         ("One hour", [("One", "number")]),
         ("In one hour", [("In one hour", "time")]),

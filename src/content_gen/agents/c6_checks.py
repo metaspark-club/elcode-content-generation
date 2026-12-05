@@ -50,7 +50,7 @@ _KEYWORDS = re.compile(
     r"(?P<comparison>(?<!\w)#1\b|\b(?:(?!(?:rather|other)\b)\w+er\s+than|"
     r"(?:more|less|fewer)(?:\s+[\w-]+)*?\s+than|"
     r"better|faster|cheaper|best|first|only|leading|largest|fastest|cheapest|number\s+one|\w+est)\b)"
-    r"|(?P<ownership>\b(?:owns?|ownership|yours\s+to\s+keep)\b)|(?P<offer>\bfree\b)"
+    r"|(?P<ownership>\b(?:(?<!\bmy\s)(?<!\bour\s)(?<!\byour\s)(?<!\bits\s)(?<!\bhis\s)(?<!\bher\s)(?<!\btheir\s)owns?|ownership|yours\s+to\s+keep)\b)|(?P<offer>\bfree\b)"
     r"|(?P<guarantee>\b(?:guarantee[ds]?|promise[sd]?|lifetime|unlimited|never|always)\b)"
     r"|(?P<other>\b(?:award-winning|certified|accredited|trusted\s+by|as\s+seen\s+in|"
     r"partnered\s+with|official)\b)",
