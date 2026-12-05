@@ -335,7 +335,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.1.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.3.0" if original is None else "caption.claim_auditor@1.2.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims
