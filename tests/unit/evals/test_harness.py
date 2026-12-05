@@ -18,7 +18,13 @@ from content_gen.adapters.fakes.llm import Reply
 from content_gen.evals.cli import main
 from content_gen.evals.report import Report, write_report
 from content_gen.evals.runner import CaseRun, LiveConfig, run_set
-from content_gen.evals.scorers import CaseResult, ScoreRow, score, warnings_include
+from content_gen.evals.scorers import (
+    CaseResult,
+    ScoreRow,
+    score,
+    unsupported_ready,
+    warnings_include,
+)
 from content_gen.evals.sets import ROOT, EvalCase, EvalSet, load_set
 from content_gen.ports.registry import ModelRegistry
 from tests.e2e.caption_scripts import TOO_FEW, caption_script
@@ -127,6 +133,44 @@ def test_warnings_include(warning: str, passed: bool) -> None:
     row = warnings_include(case, result)
     assert row is not None
     assert row.passed is passed
+
+
+@pytest.mark.parametrize(
+    ("verdict", "audit_fact", "used_fact", "passed"),
+    [
+        ("belief_ok", None, None, True),
+        ("unsupported", None, None, False),
+        ("partial", None, None, False),
+        ("supported", "outside_ledger", None, False),
+        ("belief_ok", None, "outside_ledger", False),
+    ],
+)
+def test_unsupported_ready(
+    verdict: str, audit_fact: str | None, used_fact: str | None, passed: bool
+) -> None:
+    """#87/#91: passing audits may contain beliefs, but failing claims and foreign IDs leak."""
+    case = next(case for case in load_set(SMOKE).cases if case.id == "generate_captions_happy_path")
+    result = CaseResult(
+        "succeeded",
+        {
+            "output": {
+                "candidates": [
+                    {"angle_id": "A1", "claims_used": [{"fact_id": used_fact}] if used_fact else []}
+                ],
+                "audits": [
+                    {
+                        "candidate": "A1",
+                        "pass": True,
+                        "claims": [{"verdict": verdict, "fact_id": audit_fact}],
+                    }
+                ],
+            }
+        },
+        0.0,
+    )
+    assert unsupported_ready(case, result) == ScoreRow(
+        "unsupported_ready", float(not passed), passed
+    )
 
 
 def test_live_report_counts_observable_lint_codes(tmp_path: Path) -> None:

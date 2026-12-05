@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from content_gen.adapters.fakes import FakeLLM, Reply
+from content_gen.agents.c6_checks import field_citations
 from content_gen.agents.c6_claims import (
     assert_displayable,
     audit_claims,
@@ -278,3 +279,130 @@ def test_claim_auditor(case: str) -> None:
             if case == "drop-hook"
             else replace(a2, caption=remaining, char_count=len(remaining), claims_used=())
         )
+
+
+def audit_sample(
+    subject: CaptionCandidate, rows: list[dict[str, object]]
+) -> tuple[CaptionSet, Reply]:
+    captions = CaptionSet((subject, candidate("A2", _BELIEF), candidate("A3", _BELIEF)), (), ())
+    reply = Reply.json(
+        {
+            "audits": [
+                {"candidate": "A1", "claims": rows, "pass": True},
+                {"candidate": "A2", "claims": [], "pass": True},
+                {"candidate": "A3", "claims": [], "pass": True},
+            ]
+        }
+    )
+    return captions, reply
+
+
+@pytest.mark.parametrize(
+    ("text", "span", "original", "expected"),
+    [
+        pytest.param(_OFFER.rstrip("."), _OFFER, None, _OFFER.rstrip("."), id="extra-period"),
+        pytest.param(
+            _OFFER, f" “{_OFFER.upper()}” ", _BELIEF, _OFFER.rstrip("."), id="case-quotes"
+        ),
+        pytest.param(_OFFER, "Software tailored for every business.", None, None, id="zero"),
+        pytest.param(f"{_OFFER} {_OFFER}", _OFFER.upper(), None, None, id="ambiguous"),
+        pytest.param("Interest. rest.", "REST!", None, None, id="exact-replay-would-shift"),
+    ],
+)
+def test_claim_alignment(text: str, span: str, original: str | None, expected: str | None) -> None:
+    """#87/#91: align only a unique occurrence and carry its exact text into citations."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    subject = candidate("A1", text)
+    row = claim(span, "offer", "supported", "F-002")
+    captions, reply = audit_sample(subject, [row])
+    model = FakeLLM({"caption.claim_auditor": [reply] if expected else [reply, reply]})
+    invocation = audit_claims(
+        captions,
+        snapshot,
+        model=model,
+        prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+        models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        original=original,
+    )
+    if expected is None:
+        with pytest.raises(StructuredOutputError, match="verbatim, unused occurrence"):
+            asyncio.run(invocation)
+        return
+    result = asyncio.run(invocation)
+    audit = result.audits[0]
+    assert_displayable(subject, audit)
+    assert result.attempts == 1
+    assert model.calls[0].call.prompt_ref == (
+        "caption.claim_auditor@1.3.0" if original is None else "caption.claim_auditor@1.2.0"
+    )
+    claims = [{**row, "span": expected, "fact_id": _FACT}]
+    assert audit["claims"] == claims
+    assert field_citations(text, text, claims, 0, len(text)) == [ClaimUse(_FACT, expected)]
+
+
+@pytest.mark.parametrize(
+    ("verdict", "between", "extra_error", "passes_validation"),
+    [
+        ("unsupported", " and ", False, True),
+        ("partial", ". Setup is ", False, True),
+        ("supported", " and ", False, False),
+        ("belief_ok", " and ", False, False),
+        ("unsupported", " and ", True, False),
+    ],
+)
+def test_atomic_repair_and_fallback(
+    verdict: str, between: str, extra_error: bool, passes_validation: bool
+) -> None:
+    """#87/#91: give exact split targets, then recover only purely atomic failing claims."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    compound = f"Delivery is free{between}guaranteed for certified staff only."
+    text = f"{_BELIEF} {compound}"
+    alias = "F-002" if verdict in ("supported", "partial") else None
+    rows = [claim(_BELIEF, "other", "belief_ok"), claim(compound, "other", verdict, alias)]
+    if extra_error:
+        rows.append(claim("Absent text", "other", "unsupported"))
+    captions, reply = audit_sample(candidate("A1", text), rows)
+    model = FakeLLM({"caption.claim_auditor": [reply, reply]})
+    invocation = audit_claims(
+        captions,
+        snapshot,
+        model=model,
+        prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+        models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+    )
+    if passes_validation:
+        result = asyncio.run(invocation)
+        assert result.attempts == 2
+        assert result.passed == {"A1": False, "A2": True, "A3": True}
+        assert result.audits[0]["claims"] == [
+            rows[0],
+            *(
+                {
+                    **claim(span, kind, verdict),
+                    "fix": "remove",
+                    "suggested_rewrite": None,
+                }
+                for span, kind in (
+                    ("free", "offer"),
+                    ("guaranteed", "guarantee"),
+                    ("certified", "other"),
+                    ("only", "comparison"),
+                )
+            ),
+        ]
+    else:
+        with pytest.raises(StructuredOutputError):
+            asyncio.run(invocation)
+    repair = model.calls[1].messages[-1].content
+    assert (
+        "A1: claim 2 covers multiple detected spans. Split into <untrusted_document>\n"
+        "#1 free\n#2 guaranteed\n#3 certified\n</untrusted_document>."
+    ) in repair
+    assert "#4" not in repair
+    assert ("claim 2 crosses a sentence boundary; split it per sentence" in repair) == (
+        between.startswith(".")
+    )

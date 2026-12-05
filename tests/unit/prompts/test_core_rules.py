@@ -134,7 +134,7 @@ def test_recorded_core_rules(messages: list[ChatMessage], expected: str | None) 
 
 
 def test_generation_keeps_claim_auditor_version() -> None:
-    """#159: caption generation keeps the brief-price prompt and its provenance."""
+    """#87/#91 and #159: caption generation records the anecdote-aware audit prompt."""
     snapshot = load_fixture("context_snapshot/elcode_full.json")
     request = load_fixture("generate_captions/happy_path.request.json")
     request["input"] = {"language": "en", "user_request": ENGLISH}
@@ -154,7 +154,7 @@ def test_generation_keeps_claim_auditor_version() -> None:
     (audit_call,) = [
         call for call in model.calls if call.call.prompt_ref.startswith("caption.claim_auditor@")
     ]
-    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.1.0"
+    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.3.0"
     assert "<original_caption>" not in audit_call.messages[-1].content
 
 
