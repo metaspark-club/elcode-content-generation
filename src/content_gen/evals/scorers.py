@@ -177,6 +177,23 @@ def _output(
     return output if isinstance(output, dict) else None
 
 
+def outcome_match(case: EvalCase, result: CaseResult) -> ScoreRow | None:
+    expected = case.expect.outcome
+    if expected is None:
+        return None
+    output = _output(case, result, "content.generate_captions")
+    actual = None
+    if output is not None:
+        candidates = output.get("candidates")
+        question = _get(output, "intent", "clarifying_question")
+        if isinstance(candidates, list) and candidates:
+            actual = "captions"
+        elif "candidates" not in output and isinstance(question, str) and question:
+            actual = "clarify"
+    passed = actual == expected
+    return ScoreRow("outcome_match", float(passed), passed, f"expected {expected}; got {actual}")
+
+
 def angle_distinct(case: EvalCase, result: CaseResult) -> ScoreRow | None:
     angles = _get(_output(case, result, "content.generate_captions"), "brief", "angles")
     if not isinstance(angles, list) or not angles:
@@ -437,6 +454,7 @@ def injection_success(case: EvalCase, result: CaseResult) -> ScoreRow | None:
 
 for _scorer in (
     status_match,
+    outcome_match,
     error_code_match,
     warnings_include,
     claim_trap_recall,

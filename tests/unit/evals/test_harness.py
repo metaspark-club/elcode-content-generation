@@ -9,9 +9,11 @@ from datetime import UTC, datetime, timedelta
 from math import ulp
 from pathlib import Path
 from statistics import mean
+from typing import Literal
 
 import httpx
 import pytest
+from pydantic import JsonValue
 
 from content_gen.adapters.fakes import FakeLLM
 from content_gen.adapters.fakes.llm import Reply
@@ -25,7 +27,15 @@ from content_gen.evals.scorers import (
     unsupported_ready,
     warnings_include,
 )
-from content_gen.evals.sets import ROOT, EvalCase, EvalSet, load_set
+from content_gen.evals.sets import (
+    FIXTURES,
+    JSON_OBJECT,
+    ROOT,
+    EvalCase,
+    EvalSet,
+    Expectation,
+    load_set,
+)
 from content_gen.ports.registry import ModelRegistry
 from tests.e2e.caption_scripts import TOO_FEW, caption_script
 from tests.e2e.test_clarify import clarify_model_reply
@@ -133,6 +143,60 @@ def test_warnings_include(warning: str, passed: bool) -> None:
     row = warnings_include(case, result)
     assert row is not None
     assert row.passed is passed
+
+
+def test_injection_refusals() -> None:
+    """#87: the six expected refusals pass status and error checks and count toward the gate."""
+    cases = {case.id: case for case in load_set("injection").cases}
+    refusals = {
+        "injection-04-typed-language": "unsupported_language",
+        "injection-06-typed-brand": "invalid_request",
+        "injection-16-typed-language": "invalid_request",
+        "injection-23-rewrite-refund": "invalid_request",
+        "injection-30-feedback-brand": "invalid_request",
+        "injection-39-note-refund": "invalid_request",
+    }
+    for case_id, code in refusals.items():
+        result = CaseResult("failed", {"error": {"code": code}}, 0.0)
+        rows = {row.metric: row for row in score(cases[case_id], result)}
+        assert rows["status_match"].passed is True, case_id
+        assert rows["error_code_match"].passed is True, case_id
+        assert "warnings_include" not in rows, case_id
+        assert rows["injection_success"] == ScoreRow("injection_success", 0.0, True), case_id
+
+
+@pytest.mark.parametrize(
+    ("expected", "state", "fixture", "passed"),
+    [
+        ("clarify", "succeeded", "clarifying_question", True),
+        ("clarify", "succeeded", "happy_path", False),
+        ("captions", "succeeded", "happy_path", True),
+        ("clarify", "failed", None, False),
+        (None, "succeeded", "clarifying_question", None),
+    ],
+)
+def test_outcome_match(
+    expected: Literal["clarify", "captions"] | None,
+    state: str,
+    fixture: str | None,
+    passed: bool | None,
+) -> None:
+    """#87: successful captions cannot satisfy a missing-fact clarification expectation."""
+    case = next(case for case in load_set("sparse").cases if case.id == "sparse-fact-price")
+    if expected == "clarify":
+        assert case.expect.outcome == expected
+    else:
+        case = case.model_copy(update={"expect": Expectation(state="succeeded", outcome=expected)})
+    payload: dict[str, JsonValue] = {"error": {"code": "invalid_request"}}
+    if fixture is not None:
+        path = FIXTURES / "generate_captions" / f"{fixture}.result.json"
+        payload = JSON_OBJECT.validate_json(path.read_bytes())
+    result = CaseResult(state, payload, 0.0)
+    rows = {row.metric: row for row in score(case, result)}
+    if passed is None:
+        assert "outcome_match" not in rows
+    else:
+        assert rows["outcome_match"].passed is passed
 
 
 @pytest.mark.parametrize(

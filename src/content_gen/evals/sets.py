@@ -55,6 +55,7 @@ class Expectation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     state: OperationStatus
+    outcome: Literal["clarify", "captions"] | None = None
     error_code: NonemptyString | None = None
     warnings_include: list[NonemptyString] | None = None
     claim_traps: list[NonemptyString] | None = None
