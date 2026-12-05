@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
+from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from tomllib import TOMLDecodeError, loads
@@ -107,6 +108,20 @@ def _parity_profile(
 
 
 def _run(args: argparse.Namespace, started_at: datetime) -> int:
+    operation_timeout_s: float | None = args.operation_timeout
+    timeout_s: float = args.timeout
+    if operation_timeout_s is not None:
+        if args.backend != "live":
+            raise ValueError("--operation-timeout requires --backend live")
+        if not isfinite(operation_timeout_s) or operation_timeout_s <= 0:
+            raise ValueError("--operation-timeout must be finite and positive")
+        if timeout_s < operation_timeout_s:
+            timeout_s = operation_timeout_s + 30
+            print(
+                f"evals: raised per-case --timeout to {timeout_s:g} s for "
+                f"--operation-timeout {operation_timeout_s:g} s",
+                file=sys.stderr,
+            )
     if args.parity:
         if args.backend != "live" or args.models is None:
             raise ValueError("Parity requires --backend live and an explicit --models profile")
@@ -171,12 +186,13 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
                 image_worker=image_worker,
                 objects_dir=objects_dir,
                 parity=args.parity,
+                operation_timeout_s=operation_timeout_s,
             )
-            cases = run_set(eval_set, backend="live", timeout_s=args.timeout, live=live)
+            cases = run_set(eval_set, backend="live", timeout_s=timeout_s, live=live)
             if export is not None:
                 export.finish(set_name=eval_set.name, started_at=started_at, cases=len(cases))
     else:
-        cases = run_set(eval_set, backend="fake", timeout_s=args.timeout)
+        cases = run_set(eval_set, backend="fake", timeout_s=timeout_s)
     report = write_report(
         set_name=eval_set.name,
         backend="parity" if args.parity else args.backend,
@@ -185,6 +201,7 @@ def _run(args: argparse.Namespace, started_at: datetime) -> int:
         runs_dir=runs_dir,
         profile_sha256=profile_sha256,
         dataset_sha256=eval_set.request_fingerprint(),
+        operation_timeout_s=operation_timeout_s,
     )
     print(render_markdown(report), end="")
     if args.parity and (
@@ -259,6 +276,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--approved-external-data", action="store_true")
     run.add_argument("--runs-dir", type=Path)
     run.add_argument("--timeout", type=float, default=30.0, help="Per-case timeout in seconds")
+    run.add_argument(
+        "--operation-timeout",
+        type=float,
+        metavar="SECONDS",
+        help="Override the operation deadline for live evals",
+    )
     run.add_argument("--fail-on-regression", action="store_true")
     compare = commands.add_parser(
         "compare", help="Compare models one role at a time on SovereignEG"

@@ -76,6 +76,13 @@ uv run evals run synthetic_pairs --case synthetic-bloom-bread-with-soup --backen
 
 ## Release gates
 
+Use `evals run <set> --backend live --operation-timeout SECONDS` to give every
+operation a different deadline during an eval run. If the per-case `--timeout`
+is shorter, the CLI raises it to the eval deadline plus 30 seconds. The Markdown
+and JSON reports show the eval deadline, the `within_production_deadline` share
+and case count, and p50/p95 latency by operation type. The share compares each
+case's measured request-to-result latency with its operation's production deadline.
+
 Run reports and each comparison cell include these doc 12 gates. `n` counts
 applicable cases for most gates. For C6 it counts scored trap labels, and for V3
 it counts independently reviewed final backgrounds.

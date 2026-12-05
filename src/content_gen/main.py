@@ -32,7 +32,13 @@ from content_gen.logging import configure_logging
 from content_gen.operations.executor import Executor, ExecutorFactory
 from content_gen.operations.models import OperationRecord, TerminalOutcome
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceSink
-from content_gen.operations.runner import OperationRunner, Pipeline, RunnerConfig, StageContext
+from content_gen.operations.runner import (
+    DEFAULT_TIMEOUTS,
+    OperationRunner,
+    Pipeline,
+    RunnerConfig,
+    StageContext,
+)
 from content_gen.operations.store import InMemoryOperationStore, OperationStore
 from content_gen.operations.stubs import run_stub
 from content_gen.persistence import PostgresOperationStore, upgrade_database
@@ -94,6 +100,7 @@ def create_app(
     executor_factory: ExecutorFactory | None = None,
     pipelines: Mapping[str, Pipeline] | None = None,
     provenance_sink: ProvenanceSink | None = None,
+    operation_timeouts: Mapping[str, float] | None = None,
 ) -> FastAPI:
     configure_logging()
     settings = settings if settings is not None else get_settings()
@@ -190,7 +197,12 @@ def create_app(
                 operation_runner = OperationRunner(
                     operation_store,
                     runner_pipelines,
-                    RunnerConfig(workers=settings.runner_workers),
+                    RunnerConfig(
+                        workers=settings.runner_workers,
+                        timeouts=DEFAULT_TIMEOUTS
+                        if operation_timeouts is None
+                        else operation_timeouts,
+                    ),
                     provenance_sink=sink,
                 )
                 runner = operation_runner

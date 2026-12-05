@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median, quantiles
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -16,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from content_gen.evals.gates import GATES, GateResult, compute_gates
 from content_gen.evals.runner import CaseRun
 from content_gen.evals.sets import JSON_OBJECT
+from content_gen.operations.runner import DEFAULT_TIMEOUTS
 
 if TYPE_CHECKING:
     from content_gen.evals.compare import Comparison, ScoredCell
@@ -27,6 +29,17 @@ class Aggregate(BaseModel):
     count: int
     mean: float
     pass_rate: float | None
+
+
+class DeadlineShare(BaseModel):
+    value: float | None
+    n: int
+
+
+class OperationLatency(BaseModel):
+    p50_ms: float
+    p95_ms: float
+    n: int
 
 
 class MetricDelta(BaseModel):
@@ -57,6 +70,13 @@ class Report(BaseModel):
     unmeasured_gates: dict[str, str] = Field(default_factory=dict)
     profile_sha256: str | None = None
     dataset_sha256: str | None = None
+    operation_timeout_s: float | None = Field(default=None, exclude_if=lambda value: value is None)
+    within_production_deadline: DeadlineShare | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    latency_by_operation: dict[str, OperationLatency] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
@@ -71,6 +91,31 @@ def aggregate_scores(cases: list[CaseRun]) -> dict[str, Aggregate]:
             pass_rate=mean(passes) if passes else None,
         )
     return aggregates
+
+
+def _deadline_metrics(cases: list[CaseRun]) -> tuple[DeadlineShare, dict[str, OperationLatency]]:
+    latencies: dict[str, list[float]] = defaultdict(list)
+    for case in cases:
+        latency = next((row.value for row in case.metrics if row.metric == "latency_ms"), None)
+        if latency is not None:
+            latencies[case.operation_type].append(latency)
+
+    n = sum(map(len, latencies.values()))
+    within = sum(
+        latency <= DEFAULT_TIMEOUTS[operation] * 1000
+        for operation, samples in latencies.items()
+        for latency in samples
+    )
+    return DeadlineShare(value=within / n if n else None, n=n), {
+        operation: OperationLatency(
+            p50_ms=median(samples),
+            p95_ms=quantiles(samples, n=100, method="inclusive")[94]
+            if len(samples) > 1
+            else samples[0],
+            n=len(samples),
+        )
+        for operation, samples in latencies.items()
+    }
 
 
 def _difference(current: Report, previous: Report) -> Diff:
@@ -157,6 +202,25 @@ def render_markdown(report: Report) -> str:
             f"{_number(aggregate.pass_rate)} | {_number(delta.mean_delta if delta else None)} | "
             f"{_number(delta.pass_rate_delta if delta else None)} |"
         )
+    if report.operation_timeout_s is not None:
+        lines.extend(
+            ["", "### Operation deadlines", "", f"Eval deadline {report.operation_timeout_s:g} s."]
+        )
+        sla = report.within_production_deadline
+        if sla is not None:
+            lines.extend(["", f"`within_production_deadline` {_rate(sla.value)} (n={sla.n})."])
+        lines.extend(
+            [
+                "",
+                "| Operation type | p50 (ms) | p95 (ms) | n |",
+                "| --- | ---: | ---: | ---: |",
+            ]
+        )
+        for operation, latency in sorted((report.latency_by_operation or {}).items()):
+            lines.append(
+                f"| {_cell(operation)} | {latency.p50_ms:.2f} | "
+                f"{latency.p95_ms:.2f} | {latency.n} |"
+            )
     lines.extend(
         [
             "",
@@ -237,6 +301,7 @@ def write_report(
     runs_dir: Path,
     profile_sha256: str | None = None,
     dataset_sha256: str | None = None,
+    operation_timeout_s: float | None = None,
 ) -> Report:
     """All artifacts stay under runs_dir, including when existing directories are symlinks."""
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", set_name) is None:
@@ -262,6 +327,7 @@ def write_report(
         ),
         None,
     )
+    sla, latencies = _deadline_metrics(cases) if operation_timeout_s is not None else (None, None)
     report = Report(
         set=set_name,
         backend=backend,
@@ -273,6 +339,9 @@ def write_report(
         unmeasured_gates={gate: "not measured" for gate in UNMEASURED_GATES},
         profile_sha256=profile_sha256,
         dataset_sha256=dataset_sha256,
+        operation_timeout_s=operation_timeout_s,
+        within_production_deadline=sla,
+        latency_by_operation=latencies,
     )
     if previous is not None:
         report.diff = _difference(report, previous)

@@ -5,15 +5,22 @@ import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from math import ulp
 from pathlib import Path
 from statistics import mean
 
+import httpx
 import pytest
 
+from content_gen.adapters.fakes import FakeLLM
+from content_gen.adapters.fakes.llm import Reply
 from content_gen.evals.cli import main
 from content_gen.evals.report import Report, write_report
-from content_gen.evals.scorers import CaseResult, score
-from content_gen.evals.sets import EvalCase, load_set
+from content_gen.evals.runner import CaseRun, LiveConfig, run_set
+from content_gen.evals.scorers import CaseResult, ScoreRow, score
+from content_gen.evals.sets import ROOT, EvalCase, EvalSet, load_set
+from content_gen.ports.registry import ModelRegistry
+from tests.e2e.test_clarify import clarify_model_reply
 
 SMOKE = Path(__file__).resolve().parents[3] / "evals" / "sets" / "smoke.jsonl"
 
@@ -72,6 +79,88 @@ def test_smoke(tmp_path: Path) -> None:
     markdown = (report_dir / "report.md").read_text("utf-8")
     assert markdown.strip() in completed.stdout
     assert (report_dir / "report.json").is_file()
+    assert "within_production_deadline" not in json.loads(latest_report(runs_dir).read_bytes())
+
+
+def test_live_operation_timeout_reaches_runner(tmp_path: Path) -> None:
+    """#87: the live eval deadline controls the operation independently of polling."""
+    case = next(case for case in load_set(SMOKE).cases if case.id == "clarify_happy_path")
+    dataset = EvalSet("smoke", [case])
+    registry = ModelRegistry.from_toml(ROOT / "config" / "models.sovereign.toml")
+
+    def reject_network(request: httpx.Request) -> httpx.Response:
+        pytest.fail(f"Unexpected request to {request.url.path}")
+
+    # The smallest positive timeout expires on the current clock tick, even on Windows.
+    for deadline, expected in ((ulp(0.0), "failed"), (30.0, "succeeded")):
+        config = LiveConfig(
+            registry,
+            {"SOVEREIGN_API_KEY": "offline-test-key"},
+            tmp_path,
+            transport=httpx.MockTransport(reject_network),
+            wrap_model=lambda _: FakeLLM(
+                {"caption.clarifier": [Reply.json(clarify_model_reply())]}
+            ),
+            operation_timeout_s=deadline,
+        )
+        (run,) = run_set(dataset, backend="live", live=config)
+        assert run.status == expected
+        assert (run.failure.code if run.failure else None) == (
+            "timeout" if expected == "failed" else None
+        )
+
+
+def test_production_deadline_summary(tmp_path: Path) -> None:
+    """#87: the SLA uses each operation's default, counts equality, and groups percentiles."""
+    cases = [
+        CaseRun(
+            "at",
+            "content.generate_captions",
+            "succeeded",
+            [ScoreRow("latency_ms", 90_000, None)],
+            True,
+        ),
+        CaseRun(
+            "over",
+            "content.generate_captions",
+            "succeeded",
+            [ScoreRow("latency_ms", 100_000, None)],
+            True,
+        ),
+        CaseRun(
+            "slower-clarify",
+            "content.clarify",
+            "failed",
+            [ScoreRow("latency_ms", 90_000, None)],
+            False,
+        ),
+    ]
+    write_report(
+        set_name="smoke",
+        backend="live",
+        started_at=datetime(2026, 12, 1, tzinfo=UTC),
+        cases=cases,
+        runs_dir=tmp_path,
+        operation_timeout_s=180,
+    )
+    path = latest_report(tmp_path)
+    report = json.loads(path.read_bytes())
+    assert report["operation_timeout_s"] == 180
+    assert report["within_production_deadline"] == {"value": pytest.approx(1 / 3), "n": 3}
+    assert report["latency_by_operation"] == {
+        "content.generate_captions": {"p50_ms": 95_000, "p95_ms": 99_500, "n": 2},
+        "content.clarify": {"p50_ms": 90_000, "p95_ms": 90_000, "n": 1},
+    }
+    markdown = path.with_name("report.md").read_text("utf-8")
+    assert "Eval deadline 180 s." in markdown
+    assert "`within_production_deadline` 33.3% (n=3)" in markdown
+    assert "| content.generate_captions | 95000.00 | 99500.00 | 2 |" in markdown
+
+
+def test_operation_timeout_rejects_fake_backend(capsys: pytest.CaptureFixture[str]) -> None:
+    """#87: the eval deadline override is available only with the live backend."""
+    assert main(["run", "smoke", "--backend", "fake", "--operation-timeout", "180"]) == 2
+    assert "--operation-timeout requires --backend live" in capsys.readouterr().err
 
 
 def test_regression(tmp_path: Path) -> None:
