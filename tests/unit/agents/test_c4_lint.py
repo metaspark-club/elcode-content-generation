@@ -198,7 +198,8 @@ def mutate(candidate: CaptionCandidate, row: str) -> CaptionCandidate:
         ("glossary", ("brand_spelling",), ()),
         ("topic", ("banned_topic",), ()),
         ("french", ("not_english",), ()),
-        ("hook", ("hook_cta",), ()),
+        # #91: a model hook that differs from the opening is derived from it, not flagged.
+        ("hook", (), ()),
         ("cta", ("hook_cta",), ()),
         ("duplicate", ("near_duplicate",), ()),
         ("opening", (), ("repeated_opening",)),
@@ -335,28 +336,24 @@ def test_c4_table(row: str, hard: tuple[str, ...], soft: tuple[str, ...]) -> Non
 
 
 @pytest.mark.parametrize(
-    ("hook", "aligned"),
+    "hook",
     [
-        ("Where does your tool stop fitting the work? 🚀", True),
-        ("Where does your tool stop fitting the work? #Tools #Work", True),
-        ("  WHERE does\tyour tool stop fitting the work?  ", True),
-        ("“Where does your tool stop fitting the work!”", True),
-        ("Where does your tool", True),
-        ("stop fitting the work?", True),
-        ("A different opening.", False),
-        ("Where does your tool stop fit", False),
-        ("your tool stop", False),
-        ("🚀 #Tools", False),
+        "Where does your tool stop fitting the work? 🚀",
+        "Where does your tool stop fitting the work? #Tools #Work",
+        "  WHERE does	your tool stop fitting the work?  ",
+        "Where does your tool",
+        "A different opening.",
+        "🚀 #Tools",
     ],
 )
-def test_hook_normalization(hook: str, aligned: bool) -> None:
-    """#91: C4 fixes opening metadata without editing the copy or accepting unrelated hooks."""
+def test_hook_derived_from_opening(hook: str) -> None:
+    """#91: the hook is the caption's first sentence; C4 derives it and never edits the copy."""
     candidates, ctx = base()
     first = candidates.candidates[0]
     result = check_candidate(replace(first, hook=hook), ctx)
-    assert result.fixed.hook == (first.hook if aligned else hook)
+    assert result.fixed.hook == first.hook
     assert result.fixed.caption == first.caption
-    assert tuple(issue.code for issue in result.hard) == (() if aligned else ("hook_cta",))
+    assert "hook_cta" not in tuple(issue.code for issue in result.hard)
 
 
 def test_revision_instructions() -> None:

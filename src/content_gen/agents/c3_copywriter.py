@@ -9,7 +9,12 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
-from content_gen.agents.c3_checks import caption_errors, map_captions, safe_caption_error
+from content_gen.agents.c3_checks import (
+    caption_errors,
+    drop_invalid_citations,
+    map_captions,
+    safe_caption_error,
+)
 from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.caption_types import CaptionCandidate, CaptionSet
 from content_gen.contracts.boundary import ContractViolation, validate_payload
@@ -299,6 +304,7 @@ async def write_captions(
             validate_payload(f"schemas/{version.output_schema}", value)
         except ContractViolation as exc:
             return [f"{path}: {message}" for path, message in exc.errors]
+        drop_invalid_citations(value, allowed)
         return caption_errors(value, allowed, ctas, no_cta=plan.cta_id is None, only_angle=angle)
 
     async def generate(

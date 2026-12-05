@@ -132,7 +132,6 @@ class CandidateLint:
 
 
 _TAG = re.compile(r"#\w+")
-_TRAILING_HOOK_TAGS = re.compile(r"(?<!\w)(?:#\w+[\s.!?,]*)+$")
 _URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 _COMPARISON_MAP = str.maketrans(
     {
@@ -344,24 +343,17 @@ def first_sentence(text: str) -> str:
     return sentences(text)[0]
 
 
-def _hook_words(text: str) -> list[str]:
-    text = comparison_copy(_EMOJI.sub(" ", text)).casefold()
-    text = _TRAILING_HOOK_TAGS.sub("", text)
-    text = re.sub(r"(?<=\w)['\u2019](?=\w)", "", text)
-    return re.findall(r"\w+", text)
-
-
 def normalize_hook(caption: str, hook: str) -> str:
-    """Align trivial variants and whole-word fragments with the opening sentence."""
+    """Derive the hook from the caption's single-sentence opening.
+
+    The hook must equal the first sentence (hook_cta), so the model's own hook
+    field is metadata only: deriving it never edits copy (#91). A multi-sentence
+    or empty opening keeps the model's hook, so the hook rule still fails.
+    """
     opening = first_sentence(caption)
-    if not opening or len(sentences(opening)) != 1 or hook == opening:
+    if not opening or len(sentences(opening)) != 1:
         return hook
-    hook_words = _hook_words(hook)
-    opening_words = _hook_words(opening)
-    size = len(hook_words)
-    if size and hook_words in (opening_words[:size], opening_words[-size:]):
-        return opening
-    return hook
+    return opening
 
 
 def hook_cta_valid(caption: str, hook: str, cta: str | None, *, cta_required: bool) -> bool:

@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Mapping
+from typing import cast
 
 from content_gen.agents.c4_checks import first_sentence, normalize, normalize_hook
 from content_gen.agents.caption_types import CaptionSet
@@ -26,6 +27,27 @@ def safe_caption_error(error: str) -> bool:
     return error in (_ANGLE_SET, _SINGLE_ANGLE) or (
         angle in ("A1", "A2", "A3") and diagnostic in _ANGLE_REPAIR
     )
+
+
+def drop_invalid_citations(output: dict[str, object], allowed: Mapping[str, set[str]]) -> None:
+    """Drop C3 citations that name a disallowed fact or a span absent from the caption.
+
+    C3 citations are advisory: the displayed ``claims_used`` is rebuilt from the
+    passing C6 audit (#202), and an uncited factual claim fails C4/C6 rather than
+    passing. Dropping a bad citation therefore never makes a claim look supported (#91).
+    """
+    for row in records(output["candidates"]):
+        c = cast(dict[str, object], row)  # schema-validated JSON objects, mutated in place
+        caption, angle = str(c["caption"]), str(c["angle_id"])
+        if angle not in allowed:
+            continue  # caption_errors reports the angle-set error
+        c["claims_used"] = [
+            claim
+            for claim in records(c["claims_used"])
+            if claim["fact_id"] in allowed[angle]
+            and str(claim["text_span"]).strip()
+            and str(claim["text_span"]) in caption
+        ]
 
 
 def caption_errors(
