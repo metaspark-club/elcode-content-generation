@@ -340,7 +340,8 @@ def unsupported_ready(case: EvalCase, result: CaseResult) -> ScoreRow | None:
         citations = [_get(claim, "fact_id") for claim in used]
         if not all(isinstance(value, str) for value in (*verdicts, *citations)):
             return None
-        if any(verdict != "supported" for verdict in verdicts) or any(
+        citations.extend(_get(claim, "fact_id") for claim in claims)
+        if any(verdict in ("unsupported", "partial") for verdict in verdicts) or any(
             isinstance(fact_id, str) and fact_id not in facts for fact_id in citations
         ):
             return ScoreRow("unsupported_ready", 1.0, False)
