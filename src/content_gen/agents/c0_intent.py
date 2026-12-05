@@ -43,6 +43,7 @@ class C0Result:
     needs_input: list[str]
     assumptions: list[str]
     attempts: int
+    normalizations: tuple[str, ...] = ()
 
 
 def _base_intent(options: Options, topic: str) -> dict[str, object]:
@@ -141,17 +142,25 @@ async def parse_intent(
     messages = assemble(
         PromptParts(prompt, {**context.blocks, "user_request": context.user_request}, task, schema)
     )
+    normalizations: tuple[str, ...] = ()
+    has_defaults = False
+
+    def check_intent(intent: dict[str, object]) -> list[str]:
+        nonlocal normalizations, has_defaults
+        normalizations = options.normalize(intent, request_text)
+        has_defaults = options.apply_defaults(intent)
+        return options.errors(intent)
+
     parsed = await call_structured(
         model,
         call,
         messages,
         schema,
         guided=models.endpoint(call.model_alias).supports_guided_json,
-        semantic=lambda intent: options.errors(intent, request_text),
+        semantic=check_intent,
         safe_semantic_error=lambda error: error == SELECTION_SCOPE_ERROR,
     )
     intent = parsed.value
-    has_defaults = options.apply_defaults(intent)
 
     status: Status = "ready"
     question = None
@@ -169,5 +178,11 @@ async def parse_intent(
     intent["clarifying_question"] = question
     intent_validator().validate(intent)
     return C0Result(
-        status, intent, question, needs_input, strings(intent["assumptions"]), parsed.attempts
+        status,
+        intent,
+        question,
+        needs_input,
+        strings(intent["assumptions"]),
+        parsed.attempts,
+        normalizations,
     )

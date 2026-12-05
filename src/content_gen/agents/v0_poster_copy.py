@@ -4,7 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
-from content_gen.agents.v0_checks import finalize, poster_word_cap, safe_slot_error, slot_errors
+from content_gen.agents.v0_checks import (
+    drop_optional_slots,
+    finalize,
+    poster_word_cap,
+    safe_slot_error,
+    slot_errors,
+)
 from content_gen.contracts.boundary import validate_payload
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
@@ -16,11 +22,16 @@ from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
 from content_gen.prompts.blocks import RenderInput, Selection
 from content_gen.prompts.registry import PromptRegistry
-from content_gen.prompts.structured import StructuredOutputError, call_structured
+from content_gen.prompts.structured import (
+    StructuredOutputError,
+    ValidationDiagnostic,
+    call_structured,
+)
 from content_gen.prompts.untrusted import detect_instructions, wrap_untrusted
 from content_gen.prompts.views import compile_context
 
 _SCHEMA = V0ModelOutput.model_json_schema()
+_SAFE_SLOT_CODE = "semantic:v0_slot"
 
 
 @dataclass(frozen=True)
@@ -91,6 +102,20 @@ async def plan_poster_copy(
         output_schema=_SCHEMA,
     )
     call = models.resolve_call(prompt)
+    checked_draft: V0ModelOutput | None = None
+
+    def check_slots(value: dict[str, object]) -> list[ValidationDiagnostic]:
+        nonlocal checked_draft
+        checked_draft = V0ModelOutput.model_validate(value)
+        return [
+            ValidationDiagnostic(
+                _SAFE_SLOT_CODE if safe_slot_error(error) else "semantic:v0_slot_local",
+                "$",
+                error,
+            )
+            for error in slot_errors(checked_draft, inp.caption, inp.template, word_cap)
+        ]
+
     try:
         result = await call_structured(
             model,
@@ -98,17 +123,25 @@ async def plan_poster_copy(
             assemble(PromptParts(prompt, context.blocks, task, _SCHEMA)),
             _SCHEMA,
             guided=models.endpoint(call.model_alias).supports_guided_json,
-            semantic=lambda v: slot_errors(
-                V0ModelOutput.model_validate(v), inp.caption, inp.template, word_cap
-            ),
-            safe_semantic_error=safe_slot_error,
+            semantic=check_slots,
+            safe_semantic_codes={_SAFE_SLOT_CODE},
         )
     except StructuredOutputError as exc:
-        raise V0Error("invalid_output", "; ".join(exc.errors)) from exc
+        # A failed schema or hidden-character check on the retry leaves the first draft cached.
+        # Require the retry itself to have reached the slot checks before using that draft.
+        if checked_draft is None or exc.failure_detail[-1] != f"{_SAFE_SLOT_CODE}@$":
+            raise V0Error("invalid_output", "; ".join(exc.errors)) from exc
+        fallback = drop_optional_slots(
+            checked_draft, inp.caption, inp.template, word_cap, exc.errors
+        )
+        if fallback is None:
+            raise V0Error("invalid_output", "; ".join(exc.errors)) from exc
+        draft, attempts = fallback, exc.attempts
+    else:
+        draft, attempts = V0ModelOutput.model_validate(result.value), result.attempts
 
-    draft = V0ModelOutput.model_validate(result.value)
     output = finalize(draft, inp.caption)
     if suspected:
         output["notes"] = draft.notes + " Ignored instructions in the caption."
     validate_payload(VISUAL_RESULT_SCHEMA, output, definition="v0_poster_copy")
-    return V0Result(output, suspected, result.attempts)
+    return V0Result(output, suspected, attempts)

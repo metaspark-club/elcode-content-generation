@@ -126,7 +126,38 @@ class Options:
                 intent[field] = default if default in choices else next(iter(choices), None)
         return intent["platform"] is not None and intent["segment_id"] is not None
 
-    def errors(self, intent: Mapping[str, object], request: str = "") -> list[str]:
+    def normalize(self, intent: dict[str, object], request: str) -> tuple[str, ...]:
+        changes = []
+        campaign = intent.get("campaign_id")
+        if isinstance(campaign, str) and not self._selection_mentioned(
+            "campaign_id", campaign, request
+        ):
+            intent["campaign_id"] = None
+            changes.append("unrequested_campaign")
+
+        ambiguities = []
+        for row in records(intent.get("ambiguities")):
+            field = str(row.get("field")).casefold()
+            if field in ("segment", "audience"):
+                field = "segment_id"
+            value = intent.get(field)
+            if (
+                row.get("importance") == "high"
+                and field in ("platform", "segment_id")
+                and isinstance(value, str)
+                and self._selection_mentioned(field, value, request)
+            ):
+                changes.append(f"explicit_{field}_ambiguity")
+            else:
+                ambiguities.append(row)
+        intent["ambiguities"] = ambiguities
+        return tuple(changes)
+
+    def _selection_mentioned(self, field: str, value: str, request: str) -> bool:
+        label = self.labels.get(field, {}).get(value, "")
+        return any(_mentions(request, name) for name in (value, label) if name)
+
+    def errors(self, intent: Mapping[str, object]) -> list[str]:
         errors: list[str] = []
         for field, allowed in self._scope(intent).items():
             value = intent.get(field)
@@ -136,21 +167,6 @@ class Options:
             unscoped = self.platforms if field == "platform" else self.labels[field]
             if str(value) in unscoped and SELECTION_SCOPE_ERROR not in errors:
                 errors.append(SELECTION_SCOPE_ERROR)
-        for row in records(intent.get("ambiguities")):
-            field = str(row.get("field")).casefold()
-            if field in ("segment", "audience"):
-                field = "segment_id"
-            value = intent.get(field)
-            if row.get("importance") != "high" or not isinstance(value, str):
-                continue
-            if field == "platform":
-                label = value
-            elif field == "segment_id":
-                label = self.labels[field].get(value, "")
-            else:
-                continue
-            if any(_mentions(request, name) for name in (label, value) if name):
-                errors.append(f"High ambiguity conflicts with explicit {field} selection")
         return errors
 
 
