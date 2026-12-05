@@ -185,7 +185,7 @@ async def audit_claims(
     projection: CaptionSet | None = None,
 ) -> C6Result:
     prompt = prompts.resolve(
-        "caption.claim_auditor@1.3.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.4.0" if original is None else "caption.claim_auditor@1.2.0"
     )
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)

@@ -154,7 +154,7 @@ def test_generation_keeps_claim_auditor_version() -> None:
     (audit_call,) = [
         call for call in model.calls if call.call.prompt_ref.startswith("caption.claim_auditor@")
     ]
-    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.3.0"
+    assert audit_call.call.prompt_ref == "caption.claim_auditor@1.4.0"
     assert "<original_caption>" not in audit_call.messages[-1].content
 
 
