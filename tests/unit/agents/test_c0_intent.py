@@ -211,3 +211,61 @@ def test_c0_entry_paths(
         assert (AMOUNT if case == "claim amount" else TRAP)[0]["text"] in item
     else:
         assert result.needs_input == []
+
+
+@pytest.mark.parametrize(
+    ("request_text", "expected"),
+    [
+        (
+            "Write an Instagram caption for weekend hosts explaining Saturday Box counter "
+            "pickup and that Bloom replies with a pickup window.",
+            ("pillar_bloom_p2", "seg_bloom_hosts", "pillar_rescoped"),
+        ),
+        (
+            "Write an Instagram caption for the At the counter pillar.",
+            ("pillar_bloom_p3", "seg_bloom_walkers", "segment_rescoped"),
+        ),
+        ("Write an Instagram caption for seg_bloom_hosts under pillar_bloom_p3.", None),
+        (
+            "Write an Instagram caption about Saturday Box pickup.",
+            (None, "seg_bloom_hosts", "unrequested_pillar"),
+        ),
+    ],
+    ids=["segment-named", "pillar-named", "both-named", "neither-named"],
+)
+def test_c0_pillar_segment_conflict(
+    request_text: str, expected: tuple[str | None, str, str] | None
+) -> None:
+    """#91: keep the named selection and defer an unnamed pillar when neither is named."""
+    snapshot = json.loads((FIXTURES / "context_snapshot/bloom_bakery_full.json").read_bytes())
+    intent = json.loads((FIXTURES / "generate_captions/happy_path.result.json").read_bytes())[
+        "output"
+    ]["intent"]
+    intent.update(
+        pillar_id="pillar_bloom_p3",
+        segment_id="seg_bloom_hosts",
+        objective_id=None,
+        cta_id=None,
+        topic="Saturday Box pickup",
+    )
+    reply = Reply.json(intent)
+    parse = parse_intent(
+        request_text,
+        snapshot,
+        model=FakeLLM({"caption.intent_parser": [reply, reply]}),
+        prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+        models=ModelRegistry.from_toml(ROOT / "config/models.example.toml"),
+    )
+    if expected is None:
+        with pytest.raises(StructuredOutputError, match="must be compatible") as error:
+            asyncio.run(parse)
+        assert error.value.attempts == 2
+        return
+
+    pillar_id, segment_id, normalization = expected
+    result = asyncio.run(parse)
+    assert result.status == "ready"
+    assert result.intent["pillar_id"] == pillar_id
+    assert result.intent["segment_id"] == segment_id
+    assert result.normalizations == (normalization,)
+    assert result.attempts == 1
