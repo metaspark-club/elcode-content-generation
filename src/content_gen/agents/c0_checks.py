@@ -135,6 +135,9 @@ class Options:
             intent["campaign_id"] = None
             changes.append("unrequested_campaign")
 
+        if change := self._normalize_pillar_segment(intent, request):
+            changes.append(change)
+
         ambiguities = []
         for row in records(intent.get("ambiguities")):
             field = str(row.get("field")).casefold()
@@ -152,6 +155,38 @@ class Options:
                 ambiguities.append(row)
         intent["ambiguities"] = ambiguities
         return tuple(changes)
+
+    def _normalize_pillar_segment(self, intent: dict[str, object], request: str) -> str | None:
+        pillar_id = intent.get("pillar_id")
+        segment_id = intent.get("segment_id")
+        if not isinstance(pillar_id, str) or not isinstance(segment_id, str):
+            return None
+        audiences = self.pillars.get(pillar_id, {}).get("audiences")
+        if (
+            audiences is None
+            or segment_id not in self.labels["segment_id"]
+            or segment_id in strings(audiences)
+        ):
+            return None
+
+        segment_named = self._selection_mentioned("segment_id", segment_id, request)
+        if self._selection_mentioned("pillar_id", pillar_id, request):
+            if segment_named:
+                return None
+            intent["segment_id"] = None
+            return "segment_rescoped"
+
+        if segment_named:
+            compatible_pillars = [
+                candidate
+                for candidate in self._scope(intent)["pillar_id"]
+                if segment_id in strings(self.pillars[candidate].get("audiences"))
+            ]
+            if len(compatible_pillars) == 1:
+                intent["pillar_id"] = compatible_pillars[0]
+                return "pillar_rescoped"
+        intent["pillar_id"] = None
+        return "unrequested_pillar"
 
     def _selection_mentioned(self, field: str, value: str, request: str) -> bool:
         label = self.labels.get(field, {}).get(value, "")
