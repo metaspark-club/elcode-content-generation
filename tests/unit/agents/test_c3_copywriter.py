@@ -209,6 +209,10 @@ def test_write_captions(
         return
     result = asyncio.run(call)
     assert result.attempts == attempts
+    if case in ("valid", "regenerate", "oversized-revision"):
+        # #91: fresh and regenerated copy use the new prompt, while draft repairs use v1.2.0.
+        expected_version = "1.2.0" if case == "oversized-revision" else "1.6.0"
+        assert model.calls[0].call.prompt_ref == f"caption.copywriter@{expected_version}"
     if case == "span":
         repair = model.calls[1].messages[-1].content
         assert "A1: cite an allowed F alias and a nonempty verbatim span." in repair

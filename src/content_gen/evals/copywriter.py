@@ -20,7 +20,7 @@ from content_gen.adapters.real.openai_compat import OpenAIChatModel, OpenAIEmbed
 from content_gen.agents.c0_intent import build_button_request, parse_intent
 from content_gen.agents.c1_strategist import plan_post
 from content_gen.agents.c2_evidence import C2Result, select_evidence
-from content_gen.agents.c3_copywriter import write_captions
+from content_gen.agents.c3_copywriter import FIRST_DRAFT_PROMPT_REF, write_captions
 from content_gen.agents.c4_checks import BriefPrice, IssueCode, brief_prices
 from content_gen.agents.c4_lint import LintContext, cosine, lint
 from content_gen.agents.c5_voice import critique_voice
@@ -323,7 +323,7 @@ def _mean(values: Sequence[float]) -> dict[str, float | int | None]:
 def _output_caps(registry: ModelRegistry, prompts: PromptRegistry) -> dict[str, dict[str, int]]:
     caps = {}
     for arm, ref, sends in (
-        ("one_call", "caption.copywriter@1.1.0", 1),
+        ("one_call", FIRST_DRAFT_PROMPT_REF, 1),
         ("three_calls", "caption.copywriter.angle@1.0.0", 3),
     ):
         call = registry.resolve_call(prompts.resolve(ref))
