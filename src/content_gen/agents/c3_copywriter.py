@@ -42,6 +42,7 @@ from content_gen.prompts.views import (
 
 _MODEL_SCHEMA = C3CopywriterModelOutput.model_json_schema()
 _ANGLE_SCHEMA = C3ExperimentalSingleAngleModelOutput.model_json_schema()
+FIRST_DRAFT_PROMPT_REF = "caption.copywriter@1.6.0"
 
 
 class _Evidence(BaseModel):
@@ -218,7 +219,7 @@ async def write_captions(
     if not any(row.get("id") == plan.objective_id for row in records(ctx.get("s4.objectives"))):
         raise ValueError("Unknown objective_id in snapshot")
     prompt = prompts.resolve(
-        "caption.copywriter@1.2.0" if draft_to_revise is not None else "caption.copywriter@1.1.0"
+        "caption.copywriter@1.2.0" if draft_to_revise is not None else FIRST_DRAFT_PROMPT_REF
     )
     # Preserve existing direct C3 callers that pass a complete draft.
     prior_candidates = previous.candidates if isinstance(previous, CaptionSet) else previous

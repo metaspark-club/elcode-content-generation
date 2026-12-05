@@ -40,7 +40,7 @@ class _ConcurrentAngles(FakeLLM):
         json_schema: Mapping[str, object] | None,
     ) -> ModelResponse:
         response = await super().chat(call, messages, json_schema)
-        if call.prompt_ref == "caption.copywriter@1.1.0":
+        if call.prompt_ref.startswith("caption.copywriter@"):
             return replace(
                 response,
                 usage=replace(response.usage, prompt_tokens=0, prompt_tokens_reported=False),

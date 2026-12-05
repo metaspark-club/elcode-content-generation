@@ -132,6 +132,7 @@ class CandidateLint:
 
 
 _TAG = re.compile(r"#\w+")
+_TRAILING_HOOK_TAGS = re.compile(r"(?<!\w)(?:#\w+[\s.!?,]*)+$")
 _URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 _COMPARISON_MAP = str.maketrans(
     {
@@ -343,6 +344,26 @@ def first_sentence(text: str) -> str:
     return sentences(text)[0]
 
 
+def _hook_words(text: str) -> list[str]:
+    text = comparison_copy(_EMOJI.sub(" ", text)).casefold()
+    text = _TRAILING_HOOK_TAGS.sub("", text)
+    text = re.sub(r"(?<=\w)['\u2019](?=\w)", "", text)
+    return re.findall(r"\w+", text)
+
+
+def normalize_hook(caption: str, hook: str) -> str:
+    """Align trivial variants and whole-word fragments with the opening sentence."""
+    opening = first_sentence(caption)
+    if not opening or len(sentences(opening)) != 1 or hook == opening:
+        return hook
+    hook_words = _hook_words(hook)
+    opening_words = _hook_words(opening)
+    size = len(hook_words)
+    if size and hook_words in (opening_words[:size], opening_words[-size:]):
+        return opening
+    return hook
+
+
 def hook_cta_valid(caption: str, hook: str, cta: str | None, *, cta_required: bool) -> bool:
     hook = normalize(hook)
     return bool(
@@ -525,7 +546,9 @@ def check_candidate(candidate: CaptionCandidate, ctx: LintContext) -> CandidateL
     soft: list[Issue] = []
     fixed, hashtags_changed = hashtag_fix(candidate, mapping(fields.get("s5.hashtags")))
     fixed, emoji_changed = emoji_fix(fixed, mapping(fields.get("s5.style.emoji")))
-    fixed = replace(fixed, char_count=len(fixed.caption))
+    fixed = replace(
+        fixed, hook=normalize_hook(fixed.caption, fixed.hook), char_count=len(fixed.caption)
+    )
     # Hard guards inspect both sides of auto-fixes: stripping an emoji must not
     # erase a banned phrase/number or introduce an unchecked hard failure.
     texts = (comparison_copy(candidate.caption), comparison_copy(fixed.caption))

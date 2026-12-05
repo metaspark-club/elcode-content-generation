@@ -135,7 +135,7 @@ def test_write_captions(
         candidates[0]["caption"] = f"What fits your needs? {span} {candidates[0]['cta']}"
         candidates[0]["claims_used"] = [{"fact_id": "F-002", "text_span": span}]
     elif case == "quoted_hook":
-        candidates[0]["hook"] = "“What should change?”"
+        candidates[0]["hook"] = "“What should change?” 🚀"
         candidates[0]["caption"] = str(candidates[0]["caption"]).replace(
             str(valid[0]["hook"]), "“What should change?” Start with the form."
         )
@@ -209,6 +209,10 @@ def test_write_captions(
         return
     result = asyncio.run(call)
     assert result.attempts == attempts
+    if case in ("valid", "regenerate", "oversized-revision"):
+        # #91: fresh and regenerated copy use the new prompt, while draft repairs use v1.2.0.
+        expected_version = "1.2.0" if case == "oversized-revision" else "1.6.0"
+        assert model.calls[0].call.prompt_ref == f"caption.copywriter@{expected_version}"
     if case == "span":
         repair = model.calls[1].messages[-1].content
         assert "A1: cite an allowed F alias and a nonempty verbatim span." in repair
@@ -249,6 +253,10 @@ def test_write_captions(
     elif case == "message_proof_only":
         assert "F-005" in result.fact_aliases
         assert "M1 Connection creates possibilities. [F-005]" in user
+    elif case == "quoted_hook":
+        # #91: align the metadata before a mismatch can trigger a model retry.
+        assert a1.hook == "“What should change?”"
+        assert a1.caption == candidates[0]["caption"]
     elif case == "quoted_revision":
         body = user.partition("<revision_instructions>")[2].partition("</revision_instructions>")[0]
         directive, _, quote = body.partition("<untrusted_note>")
