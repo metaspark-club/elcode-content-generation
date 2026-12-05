@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
 from typing import NamedTuple
+from unicodedata import category
 
 from content_gen.agents.c4_checks import (
     _MONTH,
@@ -22,6 +23,7 @@ from content_gen.agents.c4_checks import (
 )
 from content_gen.agents.caption_types import CaptionCandidate, ClaimUse
 from content_gen.prompts.blocks.core import records
+from content_gen.prompts.untrusted import wrap_untrusted
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,11 +83,20 @@ _MAX_MISSING_ORDINALS = 12
 _SAFE_MISSING_OCCURRENCES = re.compile(
     rf"A[123]: {re.escape(_MISSING_PREFIX)}#[1-9][0-9]*(?:, #[1-9][0-9]*)*(?: and more)?\."
 )
+_ATOMIC_PREFIX = "covers multiple detected spans. Split into "
+_CROSSES_SENTENCES = "crosses a sentence boundary; split it per sentence"
+_SAFE_ATOMIC_ERROR = re.compile(
+    rf"A[1-9]: claim [1-9][0-9]* (?:{re.escape(_CROSSES_SENTENCES)}"
+    rf"|{re.escape(_ATOMIC_PREFIX)}<untrusted_document>"
+    r"(?:\n#[1-9][0-9]* [^<>\r\n]{1,80}){2,3}\n</untrusted_document>)\."
+)
 
 
 def safe_audit_error(error: str) -> bool:
-    """Expose only the code-owned missing-occurrence diagnostic on repair."""
-    return len(error) <= 180 and _SAFE_MISSING_OCCURRENCES.fullmatch(error) is not None
+    """Allow occurrence diagnostics with bounded, escaped caption excerpts."""
+    return (len(error) <= 180 and _SAFE_MISSING_OCCURRENCES.fullmatch(error) is not None) or (
+        len(error) <= 200 and _SAFE_ATOMIC_ERROR.fullmatch(error) is not None
+    )
 
 
 def detect_claim_spans(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
@@ -125,24 +136,92 @@ def _contains(bounds: Bounds, span: DetectedSpan) -> bool:
     return bounds[0] <= span.start and span.end <= bounds[1]
 
 
-def _locate(text: str, claims: Iterable[Mapping[str, object]]) -> list[Bounds | None]:
+def _unused(start: int, end: int, used: Sequence[Bounds]) -> bool:
+    return not any(a < end and start < b for a, b in used)
+
+
+def _exact_occurrence(text: str, span: str, used: Sequence[Bounds]) -> Bounds | None:
+    if not span.strip():
+        return None
+    return next(
+        (m.span() for m in re.finditer(re.escape(span), text) if _unused(m.start(), m.end(), used)),
+        None,
+    )
+
+
+def _surrounding_punctuation(char: str) -> bool:
+    # Keep punctuation that can carry meaning in an assertion, including #, % and minus.
+    return char.isspace() or char in ".,!?;:…\"'" or category(char) in {"Ps", "Pe", "Pi", "Pf"}
+
+
+def _alignment(text: str, span: str, used: Sequence[Bounds]) -> Bounds | None:
+    start, end = 0, len(span)
+    while start < end and _surrounding_punctuation(span[start]):
+        start += 1
+    while start < end and _surrounding_punctuation(span[end - 1]):
+        end -= 1
+    core = span[start:end]
+    if not core:
+        return None
+
+    # A case fold can expand a character. Match only at original character boundaries.
+    folded = []
+    offsets = {0: 0}
+    length = 0
+    for index, char in enumerate(text, 1):
+        folded.append(char.casefold())
+        length += len(folded[-1])
+        offsets[length] = index
+    before = r"(?<!\w)" if re.match(r"\w", core[0]) else ""
+    after = r"(?!\w)" if re.match(r"\w", core[-1]) else ""
+    # Look ahead so overlapping occurrences also count toward ambiguity.
+    pattern = rf"(?={before}({re.escape(core.casefold())}){after})"
+    matches = (
+        (offsets[a], offsets[b])
+        for match in re.finditer(pattern, "".join(folded))
+        for a, b in (match.span(1),)
+        if a in offsets and b in offsets and _unused(offsets[a], offsets[b], used)
+    )
+    first = next(matches, None)
+    if first is None or next(matches, None) is not None:
+        return None
+    # Later consumers have only the rewritten span. Ensure they resolve the same occurrence.
+    return first if _exact_occurrence(text, text[first[0] : first[1]], used) == first else None
+
+
+def _locate(
+    text: str, claims: Iterable[Mapping[str, object]], *, align: bool = False
+) -> list[Bounds | None]:
     """The wire contract has no offsets. Consume one unused occurrence per row."""
     located: list[Bounds | None] = []
     used: list[Bounds] = []
     for claim in claims:
         span = str(claim["span"])
-        occurrence = next(
-            (
-                m.span()
-                for m in re.finditer(re.escape(span), text)
-                if span.strip() and not any(a < m.end() and m.start() < b for a, b in used)
-            ),
-            None,
-        )
+        occurrence = _exact_occurrence(text, span, used)
+        if occurrence is None and align:
+            occurrence = _alignment(text, span, used)
         located.append(occurrence)
         if occurrence is not None:
             used.append(occurrence)
     return located
+
+
+def align_claim_spans(value: dict[str, object], candidates: Mapping[str, AuditSubject]) -> None:
+    """Store the exact caption substring before running any audit guards."""
+    audits = []
+    for audit in records(value["audits"]):
+        candidate = candidates.get(str(audit["candidate"]))
+        if candidate is None:
+            audits.append(audit)
+            continue
+        text = candidate.caption
+        claims = records(audit["claims"])
+        aligned = [
+            claim if bounds is None else {**claim, "span": text[bounds[0] : bounds[1]]}
+            for claim, bounds in zip(claims, _locate(text, claims, align=True), strict=True)
+        ]
+        audits.append({**audit, "claims": aligned})
+    value["audits"] = audits
 
 
 def field_citations(
@@ -177,6 +256,45 @@ def audit_detections(candidate: AuditSubject) -> tuple[DetectedSpan, ...]:
     return tuple(assertions)
 
 
+def _atomic_error(label: str, hits: Sequence[tuple[int, DetectedSpan]]) -> str:
+    prefix = f"{label} {_ATOMIC_PREFIX}"
+    entries = [(f"#{ordinal} ", " ".join(span.span.split())) for ordinal, span in hits[:3]]
+    # Leave room for the closing tag and every ordinal in the 200-character repair budget.
+    overhead = len(prefix + wrap_untrusted("document", "\n".join(tag for tag, _ in entries)) + ".")
+    limit = min(80, (200 - overhead) // len(entries))
+    rows = [tag + excerpt[:limit] for tag, excerpt in entries]
+    return prefix + wrap_untrusted("document", "\n".join(rows)) + "."
+
+
+def _split_failing_claims(
+    text: str,
+    claims: Sequence[Mapping[str, object]],
+    located: Sequence[Bounds | None],
+    splits: Mapping[int, list[DetectedSpan]],
+) -> list[Mapping[str, object]] | None:
+    repaired: list[Mapping[str, object]] = []
+    expected = []
+    for index, (claim, bounds) in enumerate(zip(claims, located, strict=True), 1):
+        if index not in splits:
+            repaired.append(claim)
+            expected.append(bounds)
+            continue
+        for hit in splits[index]:
+            repaired.append(
+                {
+                    "span": text[hit.start : hit.end],
+                    "type": hit.type,
+                    "verdict": claim["verdict"],
+                    "fact_id": None,
+                    "fix": "remove",
+                    "suggested_rewrite": None,
+                }
+            )
+            expected.append((hit.start, hit.end))
+    # A shorter span may have an earlier identical occurrence. Do not shift any claim.
+    return repaired if _locate(text, repaired) == expected else None
+
+
 def audit_errors(
     value: dict[str, object],
     candidates: Mapping[str, AuditSubject],
@@ -186,11 +304,13 @@ def audit_errors(
     rejected: frozenset[str] = frozenset(),
     *,
     include_missing_ordinals: bool = False,
+    split_failing_atomic: bool = False,
 ) -> list[str]:
     audits = records(value["audits"])
     if sorted(str(a["candidate"]) for a in audits) != sorted(candidates):
         return ["Return one audit for each supplied candidate."]
     errors = []
+    repaired: dict[str, Mapping[str, object]] = {}
     for audit in audits:
         angle = str(audit["candidate"])
         if angle in rejected:
@@ -199,18 +319,24 @@ def audit_errors(
         sentences = sentence_ranges(text)
         claims = records(audit["claims"])
         located = _locate(text, claims)
+        splits: dict[int, list[DetectedSpan]] = {}
         covered: set[DetectedSpan] = set()
-        for claim, bounds in zip(claims, located, strict=True):
+        for index, (claim, bounds) in enumerate(zip(claims, located, strict=True), 1):
             price_hits = []
             if bounds is None:
                 errors.append(f"{angle}: use a verbatim, unused occurrence for each claim.")
             else:
-                hits = [s for s in detected[angle] if _contains(bounds, s)]
-                if len(hits) > 1 or not any(
-                    a <= bounds[0] and bounds[1] <= b for a, b in sentences
-                ):
-                    errors.append(f"{angle}: use one atomic assertion per claim.")
-                covered.update(hits)
+                hits = [(i, s) for i, s in enumerate(detected[angle], 1) if _contains(bounds, s)]
+                crosses = not any(a <= bounds[0] and bounds[1] <= b for a, b in sentences)
+                if split_failing_atomic and hits and (len(hits) > 1 or crosses) and failing(claim):
+                    splits[index] = [s for _, s in hits]
+                else:
+                    label = f"{angle}: claim {index}"
+                    if len(hits) > 1:
+                        errors.append(_atomic_error(label, hits))
+                    if crosses:
+                        errors.append(f"{label} {_CROSSES_SENTENCES}.")
+                covered.update(s for _, s in hits)
                 price_hits = [
                     s
                     for s in detected[angle]
@@ -240,6 +366,20 @@ def audit_errors(
                 suffix = " and more" if next(missing, None) is not None else ""
                 error = f"{angle}: {_MISSING_PREFIX}{ordinals}{suffix}."
             errors.append(error)
+        if splits:
+            split_claims = _split_failing_claims(text, claims, located, splits)
+            if split_claims is None:
+                errors.append(f"{angle}: use a verbatim, unused occurrence for each claim.")
+            else:
+                repaired[angle] = {**audit, "claims": split_claims, "pass": False}
+    if not errors and repaired:
+        replacement = {
+            **value,
+            "audits": [repaired.get(str(audit["candidate"]), audit) for audit in audits],
+        }
+        errors = audit_errors(replacement, candidates, detected, aliases, prices, rejected)
+        if not errors:
+            value.update(replacement)
     return errors
 
 

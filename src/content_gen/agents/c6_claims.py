@@ -11,6 +11,7 @@ from content_gen.agents.c4_checks import BriefPrice
 from content_gen.agents.c6_checks import (
     CaptionAudit,
     DetectedSpan,
+    align_claim_spans,
     assert_displayable,
     audit_detections,
     audit_errors,
@@ -101,14 +102,14 @@ def _task(
     )
 
 
-def _recover_price_rejections(
+def _recover_after_repair(
     raw: str,
     candidates: Mapping[str, CaptionCandidate],
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
     prices: Sequence[BriefPrice],
 ) -> tuple[dict[str, object], frozenset[str]] | None:
-    """After repair, drop invalid price audits and validate every remaining model row."""
+    """Recover safe failing audits or reject invalid price audits after model repair."""
     try:
         parsed: object = json.loads(raw)
     except (ValueError, RecursionError):
@@ -117,6 +118,15 @@ def _recover_price_rejections(
         return None
     if contains_hidden_chars(parsed):
         return None
+    validator = Draft202012Validator(_MODEL_SCHEMA)
+    if validator.is_valid(parsed):
+        value = cast(dict[str, object], parsed.copy())
+        align_claim_spans(value, candidates)
+        if not audit_errors(
+            value, candidates, detected, aliases, prices, split_failing_atomic=True
+        ) and validator.is_valid(value):
+            return value, frozenset()
+
     rows = cast(list[object], parsed["audits"])
     audits: list[object] = []
     rejected: set[str] = set()
@@ -133,11 +143,10 @@ def _recover_price_rejections(
             audits.append(row)
     value = {**cast(dict[str, object], parsed), "audits": audits}
     rejected_angles = frozenset(rejected)
-    if (
-        not rejected_angles
-        or not Draft202012Validator(_MODEL_SCHEMA).is_valid(value)
-        or audit_errors(value, candidates, detected, aliases, prices, rejected_angles)
-    ):
+    if not rejected_angles or not validator.is_valid(value):
+        return None
+    align_claim_spans(value, candidates)
+    if audit_errors(value, candidates, detected, aliases, prices, rejected_angles):
         return None
     return value, rejected_angles
 
@@ -189,6 +198,13 @@ async def audit_claims(
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)
     rejected: frozenset[str] = frozenset()
+
+    def semantic(value: dict[str, object]) -> list[str]:
+        align_claim_spans(value, candidates)
+        return audit_errors(
+            value, candidates, detected, displayed, prices, include_missing_ordinals=True
+        )
+
     try:
         output = await call_structured(
             model,
@@ -196,14 +212,12 @@ async def audit_claims(
             messages,
             _MODEL_SCHEMA,
             guided=models.endpoint(call.model_alias).supports_guided_json,
-            semantic=lambda v: audit_errors(
-                v, candidates, detected, displayed, prices, include_missing_ordinals=True
-            ),
+            semantic=semantic,
             safe_semantic_error=safe_audit_error,
         )
         value, attempts = output.value, output.attempts
     except StructuredOutputError as exc:
-        recovered = _recover_price_rejections(
+        recovered = _recover_after_repair(
             exc.raw_outputs[-1], candidates, detected, displayed, prices
         )
         if recovered is None:
