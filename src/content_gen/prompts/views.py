@@ -48,7 +48,7 @@ AGENT_VIEWS: Mapping[str, Mapping[str, BlockView]] = MappingProxyType(
                 "fact_ledger": _SELECTED,
                 "constraints": _FULL,
                 "channel_spec": _FULL,
-                "learned_rules": _FULL,
+                "learned_rules": _CAPTION,
                 "recent_posts": _FULL,
                 "evidence": _SELECTED,
             },
@@ -69,7 +69,7 @@ AGENT_VIEWS: Mapping[str, Mapping[str, BlockView]] = MappingProxyType(
                 "fact_ledger": _FULL,
                 "constraints": _FULL,
                 "channel_spec": _FULL,
-                "learned_rules": _FULL,
+                "learned_rules": _CAPTION,
                 "exemplars": _FULL,
                 "recent_posts": _FULL,
                 "evidence": _SELECTED,
@@ -96,6 +96,7 @@ AGENT_VIEWS: Mapping[str, Mapping[str, BlockView]] = MappingProxyType(
                 "fact_ledger": _SELECTED,
                 "constraints": _FULL,
                 "channel_spec": _LENGTH,
+                "learned_rules": _VISUAL,
             },
             "V1": {
                 "brand_profile": _NAME,
@@ -200,6 +201,7 @@ def compile_context(
     system_text: str,
     task: str = "",
     output_schema: Mapping[str, object] = _EMPTY_SCHEMA,
+    feedback_gate: Literal["caption", "canvas"] | None = None,
     tokenizer: Tokenizer = _APPROX_TOKENIZER,
     caps: Mapping[str, int] = DEFAULT_CAPS,
 ) -> CompiledContext:
@@ -247,6 +249,8 @@ def compile_context(
         limits["voice"]["max_hooks"] = len(records(fields.get("s5.hooks.library")))
     if "learned_rules" in views:
         limits["learned_rules"]["max_learned"] = 8
+    if agent == "R1" and feedback_gate == "canvas":
+        limits["learned_rules"]["variant"] = _VISUAL.variant
 
     def refresh(name: str) -> None:
         options: RenderOptions = {**fact_scope, **limits[name]}

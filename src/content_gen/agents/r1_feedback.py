@@ -124,6 +124,7 @@ async def interpret_feedback(
             system_text=prompt.system_text,
             task=task,
             output_schema=_SCHEMA,
+            feedback_gate=inp.gate,
         )
     except ContextBudgetError as exc:
         raise R1Error("invalid_request", "Feedback exceeds the context budget") from exc

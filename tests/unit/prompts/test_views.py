@@ -2,11 +2,13 @@
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import cast
+from typing import Literal, cast
 
 import pytest
 
+from content_gen.operations.snapshot import load_pinned_snapshot
 from content_gen.prompts.blocks import render
+from content_gen.prompts.blocks.core import records
 from content_gen.prompts.views import AGENT_VIEWS, DEFAULT_CAPS, ContextBudgetError, compile_context
 
 from .test_blocks import load_input
@@ -41,7 +43,7 @@ SCHEMA: dict[str, object] = {"type": "object"}
                 "fact_ledger": "slice/selected",
                 "constraints": "full",
                 "channel_spec": "full",
-                "learned_rules": "full",
+                "learned_rules": "slice/caption",
                 "recent_posts": "full",
                 "evidence": "slice/selected",
             },
@@ -68,7 +70,7 @@ SCHEMA: dict[str, object] = {"type": "object"}
                 "fact_ledger": "full",
                 "constraints": "full",
                 "channel_spec": "full",
-                "learned_rules": "full",
+                "learned_rules": "slice/caption",
                 "exemplars": "full",
                 "recent_posts": "full",
                 "evidence": "slice/selected",
@@ -104,6 +106,7 @@ SCHEMA: dict[str, object] = {"type": "object"}
                 "fact_ledger": "slice/selected",
                 "constraints": "full",
                 "channel_spec": "slice/length",
+                "learned_rules": "slice/visual",
             },
         ),
         (
@@ -185,6 +188,62 @@ def test_agent_views(agent: str, expected: dict[str, str]) -> None:
         assert not any(label in channel for label in ("Account:", "Format:"))
 
 
+@pytest.mark.parametrize(
+    ("agent", "gate", "domain"),
+    [
+        ("C1", None, "caption"),
+        ("C3", None, "caption"),
+        ("C5", None, "caption"),
+        ("C8", None, "caption"),
+        ("R1", "caption", "caption"),
+        ("R1", "canvas", "visual"),
+        ("V0", None, "visual"),
+        ("V1", None, "visual"),
+        ("V3", None, "visual"),
+    ],
+)
+def test_learned_rule_views(
+    agent: str, gate: Literal["caption", "canvas"] | None, domain: str
+) -> None:
+    """#204: each agent sees only its domain and shared active rules for the request brand."""
+    inp = load_input("elcode_full")
+    brand_id = inp.snapshot["brand_id"]
+    active = {"brand_id": brand_id, "status": "active"}
+    rules: dict[str, dict[str, object]] = {
+        "caption": {**active, "domain": "caption"},
+        "visual": {**active, "domain": "visual"},
+        "shared": {**active, "domain": None},
+        "foreign": {**active, "brand_id": "other-brand"},
+        "unowned": {"status": "active"},
+        "inactive": {**active, "status": "inactive"},
+        "unknown_status": {"brand_id": brand_id},
+    }
+    rule_rows: list[dict[str, object]] = [
+        {"rule_id": key, "text": f"Rule {key}.", **row} for key, row in rules.items()
+    ]
+    snapshot = load_pinned_snapshot(
+        {
+            "brand_id": brand_id,
+            "snapshot_id": inp.snapshot["snapshot_id"],
+            "input": {
+                "snapshot": {
+                    **inp.snapshot,
+                    "learned_rules": rule_rows,
+                },
+            },
+        },
+    )
+    assert [row["rule_id"] for row in records(snapshot["learned_rules"])] == [
+        "caption",
+        "visual",
+        "shared",
+    ]
+    compiled = compile_context(
+        agent, replace(inp, snapshot=snapshot), system_text=SYSTEM, feedback_gate=gate
+    )
+    assert re.findall(r"Rule (\w+)\.", compiled.blocks["learned_rules"].text) == [domain, "shared"]
+
+
 @dataclass
 class CountingTokenizer:
     seen: list[str] = field(default_factory=list)
@@ -202,7 +261,13 @@ def test_truncation(row: str) -> None:
     snapshot = dict(inp.snapshot)
     if row == "learned":
         snapshot["learned_rules"] = [
-            {"rule_id": f"rule_{i}", "confidence": confidence, "text": text, "evidence_count": 3}
+            {
+                "rule_id": f"rule_{i}",
+                "confidence": confidence,
+                "text": text,
+                "evidence_count": 3,
+                "status": "active",
+            }
             for i, (confidence, text) in enumerate(
                 [
                     (0.1, "Weak preference."),

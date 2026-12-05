@@ -84,7 +84,7 @@ async def plan_poster_copy(
     suspected = detect_instructions("approved_caption", inp.caption) is not None
     word_cap = poster_word_cap(inp.template, snapshot)
 
-    prompt = prompts.resolve("visual.poster_copy_planner@1.0.0")
+    prompt = prompts.resolve("visual.poster_copy_planner@1.1.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
