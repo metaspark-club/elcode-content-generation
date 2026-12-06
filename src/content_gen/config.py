@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     store_backend: Literal["memory", "postgres"] = "memory"
     runner_workers: int = 2
+    # Hosted test models are slower than the 90 s production target.
+    caption_timeout_s: float = Field(default=90.0, gt=0, allow_inf_nan=False)
     pipeline_backend: Literal["stub", "live"] = "stub"
     models_config: Path | None = None
     objects_dir: Path = Path("var/objects")

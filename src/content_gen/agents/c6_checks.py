@@ -220,6 +220,52 @@ def _locate(
     return located
 
 
+_RANGE_JOIN = re.compile(r"\s*(?:to|-|\u2013)\s*")
+
+
+def _range_phrase(text: str, bounds: Bounds, hits: Sequence[DetectedSpan]) -> str | None:
+    """For a quote whose only detections form one range ('ages 8 to 16'), the words from
+    the one before the range to the end of the quote.
+    """
+    if len(hits) != 2 or any(s.type != "number" for s in hits):
+        return None
+    low, high = hits
+    if not _RANGE_JOIN.fullmatch(text[low.end : high.start]):
+        return None
+    before = re.search(r"\w+\W*$", text[bounds[0] : low.start])
+    if before is None:
+        return None
+    return text[bounds[0] + before.start() : bounds[1]].rstrip(" .!?")
+
+
+def _support(claim: Mapping[str, object]) -> object | None:
+    """The fact behind a supported ledger claim. Price receipts follow their own rules."""
+    if claim.get("verdict") != "supported" or claim.get("type") == "price":
+        return None
+    return claim.get("fact_id")
+
+
+def _drop_repeats(
+    text: str, claims: Sequence[Mapping[str, object]], located: Sequence[Bounds | None]
+) -> list[Mapping[str, object]]:
+    """Drop a claim that only repeats text already quoted with the same supporting fact."""
+    quoted = [(b, _support(c)) for c, b in zip(claims, located, strict=True) if b is not None]
+    kept = []
+    for claim, bounds in zip(claims, located, strict=True):
+        span, fact = str(claim["span"]), _support(claim)
+        if bounds is None and fact is not None and span.strip():
+            # Look ahead and ignore case, as alignment does, so no occurrence is missed.
+            pattern = rf"(?=(?<!\w)({re.escape(span)})(?!\w))"
+            hits = [m.span(1) for m in re.finditer(pattern, text, re.IGNORECASE)]
+            if hits and all(
+                any(f == fact and b[0] <= start and end <= b[1] for b, f in quoted)
+                for start, end in hits
+            ):
+                continue
+        kept.append(claim)
+    return kept
+
+
 def align_claim_spans(value: dict[str, object], candidates: Mapping[str, AuditSubject]) -> None:
     """Store the exact caption substring before running any audit guards."""
     audits = []
@@ -230,11 +276,12 @@ def align_claim_spans(value: dict[str, object], candidates: Mapping[str, AuditSu
             continue
         text = candidate.caption
         claims = records(audit["claims"])
+        located = _locate(text, claims, align=True)
         aligned = [
             claim if bounds is None else {**claim, "span": text[bounds[0] : bounds[1]]}
-            for claim, bounds in zip(claims, _locate(text, claims, align=True), strict=True)
+            for claim, bounds in zip(claims, located, strict=True)
         ]
-        audits.append({**audit, "claims": aligned})
+        audits.append({**audit, "claims": _drop_repeats(text, aligned, located)})
     value["audits"] = audits
 
 
@@ -370,7 +417,12 @@ def audit_errors(
                     splits[index] = [s for _, s in hits]
                 else:
                     label = f"{angle}: claim {index}"
-                    if len(hits) > 1:
+                    # One supported range may stay whole; final_audit requires its fact
+                    # to state it in the same words.
+                    is_range = _support(claim) is not None and _range_phrase(
+                        candidates[angle].caption, bounds, [s for _, s in hits]
+                    )
+                    if len(hits) > 1 and not is_range:
                         errors.append(_atomic_error(label, hits))
                     if crosses:
                         errors.append(f"{label} {_CROSSES_SENTENCES}.")
@@ -531,8 +583,14 @@ def final_audit(
         claim["fact_id"] = real_id
         if claim["verdict"] == "supported":
             statement = statements.get(real_id) if real_id is not None else None
-            if statement is not None and _measures(candidate.caption, bounds) <= _measures(
-                statement, (0, len(statement))
+            inside = [s for s in detected if _contains(bounds, s)]
+            phrase = _range_phrase(candidate.caption, bounds, inside) if len(inside) > 1 else None
+            if (
+                statement is not None
+                and _measures(candidate.caption, bounds)
+                <= _measures(statement, (0, len(statement)))
+                # Matching sets of numbers do not show that a range means the same thing.
+                and (phrase is None or phrase in statement)
             ):
                 continue
         # The auditor uses context to distinguish reader advice from business comparisons.

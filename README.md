@@ -53,6 +53,8 @@ Set `CONTENT_GEN_PIPELINE_BACKEND=live` and
 `CONTENT_GEN_IMAGE_CONFIG=config/image.sovereign.toml` to use real image generation.
 With both image settings unset, the service uses the fake image worker.
 `CONTENT_GEN_OBJECTS_DIR` defaults to `var/objects` and must end in `objects`.
+Caption jobs stop after `CONTENT_GEN_CAPTION_TIMEOUT_S` seconds (default 90).
+Hosted models can need about 240.
 
 Start the service with `uv run uvicorn --factory content_gen.main:create_app`,
 or uncomment the live environment settings in `docker-compose.yml` and run

@@ -200,7 +200,10 @@ def create_app(
                     runner_pipelines,
                     RunnerConfig(
                         workers=settings.runner_workers,
-                        timeouts=DEFAULT_TIMEOUTS
+                        timeouts={
+                            **DEFAULT_TIMEOUTS,
+                            "content.generate_captions": settings.caption_timeout_s,
+                        }
                         if operation_timeouts is None
                         else operation_timeouts,
                     ),

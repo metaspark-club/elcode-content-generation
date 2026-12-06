@@ -526,3 +526,84 @@ def test_atomic_repair_and_fallback(
     assert ("claim 2 crosses a sentence boundary; split it per sentence" in repair) == (
         between.startswith(".")
     )
+
+
+@pytest.mark.parametrize(
+    ("statement", "repeat_verdict", "passes", "rejected"),
+    [
+        pytest.param("We coach ages 8 to 16.", "supported", True, set(), id="repeats"),
+        pytest.param("We coach ages 8 to 12.", "supported", False, set(), id="wrong-number"),
+        pytest.param("We coach ages 8 to 16.", "unsupported", False, {"A1"}, id="disagrees"),
+        pytest.param("We coach 16 to 8 players.", "supported", False, set(), id="reordered"),
+    ],
+)
+def test_combined_and_repeated_number_claims(
+    statement: str, repeat_verdict: str, passes: bool, rejected: set[str]
+) -> None:
+    """Bug, SovereignEG Mistral: it quotes 'ages 8 to 16', then repeats '8' and '16'."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    next(f for f in snapshot["fact_ledger"] if f["fact_id"] == _FACT)["statement"] = statement
+    text = "We coach ages 8 to 16."
+    rows = [claim(text, "other", "supported", "F-002")]
+    rows += [
+        claim(number, "number", repeat_verdict, "F-002" if repeat_verdict == "supported" else None)
+        for number in ("8", "16")
+    ]
+    captions, reply = audit_sample(candidate("A1", text), rows)
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply, reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert result.passed["A1"] is passes
+    assert result.rejected == rejected
+    if passes:
+        assert result.audits[0]["claims"] == [{**rows[0], "fact_id": _FACT}]
+
+
+@pytest.mark.parametrize(
+    ("statement", "text", "repeat"),
+    [
+        pytest.param(
+            "Morning has 8 seats and evening has 16 seats.",
+            "Morning has 16 seats and evening has 8 seats.",
+            None,
+            id="swapped-numbers",
+        ),
+        pytest.param(
+            "The pea soup is vegan.",
+            "The pea soup is vegan. VEGAN beef stew. VEGAN lamb stew.",
+            "vegan",
+            id="repeat-in-another-case",
+        ),
+    ],
+)
+def test_combined_or_repeated_claims_stay_guarded(
+    statement: str, text: str, repeat: str | None
+) -> None:
+    """Review of the Mistral claim fix: neither relaxation may pass a different claim."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    next(f for f in snapshot["fact_ledger"] if f["fact_id"] == _FACT)["statement"] = statement
+    quoted = text if repeat is None else statement
+    rows = [claim(quoted, "other", "supported", "F-002")]
+    if repeat is not None:
+        rows.append(claim(repeat, "other", "supported", "F-002"))
+    captions, reply = audit_sample(candidate("A1", text), rows)
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply, reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert not result.passed["A1"]
