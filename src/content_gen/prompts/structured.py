@@ -1,8 +1,10 @@
 """Schema and semantic validation with a single output-repair budget (doc 12 §3.2)."""
 
 import json
+import logging
 import math
 from collections.abc import Callable, Collection, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from itertools import islice, pairwise
 from typing import cast
@@ -12,6 +14,11 @@ from jsonschema import Draft202012Validator, ValidationError
 from content_gen.contracts.boundary import contract_registry
 from content_gen.ports.model import ChatMessage, ModelCall, ModelPort, ModelResponse
 from content_gen.prompts.untrusted import contains_hidden_chars, wrap_untrusted
+
+logger = logging.getLogger(__name__)
+structured_operation_id: ContextVar[str | None] = ContextVar(
+    "structured_operation_id", default=None
+)
 
 # Validators retain their schema objects, so these identity keys cannot be reused.
 _VALIDATORS: dict[int, Draft202012Validator] = {}
@@ -185,6 +192,17 @@ async def call_structured(
             return StructuredResult(value, attempt, repair_errors, tuple(responses))
         # One primary failure per response, in attempt order. Never store the messages here.
         failure_detail.append(detail)
+        code, _, path = detail.partition("@")
+        logger.warning(
+            "structured_validation_failed",
+            extra={
+                "operation_id": structured_operation_id.get(),
+                "agent": call.agent,
+                "attempt": attempt,
+                "validation_code": code,
+                "validation_path": path,
+            },
+        )
         if attempt == 1:
             repair_errors = tuple(errors)
             request_messages = (

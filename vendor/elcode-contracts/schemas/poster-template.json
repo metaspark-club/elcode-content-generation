@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplate",
+  "description": "A brand-agnostic poster template in 1080 × 1350 artboard units. The template consumer checks geometry, including containment, overlap and text fit.",
+  "type": "object",
+  "properties": {
+    "template_id": {
+      "type": "string",
+      "pattern": "^template_[a-z0-9_]+_v[0-9]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "canvas": {
+      "$ref": "poster-template-canvas.json"
+    },
+    "margins": {
+      "$ref": "poster-template-margins.json"
+    },
+    "background_modes": {
+      "description": "Supported non-fallback modes, in the request's background_mode vocabulary. A solid brand fallback (decision #31) is always allowed and not listed.",
+      "type": "array",
+      "items": {
+        "enum": ["generate", "asset"]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "preferred_background_mode": {
+      "enum": ["generate", "asset"]
+    },
+    "text_slots": {
+      "type": "array",
+      "items": {
+        "$ref": "poster-template-text-slot.json"
+      },
+      "minItems": 1,
+      "maxItems": 4
+    },
+    "logo_zone": {
+      "$ref": "poster-template-logo-zone.json"
+    },
+    "photo_slot": {
+      "description": "Where a selected brand photo sits when it is not the full background (photo-hero, split). Null when the photo, if any, is the full-bleed background.",
+      "anyOf": [
+        {
+          "$ref": "poster-template-photo-slot.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "cutout_slot": {
+      "$ref": "poster-template-cutout-slot.json"
+    },
+    "panel": {
+      "description": "A solid colour block behind text (split colour block, caption strip). colour_role names a brand s6.colours role.",
+      "anyOf": [
+        {
+          "$ref": "poster-template-panel.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "scrim": {
+      "$ref": "poster-template-scrim.json"
+    },
+    "text_safe_zones": {
+      "description": "Calm, low-detail regions the background must keep clear (V1 calm_regions, V3 calm_regions_clear). Every text slot lies inside one zone or inside the panel.",
+      "type": "array",
+      "items": {
+        "$ref": "poster-template-bbox.json"
+      },
+      "minItems": 1
+    },
+    "max_total_words": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    }
+  },
+  "required": [
+    "template_id",
+    "version",
+    "name",
+    "description",
+    "canvas",
+    "margins",
+    "background_modes",
+    "preferred_background_mode",
+    "text_slots",
+    "logo_zone",
+    "photo_slot",
+    "panel",
+    "scrim",
+    "text_safe_zones",
+    "max_total_words"
+  ],
+  "additionalProperties": false
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "content-interpret-feedback-input.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "ContentInterpretFeedbackInput",
   "description": "PROVISIONAL — Interpret a comment against a pinned caption or design, without applying edits. Semantic rule: The request’s depends_on must contain a caption_revision entry and, when gate is canvas, a design_revision entry. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
   "type": "object",

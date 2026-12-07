@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-photo-slot.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplatePhotoSlot",
+  "description": "The layout of a brand photo that occupies part of the poster.",
+  "type": "object",
+  "properties": {
+    "bbox": {
+      "$ref": "poster-template-bbox.json"
+    },
+    "fit": {
+      "enum": ["cover", "contain"]
+    }
+  },
+  "required": ["bbox", "fit"],
+  "additionalProperties": false
+}

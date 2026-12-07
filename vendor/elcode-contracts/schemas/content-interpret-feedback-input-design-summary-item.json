@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "content-interpret-feedback-input-design-summary-item.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "ContentInterpretFeedbackInputDesignSummaryItem",
   "description": "A layer from the pinned design provided to the feedback interpreter.",
   "type": "object",
@@ -21,7 +21,9 @@
         "tag",
         "photo",
         "graphic",
-        "disclaimer"
+        "disclaimer",
+        "text",
+        "decoration"
       ]
     },
     "type": {

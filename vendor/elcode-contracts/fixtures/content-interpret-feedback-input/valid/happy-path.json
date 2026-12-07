@@ -22,6 +22,82 @@
         "align": "left",
         "opacity": 1
       }
+    },
+    {
+      "layer_id": "layer_triangle",
+      "role": "decoration",
+      "type": "shape",
+      "bbox": {
+        "x": -90,
+        "y": 1170,
+        "w": 1250,
+        "h": 360
+      },
+      "props": {
+        "fill": "#E16929",
+        "opacity": 0.8,
+        "kind": "polygon",
+        "points": [
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0.5,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 1
+          }
+        ],
+        "gradient": {
+          "angle": 45,
+          "stops": [
+            {
+              "offset": 0,
+              "colour": "#E16929",
+              "opacity": 1
+            },
+            {
+              "offset": 1,
+              "colour": "#F8C991",
+              "opacity": 0.85
+            }
+          ]
+        },
+        "stroke": {
+          "colour": "#161616",
+          "width": 2.5
+        },
+        "radius": 0
+      }
+    },
+    {
+      "layer_id": "layer_note",
+      "role": "text",
+      "type": "text",
+      "bbox": {
+        "x": 100,
+        "y": 140,
+        "w": 875,
+        "h": 190
+      },
+      "props": {
+        "text": "Build something together",
+        "font_family": "Inter",
+        "font_weight": 600,
+        "font_size": 58,
+        "colour": "#161616",
+        "align": "left",
+        "opacity": 1,
+        "lines": ["Build something", "together"],
+        "italic": true,
+        "letter_spacing": -0.75,
+        "text_case": "upper",
+        "valign": "middle",
+        "autofit": true
+      }
     }
   ],
   "recent_diff": [],

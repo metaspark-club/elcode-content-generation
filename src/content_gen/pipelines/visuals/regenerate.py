@@ -10,7 +10,7 @@ from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .background import art_direction, generate_background
 from .composer import GeneratedBackground
-from .design import existing_library_assets_in_scope, retain_eligible_cutouts
+from .design import existing_library_assets_in_scope, retain_eligible_cutouts, without_text_lines
 from .qa import check_design
 from .state import RegenerateRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
 from .templates import TemplateNotFound, default_catalogue
@@ -90,7 +90,7 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         raise VisualInputError("Design requires a first background layer and unique layer IDs")
     if not existing_library_assets_in_scope(layers, run.snapshot):
         raise VisualInputError("Design asset is outside the snapshot scope")
-    layers, warnings = retain_eligible_cutouts(layers, run.snapshot)
+    layers, warnings = retain_eligible_cutouts(without_text_lines(layers), run.snapshot)
     caption, poster = _rebuild_copy(layers)
     cutout = next((layer for layer in layers if layer["role"] == "cutout"), None)
     existing_cutout = (
@@ -139,6 +139,7 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
         output={
             "design_document": document,
             "background_fallback_used": bg.fallback_used,
+            "background_candidates": bg.candidates,
             "generated_assets": bg.assets_for(document),
         },
         warnings=tuple(warnings),

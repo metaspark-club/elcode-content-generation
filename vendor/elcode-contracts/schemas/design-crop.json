@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-crop.json",
+  "x-schema-version": 1,
+  "title": "DesignCrop",
+  "description": "Crop rectangle in fractions of the source image. Semantic rule: x + w and y + h must each be at most 1.",
+  "type": "object",
+  "properties": {
+    "x": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "y": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "w": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "h": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["x", "y", "w", "h"],
+  "additionalProperties": false
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-margins.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateMargins",
+  "description": "The poster template artboard margins in pixels.",
+  "type": "object",
+  "properties": {
+    "top": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300
+    },
+    "right": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300
+    },
+    "bottom": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300
+    },
+    "left": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300
+    }
+  },
+  "required": ["top", "right", "bottom", "left"],
+  "additionalProperties": false
+}

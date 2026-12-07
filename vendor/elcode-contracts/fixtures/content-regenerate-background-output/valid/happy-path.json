@@ -1,6 +1,6 @@
 {
   "design_document": {
-    "schema_version": 1,
+    "schema_version": 2,
     "post_id": "post_elcode_demo",
     "version": 1,
     "language": "en",
@@ -132,5 +132,6 @@
   ],
   "warnings": [],
   "needs_input": [],
-  "injection_suspected": false
+  "injection_suspected": false,
+  "background_candidates": ["asset_gen_ab1c207054a29bdfa057"]
 }

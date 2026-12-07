@@ -32,7 +32,7 @@
     },
     "rationale": "The approved photo illustrates collaboration against a calm grey surface.",
     "design_document": {
-      "schema_version": 1,
+      "schema_version": 2,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -212,6 +212,7 @@
     ],
     "alt_text": "Cards linked by orange thread under the headline: Need different skills for one project?",
     "background_fallback_used": false,
+    "background_candidates": ["asset_gen_52ec7243de3d053cfeb0"],
     "generated_assets": [
       {
         "asset_id": "asset_gen_52ec7243de3d053cfeb0",

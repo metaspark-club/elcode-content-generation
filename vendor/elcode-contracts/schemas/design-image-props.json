@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-image-props.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignImageProps",
   "description": "Rendering properties for an asset-backed image layer.",
   "type": "object",
@@ -23,6 +23,20 @@
     "alt": {
       "type": "string",
       "minLength": 1
+    },
+    "crop": {
+      "$ref": "design-crop.json"
+    },
+    "radius": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2000
+    },
+    "flip_x": {
+      "type": "boolean"
+    },
+    "flip_y": {
+      "type": "boolean"
     }
   },
   "required": ["asset_id", "fit", "opacity"],

@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "content-regenerate-background-output.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "ContentRegenerateBackgroundOutput",
-  "description": "PROVISIONAL — Only the background layer may differ from the input design; cross-document comparison is an app-side check. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
+  "description": "Only the background layer may differ from the input design; cross-document comparison is an app-side check. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
   "type": "object",
   "properties": {
     "design_document": {
@@ -33,6 +33,16 @@
     "injection_suspected": {
       "type": "boolean",
       "description": "Whether prompt injection was suspected in untrusted input."
+    },
+    "background_candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      },
+      "minItems": 0,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "description": "Semantic rules: Every ID appears in generated_assets. The first ID is the asset used by the design background layer. The array is empty when the design uses no generated background."
     }
   },
   "required": [
@@ -41,7 +51,8 @@
     "generated_assets",
     "warnings",
     "needs_input",
-    "injection_suspected"
+    "injection_suspected",
+    "background_candidates"
   ],
   "additionalProperties": false
 }

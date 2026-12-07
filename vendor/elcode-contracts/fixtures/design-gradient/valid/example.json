@@ -1,0 +1,15 @@
+{
+  "angle": 45,
+  "stops": [
+    {
+      "offset": 0,
+      "colour": "#E16929",
+      "opacity": 1
+    },
+    {
+      "offset": 1,
+      "colour": "#F8C991",
+      "opacity": 0.85
+    }
+  ]
+}

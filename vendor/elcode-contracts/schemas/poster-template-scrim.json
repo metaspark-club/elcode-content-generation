@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-scrim.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateScrim",
+  "description": "The background scrim mode, placement, colour role and opacity.",
+  "type": "object",
+  "properties": {
+    "mode": {
+      "enum": ["none", "band", "gradient"]
+    },
+    "bbox": {
+      "anyOf": [
+        {
+          "$ref": "poster-template-bbox.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "colour_role": {
+      "enum": ["background", "text", "accent", "neutral"]
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["mode", "bbox", "colour_role", "opacity"],
+  "additionalProperties": false
+}

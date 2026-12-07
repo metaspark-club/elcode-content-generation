@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-shadow.json",
+  "x-schema-version": 1,
+  "title": "DesignShadow",
+  "description": "Layer shadow offsets and blur in canvas units.",
+  "type": "object",
+  "properties": {
+    "dx": {
+      "type": "number",
+      "minimum": -200,
+      "maximum": 200
+    },
+    "dy": {
+      "type": "number",
+      "minimum": -200,
+      "maximum": 200
+    },
+    "blur": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200
+    },
+    "colour": {
+      "$ref": "content-hex-colour.json"
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["dx", "dy", "blur", "colour", "opacity"],
+  "additionalProperties": false
+}

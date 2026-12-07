@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result, direct_art
-from content_gen.agents.v3_checks import pick_best
+from content_gen.agents.v3_checks import rank_passing
 from content_gen.agents.v3_vision_critic import CritiqueInput, SeedVerdict, critique_backgrounds
 from content_gen.ports.image import (
     GenerateImageRequest,
@@ -28,7 +28,11 @@ class BackgroundResult:
     fallback_used: bool = False
     warnings: tuple[str, ...] = ()
     scored: tuple[tuple[ImageOutput, SeedVerdict], ...] = ()
-    final: ImageOutput | None = None
+    delivered: tuple[ImageOutput, ...] = ()
+
+    @property
+    def candidates(self) -> list[str]:
+        return [asset_id(image.s3_key) for image in self.delivered]
 
     @property
     def vision_scores(self) -> list[dict[str, object]]:
@@ -39,30 +43,30 @@ class BackgroundResult:
 
     @property
     def vision_image(self) -> ImageInput | None:
-        if self.final is None:
+        if not self.delivered:
             return None
-        return ImageInput(asset_id(self.final.s3_key), self.final.s3_key)
+        key = self.delivered[0].s3_key
+        return ImageInput(asset_id(key), key)
 
     def assets_for(self, document: Mapping[str, object]) -> list[dict[str, object]]:
         assets = [asset_receipt(image) for image, _ in self.scored]
-        if self.final is not None:
-            assets.append(asset_receipt(self.final))
+        assets.extend(asset_receipt(image) for image in self.delivered)
         ids = {entry["asset_id"] for entry in assets}
         if len(ids) != len(assets) or any(s["asset_id"] not in ids for s in self.vision_scores):
             raise VisualOutputError("Generated assets do not cover the scored backgrounds")
         if isinstance(self.choice, GeneratedBackground):
             first = records(document["layers"])[0]
             if (
-                self.final is None
+                not self.delivered
                 or first.get("type") != "image"
                 or first.get("role") != "background"
-                or mapping(first.get("props")).get("asset_id") != assets[-1]["asset_id"]
+                or mapping(first.get("props")).get("asset_id") != self.candidates[0]
             ):
                 raise VisualOutputError("Generated assets do not cover the design background")
         return assets
 
     def image_tones(self, document: Mapping[str, object]) -> Mapping[str, str]:
-        if self.final is None:
+        if not self.delivered:
             return {}
         base = records(document["layers"])[0]
         return {str(base["id"]): _palette(self.direction)[0]}
@@ -136,26 +140,37 @@ async def generate_background(
             verdict = await _judge(run, direction, image, inp.language)
             scored.append((image, verdict))
             verdicts.append(verdict)
-        best = pick_best(verdicts)
-        if best is not None:
+        ranked = rank_passing(verdicts)
+        if ranked:
             await run.stage("image_generation")
-            try:
-                (final,) = await run.image_job(
-                    UpscaleImageRequest(
-                        request_id=f"{run.operation_id}:upscale",
-                        source_key=best.s3_key,
-                        output_prefix=f"{prefix}/final",
-                    ),
-                )
-            except IMAGE_JOB_FAILURES:
+            delivered = []
+            for rank, verdict in enumerate(ranked, start=1):
+                suffix = "" if rank == 1 else f":{rank}"
+                final_prefix = f"{prefix}/final" if rank == 1 else f"{prefix}/final/{rank}"
+                try:
+                    (image,) = await run.image_job(
+                        UpscaleImageRequest(
+                            request_id=f"{run.operation_id}:upscale{suffix}",
+                            source_key=verdict.s3_key,
+                            output_prefix=final_prefix,
+                        ),
+                    )
+                except IMAGE_JOB_FAILURES:
+                    continue
+                # Upscaling introduces no new generation seed (workers may report 0).
+                delivered.append(replace(image, seed=verdict.seed))
+                if len(delivered) == 3:
+                    break
+            if not delivered:
                 break
-            # Upscaling introduces no new generation seed (workers may report 0).
-            final = replace(final, seed=best.seed)
+            final = delivered[0]
             run.ctx.provenance.record_image("image", direction.prompt_ref, final.model, final.seed)
             choice = GeneratedBackground(
                 asset_id(final.s3_key), final.model, final.seed, direction.prompt_ref
             )
-            return BackgroundResult(direction, choice, scored=tuple(scored), final=final)
+            return BackgroundResult(
+                direction, choice, scored=tuple(scored), delivered=tuple(delivered)
+            )
 
         if round_no == 0:
             highest = max(verdicts, key=lambda v: cast(int, v.score["overall"]))

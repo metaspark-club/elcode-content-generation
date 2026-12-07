@@ -8,7 +8,7 @@
   "input_hash": "sha256:53494721df86c16af8f73863b6c16904e7c5fd65c5c1ff66d1bb00229fc44e38",
   "output": {
     "design_document": {
-      "schema_version": 1,
+      "schema_version": 2,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -127,6 +127,7 @@
       ]
     },
     "background_fallback_used": false,
+    "background_candidates": ["asset_gen_70b6aea73268490ac11c"],
     "generated_assets": [
       {
         "asset_id": "asset_gen_70b6aea73268490ac11c",

@@ -16,6 +16,7 @@ from sqlalchemy import Engine, create_engine
 from starlette.middleware.base import RequestResponseEndpoint
 
 from content_gen import __version__
+from content_gen.adapters.real.s3_object_store import S3ObjectStore
 from content_gen.api.auth import (
     ServiceAuthenticationError,
     SharedSecretAuthenticator,
@@ -137,10 +138,10 @@ def create_app(
                 "Set either CONTENT_GEN_IMAGE_CONFIG or CONTENT_GEN_IMAGE_WORKER_CONFIG"
             )
         if settings.image_worker_config is not None:
-            if not settings.objects_dir.is_dir():
+            if settings.objects_backend == "local" and not settings.objects_dir.is_dir():
                 raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must be an existing shared directory")
             image_worker = _load_image_worker(settings.image_worker_config)
-        elif settings.objects_dir.name != "objects":
+        elif settings.objects_backend == "local" and settings.objects_dir.name != "objects":
             raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must name a directory called objects")
         models = _load_models(settings.models_config)
         if settings.image_config is not None:
@@ -152,7 +153,16 @@ def create_app(
         postgres: PostgresOperationStore | None = None
         runner: OperationRunner | None = None
         provenance_engine: Engine | None = None
+        object_store: S3ObjectStore | None = None
         try:
+            if settings.objects_backend == "s3":
+                object_store = await asyncio.to_thread(
+                    S3ObjectStore.from_env,
+                    settings.objects_bucket,
+                    settings.objects_region,
+                    settings.objects_endpoint,
+                    os.environ,
+                )
             if models is not None:
                 live = build_live_pipelines(
                     models,
@@ -161,6 +171,7 @@ def create_app(
                     image=image,
                     image_worker=image_worker,
                     objects_dir=settings.objects_dir if image_worker is not None else None,
+                    object_store=object_store,
                     asset_locator=NoAssetLocator(),
                 )
 
@@ -231,10 +242,14 @@ def create_app(
                     if live is not None:
                         await live.aclose()
             finally:
-                if provenance_engine is not None:
-                    await asyncio.to_thread(provenance_engine.dispose)
-                if postgres is not None:
-                    await asyncio.to_thread(postgres.close)
+                try:
+                    if object_store is not None:
+                        await object_store.aclose()
+                finally:
+                    if provenance_engine is not None:
+                        await asyncio.to_thread(provenance_engine.dispose)
+                    if postgres is not None:
+                        await asyncio.to_thread(postgres.close)
 
     app = FastAPI(title="ELCODE Content Generation", version=__version__, lifespan=lifespan)
     app.state.readiness = Readiness(

@@ -1,0 +1,206 @@
+{
+  "schema_version": 2,
+  "post_id": "post_elcode_demo",
+  "version": 2,
+  "language": "en",
+  "canvas": {
+    "w": 1080,
+    "h": 1350,
+    "format": "instagram_static_4_5",
+    "template": "template_elcode_network_v1"
+  },
+  "tokens_ref": "pkg_elcode_v2",
+  "layers": [
+    {
+      "id": "layer_bg",
+      "type": "image",
+      "role": "background",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "w": 1080,
+        "h": 1350
+      },
+      "props": {
+        "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+        "fit": "cover",
+        "opacity": 1,
+        "crop": {
+          "x": 0.1,
+          "y": 0.25,
+          "w": 0.8,
+          "h": 0.5
+        },
+        "radius": 20,
+        "flip_x": true,
+        "flip_y": false
+      },
+      "last_changed_by": "ai",
+      "provenance": {
+        "node": "image",
+        "model": "fixture-image",
+        "seed": 41,
+        "prompt": "generate_visual_draft.v1@0.1.0",
+        "bundle_version": 2
+      },
+      "name": "Cropped background",
+      "locked": true
+    },
+    {
+      "id": "layer_triangle",
+      "type": "shape",
+      "role": "decoration",
+      "bbox": {
+        "x": -90,
+        "y": 1170,
+        "w": 1250,
+        "h": 360
+      },
+      "props": {
+        "fill": "#E16929",
+        "opacity": 0.8,
+        "kind": "polygon",
+        "points": [
+          {
+            "x": 0,
+            "y": 1
+          },
+          {
+            "x": 0.5,
+            "y": 0
+          },
+          {
+            "x": 1,
+            "y": 1
+          }
+        ],
+        "gradient": {
+          "angle": 45,
+          "stops": [
+            {
+              "offset": 0,
+              "colour": "#E16929",
+              "opacity": 1
+            },
+            {
+              "offset": 1,
+              "colour": "#F8C991",
+              "opacity": 0.85
+            }
+          ]
+        },
+        "stroke": {
+          "colour": "#161616",
+          "width": 2.5
+        },
+        "radius": 0
+      },
+      "last_changed_by": "user",
+      "provenance": {
+        "node": "user",
+        "model": "deterministic",
+        "seed": null,
+        "prompt": null,
+        "bundle_version": 2
+      },
+      "name": "Triangle",
+      "rotation": 15,
+      "shadow": {
+        "dx": -6,
+        "dy": 12.5,
+        "blur": 24,
+        "colour": "#28263F",
+        "opacity": 0.35
+      }
+    },
+    {
+      "id": "layer_note",
+      "type": "text",
+      "role": "text",
+      "bbox": {
+        "x": 100,
+        "y": 140,
+        "w": 875,
+        "h": 190
+      },
+      "props": {
+        "text": "Build something together",
+        "font_family": "Inter",
+        "font_weight": 600,
+        "font_size": 58,
+        "colour": "#161616",
+        "align": "left",
+        "opacity": 1,
+        "lines": ["Build something", "together"],
+        "italic": true,
+        "letter_spacing": -0.75,
+        "text_case": "upper",
+        "valign": "middle",
+        "autofit": true
+      },
+      "last_changed_by": "user",
+      "provenance": {
+        "node": "user",
+        "model": "deterministic",
+        "seed": null,
+        "prompt": null,
+        "bundle_version": 2
+      },
+      "name": "Editor note",
+      "rotation": -12.5,
+      "hidden": true
+    },
+    {
+      "id": "layer_cta",
+      "type": "text",
+      "role": "cta",
+      "bbox": {
+        "x": 100,
+        "y": 370,
+        "w": 875,
+        "h": 190
+      },
+      "props": {
+        "text": "Tell us",
+        "font_family": "Inter",
+        "font_weight": 600,
+        "font_size": 28,
+        "colour": "#161616",
+        "align": "left",
+        "opacity": 1
+      },
+      "last_changed_by": "ai",
+      "provenance": {
+        "node": "compose",
+        "model": "deterministic",
+        "seed": null,
+        "prompt": null,
+        "bundle_version": 2
+      }
+    },
+    {
+      "id": "layer_logo",
+      "type": "image",
+      "role": "logo",
+      "bbox": {
+        "x": 100,
+        "y": 1170,
+        "w": 150,
+        "h": 62
+      },
+      "props": {
+        "asset_id": "asset_elcode_logo",
+        "fit": "contain",
+        "opacity": 1
+      },
+      "last_changed_by": "ai",
+      "provenance": {
+        "node": "compose",
+        "model": "deterministic",
+        "seed": null,
+        "prompt": null,
+        "bundle_version": 2
+      }
+    }
+  ]
+}

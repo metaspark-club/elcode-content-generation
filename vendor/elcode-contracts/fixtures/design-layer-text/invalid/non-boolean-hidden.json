@@ -1,0 +1,37 @@
+{
+  "id": "layer_note",
+  "type": "text",
+  "role": "text",
+  "bbox": {
+    "x": 100,
+    "y": 140,
+    "w": 875,
+    "h": 190
+  },
+  "props": {
+    "text": "Build something together",
+    "font_family": "Inter",
+    "font_weight": 600,
+    "font_size": 58,
+    "colour": "#161616",
+    "align": "left",
+    "opacity": 1,
+    "lines": ["Build something", "together"],
+    "italic": true,
+    "letter_spacing": -0.75,
+    "text_case": "upper",
+    "valign": "middle",
+    "autofit": true
+  },
+  "last_changed_by": "user",
+  "provenance": {
+    "node": "user",
+    "model": "deterministic",
+    "seed": null,
+    "prompt": null,
+    "bundle_version": 2
+  },
+  "name": "Editor note",
+  "rotation": -12.5,
+  "hidden": "yes"
+}

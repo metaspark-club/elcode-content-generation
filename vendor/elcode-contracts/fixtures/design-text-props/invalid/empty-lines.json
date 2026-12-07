@@ -1,0 +1,15 @@
+{
+  "text": "Build something together",
+  "font_family": "Inter",
+  "font_weight": 600,
+  "font_size": 58,
+  "colour": "#161616",
+  "align": "left",
+  "opacity": 1,
+  "lines": [],
+  "italic": true,
+  "letter_spacing": -0.75,
+  "text_case": "upper",
+  "valign": "middle",
+  "autofit": true
+}

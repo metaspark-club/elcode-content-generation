@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-layer-text.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignLayerText",
-  "description": "An editable image, text or shape layer in a design.",
+  "description": "An editable text layer in a design.",
   "type": "object",
   "properties": {
     "id": {
@@ -13,7 +13,7 @@
       "const": "text"
     },
     "role": {
-      "enum": ["headline", "subhead", "cta", "tag", "disclaimer"]
+      "enum": ["headline", "subhead", "cta", "tag", "disclaimer", "text"]
     },
     "bbox": {
       "$ref": "design-bbox.json"
@@ -26,6 +26,26 @@
     },
     "provenance": {
       "$ref": "design-layer-provenance.json"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "rotation": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180,
+      "description": "Rotation in degrees. Omission means 0 degrees."
+    },
+    "hidden": {
+      "type": "boolean"
+    },
+    "locked": {
+      "type": "boolean"
+    },
+    "shadow": {
+      "$ref": "design-shadow.json"
     }
   },
   "required": ["id", "type", "role", "bbox", "props", "last_changed_by", "provenance"],

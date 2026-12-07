@@ -14,6 +14,7 @@ from content_gen.adapters.fakes.image import FakeImageWorker
 from content_gen.adapters.real.image_worker import HttpImageWorker
 from content_gen.adapters.real.local_object_store import LocalObjectStore
 from content_gen.adapters.real.openai_compat import ModelPorts, build_model_ports
+from content_gen.adapters.real.s3_object_store import S3ObjectStore
 from content_gen.adapters.real.sovereign_image import SovereignImageClient
 from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.operations.generate_captions import (
@@ -32,6 +33,7 @@ from content_gen.pipelines.visuals.state import VisualGraphDeps
 from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
 from content_gen.ports.image import ImageJob
 from content_gen.ports.model import ModelPort, VisionModelPort
+from content_gen.ports.object_store import ObjectWriterPort
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
 from content_gen.prompts.registry import (
     DEFAULT_LIBRARY_DIR,
@@ -109,7 +111,7 @@ class _EncodedObjectStore:
 class _StoredFakeImageWorker(FakeImageWorker):
     """Expose generated fake objects to the same reader the real vision port uses."""
 
-    def __init__(self, store: _EncodedObjectStore) -> None:
+    def __init__(self, store: ObjectWriterPort) -> None:
         super().__init__()
         self._store = store
         self._stored_jobs: set[str] = set()
@@ -145,6 +147,7 @@ def build_live_pipelines(
     image: ImageModelConfig | None,
     image_worker: ImageWorkerConfig | None = None,
     objects_dir: Path | None = None,
+    object_store: S3ObjectStore | None = None,
     asset_locator: AssetLocatorPort | None = None,
     client: httpx.AsyncClient | None = None,
     wrap_model: Callable[[ModelPort], ModelPort] | None = None,
@@ -155,7 +158,11 @@ def build_live_pipelines(
         raise ModelRegistryError("Live pipelines require an embedding endpoint")
     if image is not None and image_worker is not None:
         raise ValueError("Choose one live image backend")
-    if image_worker is not None and (objects_dir is None or not objects_dir.is_dir()):
+    if (
+        image_worker is not None
+        and object_store is None
+        and (objects_dir is None or not objects_dir.is_dir())
+    ):
         raise ValueError("The image worker requires an existing shared object directory")
     image_endpoint = image_worker or image
     key_name = image_endpoint.api_key_env if image_endpoint is not None else None
@@ -164,7 +171,9 @@ def build_live_pipelines(
         raise ModelRegistryError(f"Set {key_name} to configure image authentication")
 
     prompts = load_default_prompts()
-    store = _EncodedObjectStore(LocalObjectStore(objects_dir or workdir / "objects"))
+    store = object_store or _EncodedObjectStore(
+        LocalObjectStore(objects_dir or workdir / "objects")
+    )
     ports = build_model_ports(registry, env=env, store=store, client=client)
     assert ports.embedder is not None
     model = ports.text if wrap_model is None else wrap_model(ports.text)

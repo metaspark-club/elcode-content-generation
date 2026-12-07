@@ -1,0 +1,8 @@
+[image]
+base_url = "https://backend.sovereigneg.com/v1"
+api_key_env = "SOVEREIGN_API_KEY"
+model = "flux-2-klein-4b"
+size = "896x1120"
+supports_seed = false
+supports_references = false
+timeout_s = 120.0

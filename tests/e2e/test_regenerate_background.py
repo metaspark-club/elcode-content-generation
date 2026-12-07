@@ -171,9 +171,9 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
         mapping(after[0]["props"])["asset_id"] != mapping(original_layers[0]["props"])["asset_id"]
     )
     assets = records(output["generated_assets"])
-    assert len(assets) == 3
+    assert len(assets) == 4
     assert_generated_assets(assets, worker)
-    assert_generated_background(assets[-1], after[0], worker)
+    assert_generated_background(assets[2], after[0], worker)
     assert json.dumps(after[1:], sort_keys=True) == json.dumps(expected_layers[1:], sort_keys=True)
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")

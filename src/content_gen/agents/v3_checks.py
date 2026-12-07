@@ -108,13 +108,18 @@ def apply_auto_fails(
     return out.model_dump(by_alias=True)
 
 
-def pick_best(verdicts: Sequence[SeedVerdict]) -> SeedVerdict | None:
-    return max(
+def rank_passing(verdicts: Sequence[SeedVerdict]) -> list[SeedVerdict]:
+    return sorted(
         (v for v in verdicts if v.score["pass"] is True),
         key=lambda v: (
             cast(int, v.score["overall"]),
             -v.signals.max_busyness,
             -v.signals.palette_distance,
         ),
-        default=None,
+        reverse=True,
     )
+
+
+def pick_best(verdicts: Sequence[SeedVerdict]) -> SeedVerdict | None:
+    ranked = rank_passing(verdicts)
+    return ranked[0] if ranked else None

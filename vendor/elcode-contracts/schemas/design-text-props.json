@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-text-props.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignTextProps",
   "description": "Rendering properties for a text layer.",
   "type": "object",
@@ -40,6 +40,31 @@
       "type": "number",
       "minimum": 0,
       "maximum": 1
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "description": "Computed line breaks. Semantic rule: The lines contain the same words as text in the same order."
+    },
+    "italic": {
+      "type": "boolean"
+    },
+    "letter_spacing": {
+      "type": "number",
+      "minimum": -20,
+      "maximum": 100
+    },
+    "text_case": {
+      "enum": ["none", "upper"]
+    },
+    "valign": {
+      "enum": ["top", "middle", "bottom"]
+    },
+    "autofit": {
+      "type": "boolean"
     }
   },
   "required": ["text", "font_family", "font_weight", "font_size", "colour", "align", "opacity"],

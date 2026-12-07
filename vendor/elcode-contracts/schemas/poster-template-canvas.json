@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-canvas.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateCanvas",
+  "description": "The fixed 1080 × 1350 poster template artboard.",
+  "type": "object",
+  "properties": {
+    "w": {
+      "const": 1080
+    },
+    "h": {
+      "const": 1350
+    },
+    "format": {
+      "const": "instagram_static_4_5"
+    }
+  },
+  "required": ["w", "h", "format"],
+  "additionalProperties": false
+}

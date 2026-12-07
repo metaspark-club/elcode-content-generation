@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-bbox.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateBbox",
+  "description": "Pixel position and dimensions within the template artboard. Containment is checked by the template consumer.",
+  "type": "object",
+  "properties": {
+    "x": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1079
+    },
+    "y": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1349
+    },
+    "w": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1080
+    },
+    "h": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1350
+    }
+  },
+  "required": ["x", "y", "w", "h"],
+  "additionalProperties": false
+}

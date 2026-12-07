@@ -42,6 +42,9 @@ def _bind_image_receipts(
         receipt.update(s3_key=key, asset_id=identifier)
     for score in cast(list[dict[str, object]], output.get("vision_scores", [])):
         score["asset_id"] = ids[str(score["asset_id"])]
+    output["background_candidates"] = [
+        ids[identifier] for identifier in cast(list[str], output["background_candidates"])
+    ]
     design = cast(dict[str, object], output["design_document"])
     for layer in cast(list[dict[str, object]], design["layers"]):
         props = cast(dict[str, object], layer["props"])

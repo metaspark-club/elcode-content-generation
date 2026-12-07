@@ -12,7 +12,6 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 
 COPY src ./src
 COPY contracts ./contracts
-COPY templates ./templates
 COPY config/ config/
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
