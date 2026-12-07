@@ -17,6 +17,11 @@ from content_gen.ports.embedding import EmbeddingPort
 __all__ = ["CandidateLint", "Issue", "LintContext", "LintReport", "lint"]
 
 
+# BGE-M3 scores distinct captions about one offer up to 0.93 and copies with swapped
+# synonyms or reordered sentences from 0.95 (measured on live drafts, 2026-12-07).
+NEAR_DUPLICATE = 0.94
+
+
 @dataclass(frozen=True)
 class LintReport:
     results: tuple[CandidateLint, ...]
@@ -44,7 +49,7 @@ async def lint(candidates: CaptionSet, ctx: LintContext, embedder: EmbeddingPort
         raise ValueError("Embedding port must return finite, same-dimensional nonempty vectors")
     for later, vector in enumerate(embeddings):
         hard = results[later].hard
-        if any(cosine(earlier, vector) >= 0.85 for earlier in embeddings[:later]):
+        if any(cosine(earlier, vector) >= NEAR_DUPLICATE for earlier in embeddings[:later]):
             hard += (
                 Issue("near_duplicate", "Make this candidate distinct from earlier candidates."),
             )
