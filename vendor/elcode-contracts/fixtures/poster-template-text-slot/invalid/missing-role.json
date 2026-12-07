@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "bbox": {
+    "x": 80,
+    "y": 970,
+    "w": 920,
+    "h": 220
+  },
+  "max_chars": 38,
+  "max_lines": 2,
+  "font_role": "headline",
+  "font_size_min": 64,
+  "font_size_max": 96,
+  "line_height": 1.1,
+  "align": "left",
+  "valign": "top"
+}

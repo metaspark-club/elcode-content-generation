@@ -1,9 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "content-generate-visual-draft-output.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "ContentGenerateVisualDraftOutput",
-  "description": "PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
+  "description": "V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only. Semantic rule: When background_fallback_used is true, warnings must be non-empty.",
   "type": "object",
   "properties": {
     "poster_copy": {
@@ -51,6 +51,16 @@
     "injection_suspected": {
       "type": "boolean",
       "description": "Whether prompt injection was suspected in untrusted input."
+    },
+    "background_candidates": {
+      "type": "array",
+      "items": {
+        "$ref": "content-asset-id.json"
+      },
+      "minItems": 0,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "description": "Semantic rules: Every ID appears in generated_assets. The first ID is the asset used by the design background layer. The array is empty when the design uses no generated background."
     }
   },
   "required": [
@@ -63,7 +73,8 @@
     "generated_assets",
     "warnings",
     "needs_input",
-    "injection_suspected"
+    "injection_suspected",
+    "background_candidates"
   ],
   "additionalProperties": false
 }

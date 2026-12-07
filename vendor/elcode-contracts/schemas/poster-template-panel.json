@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-panel.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplatePanel",
+  "description": "A solid brand-colour block behind the text.",
+  "type": "object",
+  "properties": {
+    "bbox": {
+      "$ref": "poster-template-bbox.json"
+    },
+    "colour_role": {
+      "enum": ["background", "text", "accent", "neutral"]
+    }
+  },
+  "required": ["bbox", "colour_role"],
+  "additionalProperties": false
+}

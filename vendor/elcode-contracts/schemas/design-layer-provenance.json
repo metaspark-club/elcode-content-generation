@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-layer-provenance.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignLayerProvenance",
-  "description": "The pipeline step, model and prompt behind a layer.",
+  "description": "The origin of a layer. For a layer created in the editor, use node user and model deterministic, with seed and prompt set to null and bundle_version set to the bundle used by the design.",
   "type": "object",
   "properties": {
     "node": {
-      "$ref": "content-id.json"
+      "$ref": "content-id.json",
+      "description": "Pipeline step ID or user for a layer created in the editor."
     },
     "model": {
       "type": "string",

@@ -1,0 +1,25 @@
+{
+  "fill": "#E16929",
+  "opacity": 0.8,
+  "kind": "polygon",
+  "gradient": {
+    "angle": 45,
+    "stops": [
+      {
+        "offset": 0,
+        "colour": "#E16929",
+        "opacity": 1
+      },
+      {
+        "offset": 1,
+        "colour": "#F8C991",
+        "opacity": 0.85
+      }
+    ]
+  },
+  "stroke": {
+    "colour": "#161616",
+    "width": 2.5
+  },
+  "radius": 0
+}

@@ -32,7 +32,7 @@
     },
     "rationale": "Keep the headline high and use a simple network diagram to illustrate collaboration.",
     "design_document": {
-      "schema_version": 1,
+      "schema_version": 2,
       "post_id": "post_elcode_demo",
       "version": 1,
       "language": "en",
@@ -186,6 +186,7 @@
     ],
     "alt_text": "Network diagram beneath the headline “Need different skills for one project?” and CTA “Tell us”.",
     "background_fallback_used": false,
+    "background_candidates": ["asset_gen_fe40a8cf4921f17a9d7b"],
     "generated_assets": [
       {
         "asset_id": "asset_gen_fe40a8cf4921f17a9d7b",

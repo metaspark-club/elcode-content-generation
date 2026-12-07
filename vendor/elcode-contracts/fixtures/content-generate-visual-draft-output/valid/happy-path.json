@@ -24,7 +24,7 @@
   },
   "rationale": "Keep the headline high and use a simple network diagram to illustrate collaboration.",
   "design_document": {
-    "schema_version": 1,
+    "schema_version": 2,
     "post_id": "post_elcode_demo",
     "version": 1,
     "language": "en",
@@ -187,9 +187,19 @@
       "model_version": "fixture-image-1",
       "width": 1080,
       "height": 1350
+    },
+    {
+      "asset_id": "asset_gen_7421c5d9723577b53699",
+      "s3_key": "generated/brand_elcode/op_elcode_generate_visual_draft_happy_path/seed_43_upscaled.png",
+      "seed": 43,
+      "model": "fixture-image",
+      "model_version": "fixture-image-1",
+      "width": 1080,
+      "height": 1350
     }
   ],
   "warnings": [],
   "needs_input": [],
-  "injection_suspected": false
+  "injection_suspected": false,
+  "background_candidates": ["asset_gen_18f3caa04771bcfbde2b", "asset_gen_7421c5d9723577b53699"]
 }

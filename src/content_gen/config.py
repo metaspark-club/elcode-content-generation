@@ -23,7 +23,11 @@ class Settings(BaseSettings):
     caption_timeout_s: float = Field(default=90.0, gt=0, allow_inf_nan=False)
     pipeline_backend: Literal["stub", "live"] = "stub"
     models_config: Path | None = None
+    objects_backend: Literal["local", "s3"] = "local"
     objects_dir: Path = Path("var/objects")
+    objects_bucket: str = ""
+    objects_region: str = ""
+    objects_endpoint: str | None = None
     image_config: Path | None = None
     image_worker_config: Path | None = None
     database_url: str = Field(

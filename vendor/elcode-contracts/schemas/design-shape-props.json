@@ -1,20 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-shape-props.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignShapeProps",
-  "description": "Rendering properties for a solid shape layer.",
-  "type": "object",
-  "properties": {
-    "fill": {
-      "$ref": "content-hex-colour.json"
+  "description": "Rendering properties for a shape layer. Points are required exactly when kind is polygon.",
+  "oneOf": [
+    {
+      "$ref": "design-non-polygon-props.json"
     },
-    "opacity": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 1
+    {
+      "$ref": "design-polygon-props.json"
     }
-  },
-  "required": ["fill", "opacity"],
-  "additionalProperties": false
+  ]
 }

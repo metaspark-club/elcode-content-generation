@@ -14,8 +14,9 @@ from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.ports.asset_locator import NoAssetLocator
 from content_gen.ports.image import MatteImageRequest, SegmentImageRequest, SubjectBox
 from content_gen.ports.registry import ModelRegistry
-from content_gen.prompts.blocks.core import mapping, records
+from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
+from tests.unit.agents.test_v3_vision_critic import score
 
 from .caption_scripts import BLOOM, load_snapshot, pin_snapshot
 from .caption_scripts import registries as shared_registries
@@ -46,7 +47,6 @@ from .visual_scripts import (
     direction_reply,
     fixture_request,
     locate_test_photo,
-    passing_scores,
     poster_reply,
 )
 
@@ -66,14 +66,19 @@ class Row:
     fallback_warning: str | None = None
     score_count: int = 0
     asset_count: int = 0
+    candidate_scores: tuple[int, ...] = (82, 91)
+    upscale_fail: bool = False
     cutout_case: str | None = None
     cutout_warning: str | None = None
 
 
 ROWS = (
-    Row("happy-generate", score_count=2, asset_count=3),  # #147: run the shared fixture as-is.
+    Row("happy-generate", score_count=2, asset_count=4),  # #147: run the shared fixture as-is.
+    Row(  # MI-080: publish the three best passing images at delivery size in ranked order.
+        "three-ranked-candidates", score_count=4, asset_count=7, candidate_scores=(75, 96, 83, 91)
+    ),
     Row(  # #78 / #31, #142: use V3 advice for exactly one retry.
-        "baked-text-retry", reject_rounds=(0,), score_count=4, asset_count=5
+        "baked-text-retry", reject_rounds=(0,), score_count=4, asset_count=6
     ),
     Row(  # #147 / #31, #142: preserve scored seeds when falling back to a brand token.
         "critic-gives-up",
@@ -95,31 +100,39 @@ ROWS = (
         fail=True,
         fallback_warning="The background could not be generated; a brand colour was used instead.",
     ),
+    Row(  # MI-080: passing seed images cannot be offered when upscaling fails.
+        "fallback-has-no-candidates",
+        fallback_warning="The background could not be generated; a brand photo was used instead.",
+        hero=PHOTO,
+        score_count=2,
+        asset_count=2,
+        upscale_fail=True,
+    ),
     Row("photo-mode", mode="asset", template=PHOTO_TEMPLATE, hero=PHOTO),  # #78 / #31: V2 photo.
     Row("solid-mode", mode="solid"),  # #78 / #27, #31: intentional solid, no fallback.
     Row("cancel-mid-image", cancel=True),  # #78 / #73: stop the in-flight worker job.
     Row("bad-template", template=NOPE),  # #78 / #69: reject unknown IDs before running models.
-    Row("second-brand", bloom=True, score_count=2, asset_count=3),  # #78 / AGENTS rule 4.
+    Row("second-brand", bloom=True, score_count=2, asset_count=4),  # #78 / AGENTS rule 4.
     # #95: only usable, scoped subjects reach the worker and the editable design.
     Row(
         "cutout-layer-added",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=4,
+        asset_count=5,
         cutout_case="generated",
     ),
     Row(
         "cutout-cached-mask",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="cached",
     ),
     Row(
         "cutout-consent-dropped",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="consent",
         cutout_warning="cutout_dropped:Consent is not recorded.",
     ),
@@ -127,7 +140,7 @@ ROWS = (
         "cutout-worker-down",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="worker_down",
         cutout_warning="cutout_unavailable",
     ),
@@ -135,7 +148,7 @@ ROWS = (
         "cutout-foreign-brand-dropped",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="foreign",
         cutout_warning="cutout_dropped:photo_out_of_scope",
     ),
@@ -143,7 +156,7 @@ ROWS = (
         "cutout-overlaps-text-dropped",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="overlap",
         cutout_warning="cutout_dropped:subject_box_overlaps_text_or_logo",
     ),
@@ -151,7 +164,7 @@ ROWS = (
         "cutout-no-source-key",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="no_key",
         cutout_warning="cutout_unavailable:no_source_key",
     ),
@@ -159,7 +172,7 @@ ROWS = (
         "cutout-foreign-cached-mask-dropped",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="foreign_mask",
         cutout_warning="cutout_dropped:mask_out_of_scope",
     ),
@@ -168,7 +181,7 @@ ROWS = (
         "cutout-subject-outside-slot",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=3,
+        asset_count=4,
         cutout_case="outside_slot",
         cutout_warning="cutout_dropped:subject_box_outside_slot",
     ),
@@ -268,6 +281,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                     bloom=row.bloom,
                     cutout=cutout_photo if row.cutout_case else None,
                     subject_box=subject_box,
+                    seeds=len(row.candidate_scores),
                 )
             ]
             * (2 if row.reject_rounds else 1),
@@ -282,8 +296,8 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         }
     )
     vision_script: dict[str, list[Reply]] = {}
-    if row.asset_count > row.score_count:
-        vision_script[V3] = passing_scores()
+    if row.asset_count > row.score_count or row.upscale_fail:
+        vision_script[V3] = [Reply.json(score(overall)) for overall in row.candidate_scores]
     if row.template != NOPE and not row.cancel:
         description = "Folded linen" if row.bloom else "Folded paper modules"
         vision_script[V4] = [Reply.json({"alt_text": f'{description} with the text "{headline}"'})]
@@ -292,6 +306,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         reject_rounds=row.reject_rounds,
         fail=row.fail,
         segment_fail=row.cutout_case == "worker_down",
+        upscale_fail=row.upscale_fail,
     )
     locator = (
         locate_test_photo(worker, str(snapshot["brand_id"]))
@@ -321,6 +336,10 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     document = mapping(output["design_document"])
     layers = records(document["layers"])
     first = layers[0]
+    assert document["schema_version"] == 2
+    assert all(
+        "lines" not in mapping(layer["props"]) for layer in layers if layer["type"] == "text"
+    )
     assert first["role"] == "background"
     assert mapping(document["canvas"])["template"] == row.template
     assert output["background_fallback_used"] is (row.fallback_warning is not None)
@@ -333,8 +352,26 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     assert [entry["asset_id"] for entry in scores] == [a["asset_id"] for a in assets[: len(scores)]]
     assert mapping(result["provenance"])["seeds"] == list(dict.fromkeys(a["seed"] for a in assets))
     assert_generated_assets(assets, worker)
-    if row.asset_count > row.score_count:
-        assert_generated_background(assets[row.score_count], first, worker)
+    candidates = strings(output["background_candidates"])
+    if row.mode == "generate" and row.fallback_warning is None:
+        by_id = {entry["asset_id"]: entry for entry in assets}
+        delivered = [by_id[identifier] for identifier in candidates]
+        assert len(delivered) == min(3, len(row.candidate_scores))
+        assert_generated_background(delivered[0], first, worker)
+        passing = sorted(
+            (
+                (cast(int, mapping(entry["score"])["overall"]), by_id[entry["asset_id"]]["seed"])
+                for entry in scores
+                if mapping(entry["score"])["pass"] is True
+            ),
+            key=lambda item: item[0],
+            reverse=True,
+        )
+        assert [item["seed"] for item in delivered] == [seed for _, seed in passing[:3]]
+        for item in delivered:
+            assert (item["width"], item["height"]) == (1080, 1350)
+            with Image.open(BytesIO(worker.read(str(item["s3_key"])))) as image:
+                assert image.size == (1080, 1350)
     elif row.hero:
         assert first["type"] == "image"
         assert mapping(first["props"])["asset_id"] == row.hero
@@ -392,6 +429,8 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                     assert image.getpixel((0, 0)) == 255
     if row.fallback_warning:
         assert row.fallback_warning in cast(list[str], output["warnings"])
+    if row.fallback_warning or row.mode != "generate":
+        assert candidates == []
     if row.mode != "generate":
         assert not worker.requests
     if row.name in {"baked-text-retry", "image-failure"}:

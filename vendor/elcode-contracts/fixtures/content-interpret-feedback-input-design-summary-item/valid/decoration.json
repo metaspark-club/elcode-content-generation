@@ -1,0 +1,50 @@
+{
+  "layer_id": "layer_triangle",
+  "role": "decoration",
+  "type": "shape",
+  "bbox": {
+    "x": -90,
+    "y": 1170,
+    "w": 1250,
+    "h": 360
+  },
+  "props": {
+    "fill": "#E16929",
+    "opacity": 0.8,
+    "kind": "polygon",
+    "points": [
+      {
+        "x": 0,
+        "y": 1
+      },
+      {
+        "x": 0.5,
+        "y": 0
+      },
+      {
+        "x": 1,
+        "y": 1
+      }
+    ],
+    "gradient": {
+      "angle": 45,
+      "stops": [
+        {
+          "offset": 0,
+          "colour": "#E16929",
+          "opacity": 1
+        },
+        {
+          "offset": 1,
+          "colour": "#F8C991",
+          "opacity": 0.85
+        }
+      ]
+    },
+    "stroke": {
+      "colour": "#161616",
+      "width": 2.5
+    },
+    "radius": 0
+  }
+}

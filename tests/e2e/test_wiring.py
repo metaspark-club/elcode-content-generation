@@ -329,4 +329,9 @@ def visual(workdir: Path, *, parity: bool) -> None:
     assert result.passed
     assert [record.agent for record in result.call_records] == ["V1", "V3", "V3"]
     if parity:
-        assert [type(req) for req in worker.requests] == [GenerateImageRequest, UpscaleImageRequest]
+        # Every passing background is delivered as a candidate, so both are upscaled.
+        assert [type(req) for req in worker.requests] == [
+            GenerateImageRequest,
+            UpscaleImageRequest,
+            UpscaleImageRequest,
+        ]

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-point.json",
+  "x-schema-version": 1,
+  "title": "DesignPoint",
+  "description": "A polygon vertex in fractions of its layer bounding box.",
+  "type": "object",
+  "properties": {
+    "x": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "y": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["x", "y"],
+  "additionalProperties": false
+}

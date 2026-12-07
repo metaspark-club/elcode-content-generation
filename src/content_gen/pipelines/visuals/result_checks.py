@@ -27,6 +27,7 @@ from content_gen.pipelines.visuals.design import (
     retain_eligible_cutouts,
     validate_background_update,
     validate_design,
+    without_text_lines,
 )
 from content_gen.pipelines.visuals.templates import (
     boxes_intersect,
@@ -171,10 +172,12 @@ def _validate_cutout(
 def _generated_receipts(
     output: Mapping[str, object], prefix: str, mask_prefix: str | None
 ) -> tuple[
-    dict[str, Mapping[str, object]], Mapping[str, object] | None, Mapping[str, object] | None
+    dict[str, Mapping[str, object]],
+    dict[str, Mapping[str, object]],
+    Mapping[str, object] | None,
 ]:
     seeds: dict[str, Mapping[str, object]] = {}
-    final = None
+    delivered: dict[str, Mapping[str, object]] = {}
     mask = None
     seen: set[str] = set()
     for item in records(output["generated_assets"]):
@@ -195,30 +198,54 @@ def _generated_receipts(
         if not key.startswith(prefix + "/") or folder not in {"bg0", "bg1", "final"} or not path:
             _reject("generated_assets", "Image key must be inside this operation's output prefix")
         if folder == "final":
-            if final is not None or output["background_fallback_used"]:
-                _reject("generated_assets", "Only one successfully chosen background can be final")
-            final = item
+            delivered[identifier] = item
         else:
             seeds[identifier] = item
-    return seeds, final, mask
+    return seeds, delivered, mask
+
+
+def _validate_candidates(
+    output: Mapping[str, object],
+    layer: Mapping[str, object],
+    delivered: Mapping[str, Mapping[str, object]],
+    *,
+    generated: bool,
+) -> list[Mapping[str, object]]:
+    candidates = strings(output["background_candidates"])
+    if not generated:
+        if candidates or delivered:
+            _reject(
+                "background_candidates", "Photo, solid and fallback backgrounds have no candidates"
+            )
+        return []
+    receipt_ids = {item["asset_id"] for item in records(output["generated_assets"])}
+    if not set(candidates) <= receipt_ids:
+        _reject("background_candidates", "Every candidate must appear in generated assets")
+    if not candidates or candidates[0] != mapping(layer["props"]).get("asset_id"):
+        _reject("background_candidates", "The first candidate must be the design background")
+    if set(candidates) != delivered.keys():
+        _reject("background_candidates", "Candidates must match the delivered background receipts")
+    ranked = [delivered[identifier] for identifier in candidates]
+    if any((item["width"], item["height"]) != (1080, 1350) for item in ranked):
+        _reject("generated_assets", "Every candidate must be an upscaled 1080 by 1350 image")
+    if len({item["seed"] for item in ranked}) != len(ranked):
+        _reject("generated_assets", "Candidate images must have distinct seeds")
+    _validate_generated_background(layer, ranked[0])
+    return ranked
 
 
 def _validate_generated_background(
-    layer: Mapping[str, object], receipt: Mapping[str, object] | None
+    layer: Mapping[str, object], receipt: Mapping[str, object]
 ) -> None:
     props = mapping(layer["props"])
     if (
-        receipt is None
-        or layer["type"] != "image"
+        layer["type"] != "image"
         or props.get("asset_id") != receipt["asset_id"]
         or "mask_asset_id" in props
     ):
         _reject("design_document.layers", "Generated background must reference its image receipt")
     provenance = mapping(layer["provenance"])
-    if (provenance["model"], provenance["seed"]) != (receipt["model"], receipt["seed"]) or (
-        receipt["width"],
-        receipt["height"],
-    ) != (1080, 1350):
+    if (provenance.get("model"), provenance.get("seed")) != (receipt["model"], receipt["seed"]):
         _reject("generated_assets", "Chosen background must match its upscaled image receipt")
 
 
@@ -232,33 +259,38 @@ def validate_visual_result(
     document = mapping(output["design_document"])
     validate_design(document)
     layers = records(document["layers"])
+    if layers != without_text_lines(layers):
+        _reject("design_document.layers", "Text layers must omit computed line breaks")
     brand_id = str(snapshot["brand_id"])
-    seeds, final, mask = _generated_receipts(
+    seeds, delivered, mask = _generated_receipts(
         output,
         generated_prefix(brand_id, operation_id),
         cutout_prefix(brand_id) if operation == "content.generate_visual_draft" else None,
     )
     fallback = output["background_fallback_used"]
+    generated = not fallback and (
+        operation == "content.regenerate_background" or data["background_mode"] == "generate"
+    )
+    candidates = _validate_candidates(output, layers[0], delivered, generated=generated)
     if operation == "content.regenerate_background":
         submitted = mapping(data["design_document"])
-        expected, removals = retain_eligible_cutouts(records(submitted["layers"]), snapshot)
+        expected, removals = retain_eligible_cutouts(
+            without_text_lines(records(submitted["layers"])), snapshot
+        )
         validate_background_update({**submitted, "layers": expected}, document)
         if not set(removals) <= set(strings(output["warnings"])):
             _reject("warnings", "Explain why the ineligible cut-out was removed")
         if not existing_library_assets_in_scope(layers, snapshot):
             _reject("design_document.layers", "Design asset is outside the snapshot scope")
-        if fallback:
-            if layers[0] != records(submitted["layers"])[0]:
-                _reject("design_document.layers", "Fallback must retain the submitted background")
-        else:
-            _validate_generated_background(layers[0], final)
+        if fallback and layers[0] != records(submitted["layers"])[0]:
+            _reject("design_document.layers", "Fallback must retain the submitted background")
         return
 
     template = _validate_poster(mapping(output["poster_copy"]), document, data, snapshot)
     _validate_cutout(layers, template, snapshot, mask)
     mode = data["background_mode"]
     mentioned: set[str] = set()
-    passing_seeds: set[object] = set()
+    passing_seeds: dict[object, int] = {}
     for item in records(output["vision_scores"]):
         validate_payload(VISUAL_RESULT_SCHEMA, item["score"], definition="v3_vision_score")
         identifier = str(item["asset_id"])
@@ -269,14 +301,18 @@ def validate_visual_result(
         if score.pass_:
             if not passing_score(score):
                 _reject("vision_scores", "A passing score must satisfy the V3 checks")
-            passing_seeds.add(seeds[identifier]["seed"])
+            passing_seeds[seeds[identifier]["seed"]] = score.overall
 
-    if mode != "generate" and (seeds or final is not None):
+    if mode != "generate" and seeds:
         _reject("generated_assets", "Only generation mode produces generated images")
     if mode == "generate" and not fallback:
-        _validate_generated_background(layers[0], final)
-        if mapping(layers[0]["provenance"])["seed"] not in passing_seeds:
-            _reject("vision_scores", "Chosen background must correspond to a passing seed")
+        if any(item["seed"] not in passing_seeds for item in candidates):
+            _reject("vision_scores", "Every background candidate must correspond to a passing seed")
+        scores = [passing_seeds[item["seed"]] for item in candidates]
+        if scores != sorted(scores, reverse=True):
+            _reject(
+                "background_candidates", "Candidates must be ordered by descending vision score"
+            )
         _validate_library_layers(layers[1:], snapshot)
     else:
         if mode == "solid" and (fallback or layers[0]["type"] != "shape"):

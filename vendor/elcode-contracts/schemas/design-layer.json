@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "design-layer.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "DesignLayer",
   "description": "An editable image, text or shape layer in a design.",
   "oneOf": [

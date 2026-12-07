@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-cutout-slot.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateCutoutSlot",
+  "description": "Where a masked subject photo sits over the background.",
+  "type": "object",
+  "properties": {
+    "bbox": {
+      "$ref": "poster-template-bbox.json"
+    },
+    "fit": {
+      "const": "contain"
+    }
+  },
+  "required": ["bbox", "fit"],
+  "additionalProperties": false
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-stroke.json",
+  "x-schema-version": 1,
+  "title": "DesignStroke",
+  "description": "Shape outline colour and width in canvas units.",
+  "type": "object",
+  "properties": {
+    "colour": {
+      "$ref": "content-hex-colour.json"
+    },
+    "width": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 200
+    }
+  },
+  "required": ["colour", "width"],
+  "additionalProperties": false
+}

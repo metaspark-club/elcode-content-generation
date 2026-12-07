@@ -405,7 +405,7 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         raise ComposeError(f"Template {template.template_id} produces duplicate layer ids.")
 
     document: dict[str, object] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "post_id": inp.post_id,
         "version": inp.version,
         "language": inp.language,

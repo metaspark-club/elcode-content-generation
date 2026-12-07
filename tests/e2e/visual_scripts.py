@@ -32,7 +32,7 @@ from content_gen.operations.visual_operations import (
 )
 from content_gen.pipelines.visuals.state import VisualGraphDeps
 from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
-from content_gen.ports.image import ImageJob, SegmentImageRequest
+from content_gen.ports.image import ImageJob, SegmentImageRequest, UpscaleImageRequest
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records
 from content_gen.prompts.registry import PromptRegistry
@@ -98,6 +98,7 @@ def direction_reply(
     bloom: bool = False,
     cutout: str | None = None,
     subject_box: Mapping[str, float] = SUBJECT_BOX,
+    seeds: int = 2,
 ) -> Reply:
     if bloom:
         out = draft(
@@ -114,6 +115,7 @@ def direction_reply(
         grey = next(str(colour["name"]) for colour in colours if colour["hex"] == TONE)
         out = draft(PROMPT.replace("warm light grey", grey.lower()), template=template)
     value = out.model_dump(mode="json")
+    value["background"]["seeds"] = seeds
     if cutout:
         value.update(
             cutout={"needed": True, "asset_id": cutout, "reason": "The photo carries the message."},
@@ -163,12 +165,18 @@ class VisualWorker(FakeImageWorker):
     """Script OCR using actual output keys; optionally send a real cancel during a poll."""
 
     def __init__(
-        self, *, reject_rounds: tuple[int, ...] = (), fail: bool = False, segment_fail: bool = False
+        self,
+        *,
+        reject_rounds: tuple[int, ...] = (),
+        fail: bool = False,
+        segment_fail: bool = False,
+        upscale_fail: bool = False,
     ) -> None:
         super().__init__(ImageKnobs(steps_until_done=1, fail="gpu oom" if fail else None))
         self.ocr = FakeOcr()
         self.reject_rounds = reject_rounds
         self.segment_fail = segment_fail
+        self.upscale_fail = upscale_fail
         self.on_poll: Callable[[], Awaitable[None]] | None = None
         self.cancelled = False
 
@@ -176,6 +184,11 @@ class VisualWorker(FakeImageWorker):
         if self.segment_fail:
             self.knobs_by_request[req.request_id] = ImageKnobs(fail="segmentation unavailable")
         return await super().segment(req)
+
+    async def upscale(self, req: UpscaleImageRequest) -> str:
+        if self.upscale_fail:
+            self.knobs_by_request[req.request_id] = ImageKnobs(fail="upscale unavailable")
+        return await super().upscale(req)
 
     async def job(self, job_id: str) -> ImageJob:
         job = await super().job(job_id)

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-gradient-stop.json",
+  "x-schema-version": 1,
+  "title": "DesignGradientStop",
+  "description": "A colour and opacity at a fractional position along the gradient.",
+  "type": "object",
+  "properties": {
+    "offset": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "colour": {
+      "$ref": "content-hex-colour.json"
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  },
+  "required": ["offset", "colour", "opacity"],
+  "additionalProperties": false
+}

@@ -38,7 +38,10 @@ def test_template_contract(template_id: str, modes: list[str], *, has_photo_pane
     """#69 / #18, #26, #27: schema, geometry, modes and separate photo/panel layers."""
     template = load_catalogue().get(template_id)
     assert check_template(template) == []
-    schema_path = CATALOGUE_DIR.parent / "contracts/schemas/internal/poster_template.schema.json"
+    schema_path = (
+        Path(__file__).resolve().parents[2]
+        / "contracts/schemas/internal/poster_template.schema.json"
+    )
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     raw = json.loads((CATALOGUE_DIR / f"{template_id}.json").read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(raw)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import Enum, StrEnum
 from typing import Any, Literal
 
+from elcode_contracts._validators import require_unique_items
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -14,7 +15,9 @@ from pydantic import (
     StrictBool,
     StrictInt,
     StrictStr,
+    ValidationInfo,
     constr,
+    field_validator,
 )
 
 
@@ -771,6 +774,8 @@ class Role1(Enum):
     photo = "photo"
     graphic = "graphic"
     disclaimer = "disclaimer"
+    text = "text"
+    decoration = "decoration"
 
 
 class Type4(Enum):
@@ -2095,16 +2100,16 @@ class ProposedKey(RootModel[StrictStr]):
 
 class DesignBbox(BaseModel):
     """
-    The pixel position and dimensions of a layer on a 1080 × 1350 canvas.
+    The pixel position and dimensions of a layer, which may extend beyond the 1080 × 1350 canvas.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    x: StrictInt = Field(..., ge=0, le=1079)
-    y: StrictInt = Field(..., ge=0, le=1349)
-    w: StrictInt = Field(..., ge=1, le=1080)
-    h: StrictInt = Field(..., ge=1, le=1350)
+    x: StrictInt = Field(..., ge=-2160, le=3240)
+    y: StrictInt = Field(..., ge=-2700, le=4050)
+    w: StrictInt = Field(..., ge=1, le=4320)
+    h: StrictInt = Field(..., ge=1, le=5400)
 
 
 class DesignCanvas(BaseModel):
@@ -2119,6 +2124,45 @@ class DesignCanvas(BaseModel):
     h: Literal[1350]
     format: Literal["instagram_static_4_5"]
     template: ContentId
+
+
+class DesignCrop(BaseModel):
+    """
+    Crop rectangle in fractions of the source image. Semantic rule: x + w and y + h must each be at most 1.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    x: float = Field(..., ge=0.0, le=1.0)
+    y: float = Field(..., ge=0.0, le=1.0)
+    w: float = Field(..., gt=0.0, le=1.0)
+    h: float = Field(..., gt=0.0, le=1.0)
+
+
+class DesignGradientStop(BaseModel):
+    """
+    A colour and opacity at a fractional position along the gradient.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    offset: float = Field(..., ge=0.0, le=1.0)
+    colour: ContentHexColour
+    opacity: float = Field(..., ge=0.0, le=1.0)
+
+
+class DesignGradient(BaseModel):
+    """
+    Linear fill gradient with its angle in degrees.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    angle: float = Field(..., ge=0.0, le=360.0)
+    stops: list[DesignGradientStop] = Field(..., max_length=8, min_length=2)
 
 
 class Fit(Enum):
@@ -2139,6 +2183,10 @@ class DesignImageProps(BaseModel):
     fit: Fit
     opacity: float = Field(..., ge=0.0, le=1.0)
     alt: StrictStr | None = Field(None, min_length=1)
+    crop: DesignCrop | None = None
+    radius: float | None = Field(None, ge=0.0, le=2000.0)
+    flip_x: StrictBool | None = None
+    flip_y: StrictBool | None = None
 
 
 class Role4(Enum):
@@ -2165,13 +2213,16 @@ class Prompt(RootModel[StrictStr]):
 
 class DesignLayerProvenance(BaseModel):
     """
-    The pipeline step, model and prompt behind a layer.
+    The origin of a layer. For a layer created in the editor, use node user and model deterministic, with seed and prompt set to null and bundle_version set to the bundle used by the design.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
     node: ContentId
+    """
+    Pipeline step ID or user for a layer created in the editor.
+    """
     model: StrictStr = Field(..., min_length=1)
     seed: Seed | None
     prompt: Prompt | None
@@ -2182,6 +2233,7 @@ class Role5(Enum):
     background = "background"
     scrim = "scrim"
     graphic = "graphic"
+    decoration = "decoration"
 
 
 class Role6(Enum):
@@ -2190,18 +2242,67 @@ class Role6(Enum):
     cta = "cta"
     tag = "tag"
     disclaimer = "disclaimer"
+    text = "text"
 
 
-class DesignShapeProps(BaseModel):
+class Kind(Enum):
     """
-    Rendering properties for a solid shape layer.
+    Omission means rect.
+    """
+
+    rect = "rect"
+    ellipse = "ellipse"
+    line = "line"
+
+
+class DesignPoint(BaseModel):
+    """
+    A polygon vertex in fractions of its layer bounding box.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    fill: ContentHexColour
+    x: float = Field(..., ge=0.0, le=1.0)
+    y: float = Field(..., ge=0.0, le=1.0)
+
+
+class DesignShadow(BaseModel):
+    """
+    Layer shadow offsets and blur in canvas units.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    dx: float = Field(..., ge=-200.0, le=200.0)
+    dy: float = Field(..., ge=-200.0, le=200.0)
+    blur: float = Field(..., ge=0.0, le=200.0)
+    colour: ContentHexColour
     opacity: float = Field(..., ge=0.0, le=1.0)
+
+
+class DesignStroke(BaseModel):
+    """
+    Shape outline colour and width in canvas units.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    colour: ContentHexColour
+    width: float = Field(..., gt=0.0, le=200.0)
+
+
+class TextCase(Enum):
+    none = "none"
+    upper = "upper"
+
+
+class Valign(Enum):
+    top = "top"
+    middle = "middle"
+    bottom = "bottom"
 
 
 class DesignTextProps(BaseModel):
@@ -2221,6 +2322,15 @@ class DesignTextProps(BaseModel):
     align: Align
     line_height: float | None = Field(None, ge=0.1)
     opacity: float = Field(..., ge=0.0, le=1.0)
+    lines: list[StrictStr] | None = Field(None, min_length=1)
+    """
+    Computed line breaks. Semantic rule: The lines contain the same words as text in the same order.
+    """
+    italic: StrictBool | None = None
+    letter_spacing: float | None = Field(None, ge=-20.0, le=100.0)
+    text_case: TextCase | None = None
+    valign: Valign | None = None
+    autofit: StrictBool | None = None
 
 
 class ErrorInfo(BaseModel):
@@ -2249,7 +2359,7 @@ class ErrorInfo(BaseModel):
     """
 
 
-class Kind(StrEnum):
+class Kind1(StrEnum):
     factual = "factual"
     number = "number"
     superlative = "superlative"
@@ -2736,6 +2846,215 @@ class OperationType(StrEnum):
     ingestion_generate_questions = "ingestion.generate_questions"
     ingestion_analyse_answers = "ingestion.analyse_answers"
     ingestion_suggest_answers = "ingestion.suggest_answers"
+
+
+class PosterTemplateBbox(BaseModel):
+    """
+    Pixel position and dimensions within the template artboard. Containment is checked by the template consumer.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    x: StrictInt = Field(..., ge=0, le=1079)
+    y: StrictInt = Field(..., ge=0, le=1349)
+    w: StrictInt = Field(..., ge=1, le=1080)
+    h: StrictInt = Field(..., ge=1, le=1350)
+
+
+class PosterTemplateCanvas(BaseModel):
+    """
+    The fixed 1080 × 1350 poster template artboard.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    w: Literal[1080]
+    h: Literal[1350]
+    format: Literal["instagram_static_4_5"]
+
+
+class PosterTemplateCutoutSlot(BaseModel):
+    """
+    Where a masked subject photo sits over the background.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: PosterTemplateBbox
+    fit: Literal["contain"]
+
+
+class Anchor(Enum):
+    top_start = "top_start"
+    top_end = "top_end"
+    bottom_start = "bottom_start"
+    bottom_end = "bottom_end"
+
+
+class PosterTemplateLogoZone(BaseModel):
+    """
+    The poster logo anchor and bounding box.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    anchor: Anchor
+    bbox: PosterTemplateBbox
+
+
+class PosterTemplateMargins(BaseModel):
+    """
+    The poster template artboard margins in pixels.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    top: StrictInt = Field(..., ge=0, le=300)
+    right: StrictInt = Field(..., ge=0, le=300)
+    bottom: StrictInt = Field(..., ge=0, le=300)
+    left: StrictInt = Field(..., ge=0, le=300)
+
+
+class ColourRole(Enum):
+    background = "background"
+    text = "text"
+    accent = "accent"
+    neutral = "neutral"
+
+
+class PosterTemplatePanel(BaseModel):
+    """
+    A solid brand-colour block behind the text.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: PosterTemplateBbox
+    colour_role: ColourRole
+
+
+class PosterTemplatePhotoSlot(BaseModel):
+    """
+    The layout of a brand photo that occupies part of the poster.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: PosterTemplateBbox
+    fit: Fit
+
+
+class Mode(Enum):
+    none = "none"
+    band = "band"
+    gradient = "gradient"
+
+
+class PosterTemplateScrim(BaseModel):
+    """
+    The background scrim mode, placement, colour role and opacity.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    mode: Mode
+    bbox: PosterTemplateBbox | None
+    colour_role: ColourRole
+    opacity: float = Field(..., ge=0.0, le=1.0)
+
+
+class Role7(Enum):
+    headline = "headline"
+    subhead = "subhead"
+    cta = "cta"
+    tag = "tag"
+
+
+class FontRole(Enum):
+    headline = "headline"
+    body = "body"
+
+
+class PosterTemplateTextSlot(BaseModel):
+    """
+    Text layout and fit limits for a poster template slot.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    role: Role7
+    required: StrictBool
+    bbox: PosterTemplateBbox
+    max_chars: StrictInt = Field(..., ge=1, le=200)
+    max_lines: StrictInt = Field(..., ge=1, le=6)
+    font_role: FontRole
+    font_size_min: StrictInt = Field(..., ge=12, le=200)
+    font_size_max: StrictInt = Field(..., ge=12, le=200)
+    line_height: float = Field(..., ge=0.9, le=2.0)
+    align: Align
+    valign: Valign
+
+
+class BackgroundMode1(Enum):
+    generate = "generate"
+    asset = "asset"
+
+
+class PreferredBackgroundMode(Enum):
+    generate = "generate"
+    asset = "asset"
+
+
+class PosterTemplate(BaseModel):
+    """
+    A brand-agnostic poster template in 1080 × 1350 artboard units. The template consumer checks geometry, including containment, overlap and text fit.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    template_id: StrictStr = Field(..., pattern="^template_[a-z0-9_]+_v[0-9]+$")
+    version: StrictStr = Field(..., pattern="^\\d+\\.\\d+\\.\\d+$")
+    name: StrictStr = Field(..., max_length=60, min_length=1)
+    description: StrictStr = Field(..., max_length=300, min_length=1)
+    canvas: PosterTemplateCanvas
+    margins: PosterTemplateMargins
+    background_modes: list[BackgroundMode1] = Field(..., min_length=1)
+    """
+    Supported non-fallback modes, in the request's background_mode vocabulary. A solid brand fallback (decision #31) is always allowed and not listed.
+    """
+    preferred_background_mode: PreferredBackgroundMode
+    text_slots: list[PosterTemplateTextSlot] = Field(..., max_length=4, min_length=1)
+    logo_zone: PosterTemplateLogoZone
+    photo_slot: PosterTemplatePhotoSlot | None
+    """
+    Where a selected brand photo sits when it is not the full background (photo-hero, split). Null when the photo, if any, is the full-bleed background.
+    """
+    cutout_slot: PosterTemplateCutoutSlot | None = None
+    panel: PosterTemplatePanel | None
+    """
+    A solid colour block behind text (split colour block, caption strip). colour_role names a brand s6.colours role.
+    """
+    scrim: PosterTemplateScrim
+    text_safe_zones: list[PosterTemplateBbox] = Field(..., min_length=1)
+    """
+    Calm, low-detail regions the background must keep clear (V1 calm_regions, V3 calm_regions_clear). Every text slot lies inside one zone or inside the panel.
+    """
+    max_total_words: StrictInt = Field(..., ge=1, le=40)
+
+    @field_validator("background_modes", mode="after")
+    @classmethod
+    def require_unique_items_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return require_unique_items(v, info)
 
 
 class ProvenanceCall(BaseModel):
@@ -3344,21 +3663,6 @@ class ContentGenerateVisualDraftPosterCopy(BaseModel):
     notes: StrictStr
 
 
-class ContentInterpretFeedbackInputDesignSummaryItem(BaseModel):
-    """
-    A layer from the pinned design provided to the feedback interpreter.
-    """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    layer_id: ContentId
-    role: Role1
-    type: Type4
-    bbox: DesignBbox | None = None
-    props: DesignImageProps | DesignTextProps | DesignShapeProps
-
-
 class ContentInterpretFeedbackOutput(BaseModel):
     """
     PROVISIONAL — R1 routing and an allowlisted property patch for the app to apply; no design mutation. Semantic rule: The property_patch must be non-null if routing.target is parameter; for any other target it must be null.
@@ -3862,7 +4166,7 @@ class ContextSnapshot(BaseModel):
 
 class DesignLayerImage(BaseModel):
     """
-    An editable image, text or shape layer in a design.
+    An editable image layer in a design.
     """
 
     model_config = ConfigDict(
@@ -3875,28 +4179,19 @@ class DesignLayerImage(BaseModel):
     props: DesignImageProps
     last_changed_by: LastChangedBy
     provenance: DesignLayerProvenance
-
-
-class DesignLayerShape(BaseModel):
+    name: StrictStr | None = Field(None, max_length=80, min_length=1)
+    rotation: float | None = Field(None, ge=-180.0, le=180.0)
     """
-    An editable image, text or shape layer in a design.
+    Rotation in degrees. Omission means 0 degrees.
     """
-
-    model_config = ConfigDict(
-        extra="forbid",
-    )
-    id: ContentId
-    type: Literal["shape"]
-    role: Role5
-    bbox: DesignBbox
-    props: DesignShapeProps
-    last_changed_by: LastChangedBy
-    provenance: DesignLayerProvenance
+    hidden: StrictBool | None = None
+    locked: StrictBool | None = None
+    shadow: DesignShadow | None = None
 
 
 class DesignLayerText(BaseModel):
     """
-    An editable image, text or shape layer in a design.
+    An editable text layer in a design.
     """
 
     model_config = ConfigDict(
@@ -3909,14 +4204,64 @@ class DesignLayerText(BaseModel):
     props: DesignTextProps
     last_changed_by: LastChangedBy
     provenance: DesignLayerProvenance
+    name: StrictStr | None = Field(None, max_length=80, min_length=1)
+    rotation: float | None = Field(None, ge=-180.0, le=180.0)
+    """
+    Rotation in degrees. Omission means 0 degrees.
+    """
+    hidden: StrictBool | None = None
+    locked: StrictBool | None = None
+    shadow: DesignShadow | None = None
 
 
-class DesignLayer(RootModel[DesignLayerImage | DesignLayerText | DesignLayerShape]):
-    root: DesignLayerImage | DesignLayerText | DesignLayerShape = Field(
-        ..., title="DesignLayer"
+class DesignNonPolygonProps(BaseModel):
+    """
+    Rendering properties for a rectangle, ellipse or line.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fill: ContentHexColour
+    opacity: float = Field(..., ge=0.0, le=1.0)
+    gradient: DesignGradient | None = None
+    """
+    Overrides fill when present. The fill field remains required.
+    """
+    stroke: DesignStroke | None = None
+    radius: float | None = Field(None, ge=0.0, le=2000.0)
+    kind: Kind | None = None
+    """
+    Omission means rect.
+    """
+
+
+class DesignPolygonProps(BaseModel):
+    """
+    Rendering properties for a polygon.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    fill: ContentHexColour
+    opacity: float = Field(..., ge=0.0, le=1.0)
+    gradient: DesignGradient | None = None
+    """
+    Overrides fill when present. The fill field remains required.
+    """
+    stroke: DesignStroke | None = None
+    radius: float | None = Field(None, ge=0.0, le=2000.0)
+    kind: Literal["polygon"]
+    points: list[DesignPoint] = Field(..., max_length=32, min_length=3)
+
+
+class DesignShapeProps(RootModel[DesignNonPolygonProps | DesignPolygonProps]):
+    root: DesignNonPolygonProps | DesignPolygonProps = Field(
+        ..., title="DesignShapeProps"
     )
     """
-    An editable image, text or shape layer in a design.
+    Rendering properties for a shape layer. Points are required exactly when kind is polygon.
     """
 
 
@@ -3948,7 +4293,7 @@ class IngestionAnalyseAnswersClaim(BaseModel):
     answer_id: Uuid
     text: StrictStr = Field(..., min_length=1)
     quote: StrictStr = Field(..., min_length=1)
-    kind: Kind
+    kind: Kind1
     needs_evidence: StrictBool
 
 
@@ -4550,6 +4895,21 @@ class ContentGenerateVisualDraftInput(BaseModel):
     snapshot: ContextSnapshot
 
 
+class ContentInterpretFeedbackInputDesignSummaryItem(BaseModel):
+    """
+    A layer from the pinned design provided to the feedback interpreter.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    layer_id: ContentId
+    role: Role1
+    type: Type4
+    bbox: DesignBbox | None = None
+    props: DesignImageProps | DesignTextProps | DesignShapeProps
+
+
 class ContentInterpretFeedbackInput(BaseModel):
     """
     PROVISIONAL — Interpret a comment against a pinned caption or design, without applying edits. Semantic rule: The request’s depends_on must contain a caption_revision entry and, when gate is canvas, a design_revision entry. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.
@@ -4618,21 +4978,38 @@ class ContentRewriteCaptionFieldInput(
     """
 
 
-class DesignDocument(BaseModel):
+class DesignLayerShape(BaseModel):
     """
-    PROVISIONAL — Editable 1080 × 1350 draft from diagram 03; layers run back to front and use asset IDs, not URLs. It mirrors the app’s design format; the app team owns its final shape. Semantic rule: There must be exactly one background layer, and it must be the first layer.
+    An editable shape layer in a design.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
-    schema_version: Literal[1]
-    post_id: ContentId
-    version: StrictInt = Field(..., ge=1)
-    language: ContentLanguage
-    canvas: DesignCanvas
-    tokens_ref: ContentId
-    layers: list[DesignLayer] = Field(..., min_length=1)
+    id: ContentId
+    type: Literal["shape"]
+    role: Role5
+    bbox: DesignBbox
+    props: DesignShapeProps
+    last_changed_by: LastChangedBy
+    provenance: DesignLayerProvenance
+    name: StrictStr | None = Field(None, max_length=80, min_length=1)
+    rotation: float | None = Field(None, ge=-180.0, le=180.0)
+    """
+    Rotation in degrees. Omission means 0 degrees.
+    """
+    hidden: StrictBool | None = None
+    locked: StrictBool | None = None
+    shadow: DesignShadow | None = None
+
+
+class DesignLayer(RootModel[DesignLayerImage | DesignLayerText | DesignLayerShape]):
+    root: DesignLayerImage | DesignLayerText | DesignLayerShape = Field(
+        ..., title="DesignLayer"
+    )
+    """
+    An editable image, text or shape layer in a design.
+    """
 
 
 class IngestionAnalyseAnswersOutput(BaseModel):
@@ -4731,9 +5108,26 @@ class OperationRequest(BaseModel):
     """
 
 
+class DesignDocument(BaseModel):
+    """
+    Editable 1080 × 1350 design in format 2. Layers run back to front and use asset IDs. Semantic rule: There must be exactly one background layer, and it must be the first layer.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    schema_version: Literal[2]
+    post_id: ContentId
+    version: StrictInt = Field(..., ge=1)
+    language: ContentLanguage
+    canvas: DesignCanvas
+    tokens_ref: ContentId
+    layers: list[DesignLayer] = Field(..., min_length=1)
+
+
 class ContentGenerateVisualDraftOutput(BaseModel):
     """
-    PROVISIONAL — V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only. Semantic rule: When background_fallback_used is true, warnings must be non-empty.
+    V0 poster copy, V1 rationale, design proposal, V3 scores and V4 alt text. Full V1 and V2 shapes are internal references only. Semantic rule: When background_fallback_used is true, warnings must be non-empty.
     """
 
     model_config = ConfigDict(
@@ -4752,11 +5146,20 @@ class ContentGenerateVisualDraftOutput(BaseModel):
     """
     Whether prompt injection was suspected in untrusted input.
     """
+    background_candidates: list[ContentAssetId] = Field(..., max_length=3, min_length=0)
+    """
+    Semantic rules: Every ID appears in generated_assets. The first ID is the asset used by the design background layer. The array is empty when the design uses no generated background.
+    """
+
+    @field_validator("background_candidates", mode="after")
+    @classmethod
+    def require_unique_items_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return require_unique_items(v, info)
 
 
 class ContentRegenerateBackgroundInput(BaseModel):
     """
-    PROVISIONAL — Regenerate the background of a pinned design, using its approved caption revision and snapshot. Semantic rule: The request’s depends_on must contain package_version, caption_revision and design_revision entries. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.
+    Regenerate the background of a pinned design, using its approved caption revision and snapshot. Semantic rule: The request’s depends_on must contain package_version, caption_revision and design_revision entries. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.
     """
 
     model_config = ConfigDict(
@@ -4770,7 +5173,7 @@ class ContentRegenerateBackgroundInput(BaseModel):
 
 class ContentRegenerateBackgroundOutput(BaseModel):
     """
-    PROVISIONAL — Only the background layer may differ from the input design; cross-document comparison is an app-side check. Semantic rule: When background_fallback_used is true, warnings must be non-empty.
+    Only the background layer may differ from the input design; cross-document comparison is an app-side check. Semantic rule: When background_fallback_used is true, warnings must be non-empty.
     """
 
     model_config = ConfigDict(
@@ -4785,3 +5188,12 @@ class ContentRegenerateBackgroundOutput(BaseModel):
     """
     Whether prompt injection was suspected in untrusted input.
     """
+    background_candidates: list[ContentAssetId] = Field(..., max_length=3, min_length=0)
+    """
+    Semantic rules: Every ID appears in generated_assets. The first ID is the asset used by the design background layer. The array is empty when the design uses no generated background.
+    """
+
+    @field_validator("background_candidates", mode="after")
+    @classmethod
+    def require_unique_items_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return require_unique_items(v, info)

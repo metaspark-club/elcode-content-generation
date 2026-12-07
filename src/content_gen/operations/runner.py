@@ -30,7 +30,7 @@ from content_gen.operations.provenance import (
 from content_gen.operations.serialization import STAGE_NAME
 from content_gen.operations.store import OperationStore
 from content_gen.ports.model import ModelError
-from content_gen.prompts.structured import StructuredOutputError
+from content_gen.prompts.structured import StructuredOutputError, structured_operation_id
 
 logger = logging.getLogger(__name__)
 
@@ -426,12 +426,14 @@ class OperationRunner:
 
         async def invoke() -> TerminalOutcome:
             nonlocal finished_at
+            operation_token = structured_operation_id.set(record.operation_id)
             try:
                 if timeout is None:
                     raise RuntimeError("Missing operation timeout")
                 pipeline = self._pipelines[record.operation_type]
                 return await pipeline(record, ctx)
             finally:
+                structured_operation_id.reset(operation_token)
                 finished_at = loop.time()
 
         child = asyncio.create_task(invoke())

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-logo-zone.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateLogoZone",
+  "description": "The poster logo anchor and bounding box.",
+  "type": "object",
+  "properties": {
+    "anchor": {
+      "enum": ["top_start", "top_end", "bottom_start", "bottom_end"]
+    },
+    "bbox": {
+      "$ref": "poster-template-bbox.json"
+    }
+  },
+  "required": ["anchor", "bbox"],
+  "additionalProperties": false
+}

@@ -1,0 +1,14 @@
+{
+  "asset_id": "asset_gen_18f3caa04771bcfbde2b",
+  "fit": "cover",
+  "opacity": 1,
+  "crop": {
+    "x": 0.1,
+    "y": 0.25,
+    "w": 0.8,
+    "h": 0.5
+  },
+  "radius": -1,
+  "flip_x": true,
+  "flip_y": false
+}

@@ -245,6 +245,7 @@ class _VisualDraft:
                     "vision_scores": bg.vision_scores,
                     "alt_text": alt.alt_text,
                     "background_fallback_used": bg.fallback_used,
+                    "background_candidates": bg.candidates,
                     "generated_assets": assets,
                 },
                 warnings=(

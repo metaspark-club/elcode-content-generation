@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "design-gradient.json",
+  "x-schema-version": 1,
+  "title": "DesignGradient",
+  "description": "Linear fill gradient with its angle in degrees.",
+  "type": "object",
+  "properties": {
+    "angle": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 360
+    },
+    "stops": {
+      "type": "array",
+      "items": {
+        "$ref": "design-gradient-stop.json"
+      },
+      "minItems": 2,
+      "maxItems": 8
+    }
+  },
+  "required": ["angle", "stops"],
+  "additionalProperties": false
+}

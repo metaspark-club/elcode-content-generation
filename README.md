@@ -51,8 +51,8 @@ models with `uv run smoke models --config config/models.sovereign.toml`.
 Set `CONTENT_GEN_PIPELINE_BACKEND=live` and
 `CONTENT_GEN_MODELS_CONFIG=config/models.sovereign.toml`. Set
 `CONTENT_GEN_IMAGE_CONFIG=config/image.sovereign.toml` to use real image generation.
+The staging profiles are `config/models.staging.toml` and `config/image.staging.toml`.
 With both image settings unset, the service uses the fake image worker.
-`CONTENT_GEN_OBJECTS_DIR` defaults to `var/objects` and must end in `objects`.
 Caption jobs stop after `CONTENT_GEN_CAPTION_TIMEOUT_S` seconds (default 90).
 Hosted models can need about 240.
 
@@ -61,14 +61,30 @@ or uncomment the live environment settings in `docker-compose.yml` and run
 `docker compose up --build`. Check `http://localhost:8000/readyz` for the backend
 and configured model names.
 
+### Image object storage
+
+`CONTENT_GEN_OBJECTS_BACKEND` defaults to `local`. The built-in image backend
+stores objects in `CONTENT_GEN_OBJECTS_DIR`, which defaults to `var/objects`
+and must end in `objects`.
+
+Set `CONTENT_GEN_OBJECTS_BACKEND=s3` with `CONTENT_GEN_OBJECTS_BUCKET` and
+`CONTENT_GEN_OBJECTS_REGION` to store images in S3. Export `AWS_ACCESS_KEY_ID`
+and `AWS_SECRET_ACCESS_KEY` in the service process environment, and export
+`AWS_SESSION_TOKEN` when using temporary credentials. Startup fails if any
+required setting is missing. The optional `CONTENT_GEN_OBJECTS_ENDPOINT` enables
+path-style addressing for an S3-compatible endpoint. Each object is stored at
+the exact `s3_key` published in its generated asset receipt.
+
 ### Self-hosted image worker
 
 Set `CONTENT_GEN_PIPELINE_BACKEND=live` and point `CONTENT_GEN_MODELS_CONFIG` at
 the deployed model profile. For the #25 async worker, set
 `CONTENT_GEN_IMAGE_WORKER_CONFIG` to a profile based on
 `config/image-worker.example.toml`. Supply the named credential if configured.
-Mount the existing output directory shared by the worker and the service as
-`CONTENT_GEN_OBJECTS_DIR`. Set one image configuration for the service.
+With local storage, mount the existing output directory shared by the worker and
+the service as `CONTENT_GEN_OBJECTS_DIR`. With S3, configure the worker to write
+to the same bucket and return the keys it writes. Set one image configuration for
+the service.
 The worker reports the image model in its job outputs.
 
 ## Key references

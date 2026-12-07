@@ -54,7 +54,7 @@ src/content_gen/
   adapters/     fakes/ (FakeLLM, FakeImageWorker, …) and real/ (vLLM, image worker)
   persistence/  SQLAlchemy models, Alembic migrations
 contracts/      vendored provisional JSON Schemas + fixtures (ORCHESTRATOR-OWNED)
-templates/      poster templates (data, design-schema conformant)
+vendor/elcode-contracts/templates/  shared poster template catalogue
 evals/          eval sets + harness
 tests/          unit/ contract/ e2e/
 scripts/        gates.sh, pi-worker.sh

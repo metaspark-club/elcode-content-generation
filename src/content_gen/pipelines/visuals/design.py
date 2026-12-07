@@ -118,6 +118,21 @@ def retain_eligible_cutouts(
     return kept, warnings
 
 
+def without_text_lines(layers: list[Mapping[str, object]]) -> list[Mapping[str, object]]:
+    """Drop cached line breaks so the browser lays out the submitted text."""
+    return [
+        {
+            **layer,
+            "props": {
+                key: value for key, value in mapping(layer["props"]).items() if key != "lines"
+            },
+        }
+        if layer["type"] == "text" and "lines" in mapping(layer["props"])
+        else layer
+        for layer in layers
+    ]
+
+
 def validate_background_update(before: Mapping[str, object], after: Mapping[str, object]) -> None:
     original_layers = records(before.get("layers"))
     updated_layers = records(after["layers"])

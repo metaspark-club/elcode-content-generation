@@ -1,0 +1,126 @@
+{
+  "design_document": {
+    "schema_version": 2,
+    "post_id": "post_elcode_demo",
+    "version": 1,
+    "language": "en",
+    "canvas": {
+      "w": 1080,
+      "h": 1350,
+      "format": "instagram_static_4_5",
+      "template": "template_elcode_network_v1"
+    },
+    "tokens_ref": "pkg_elcode_v2",
+    "layers": [
+      {
+        "id": "layer_bg",
+        "type": "shape",
+        "role": "background",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "w": 1080,
+          "h": 1350
+        },
+        "props": {
+          "fill": "#D9D9D9",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_headline",
+        "type": "text",
+        "role": "headline",
+        "bbox": {
+          "x": 100,
+          "y": 140,
+          "w": 875,
+          "h": 190
+        },
+        "props": {
+          "text": "Need different skills for one project?",
+          "font_family": "Inter",
+          "font_weight": 600,
+          "font_size": 58,
+          "colour": "#161616",
+          "align": "left",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_cta",
+        "type": "text",
+        "role": "cta",
+        "bbox": {
+          "x": 100,
+          "y": 370,
+          "w": 875,
+          "h": 190
+        },
+        "props": {
+          "text": "Tell us",
+          "font_family": "Inter",
+          "font_weight": 600,
+          "font_size": 28,
+          "colour": "#161616",
+          "align": "left",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      },
+      {
+        "id": "layer_logo",
+        "type": "image",
+        "role": "logo",
+        "bbox": {
+          "x": 100,
+          "y": 1170,
+          "w": 150,
+          "h": 62
+        },
+        "props": {
+          "asset_id": "asset_elcode_logo",
+          "fit": "contain",
+          "opacity": 1
+        },
+        "last_changed_by": "ai",
+        "provenance": {
+          "node": "compose",
+          "model": "deterministic",
+          "seed": null,
+          "prompt": null,
+          "bundle_version": 2
+        }
+      }
+    ]
+  },
+  "background_fallback_used": true,
+  "generated_assets": [],
+  "warnings": ["A solid brand background was used."],
+  "needs_input": [],
+  "injection_suspected": false,
+  "background_candidates": []
+}

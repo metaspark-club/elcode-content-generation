@@ -14,10 +14,13 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
+from content_gen.contracts.shared import SHARED_CONTRACTS
 
-CATALOGUE_DIR: Path = Path(__file__).resolve().parents[4] / "templates"
+CATALOGUE_DIR: Path = SHARED_CONTRACTS / "templates"
 CHAR_WIDTH_EM = 0.55
-_SCHEMA_PATH = CATALOGUE_DIR.parent / "contracts/schemas/internal/poster_template.schema.json"
+_SCHEMA_PATH = (
+    Path(__file__).resolve().parents[4] / "contracts/schemas/internal/poster_template.schema.json"
+)
 
 
 class TemplateError(ValueError):
