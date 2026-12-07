@@ -171,12 +171,14 @@ class VisualWorker(FakeImageWorker):
         fail: bool = False,
         segment_fail: bool = False,
         upscale_fail: bool = False,
+        first_delivery: bytes | None = None,
     ) -> None:
         super().__init__(ImageKnobs(steps_until_done=1, fail="gpu oom" if fail else None))
         self.ocr = FakeOcr()
         self.reject_rounds = reject_rounds
         self.segment_fail = segment_fail
         self.upscale_fail = upscale_fail
+        self.first_delivery = first_delivery
         self.on_poll: Callable[[], Awaitable[None]] | None = None
         self.cancelled = False
 
@@ -195,6 +197,8 @@ class VisualWorker(FakeImageWorker):
         for output in job.outputs:
             if any(f"/bg{round_no}/" in output.s3_key for round_no in self.reject_rounds):
                 self.ocr.texts_by_key[output.s3_key] = "SALE 50"
+            if self.first_delivery is not None and output.s3_key.endswith(":upscale/upscaled.png"):
+                self.objects[output.s3_key] = self.first_delivery
         if self.on_poll is not None and job.status in {"queued", "running"}:
             callback, self.on_poll = self.on_poll, None
             await callback()

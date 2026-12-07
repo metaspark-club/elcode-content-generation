@@ -126,12 +126,15 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
     if bg.fallback_used:
         warnings.append("A new background could not be generated; the current background was kept.")
     else:
+        images = await bg.image_bytes(run)
+        await run.checkpoint()
         report = check_design(
             document,
             template,
             run.snapshot,
             metrics=run.deps.metrics,
             image_tones=bg.image_tones(document),
+            image_bytes=images,
         )
         warnings.extend(issue.message for issue in report.issues)
     await run.checkpoint()

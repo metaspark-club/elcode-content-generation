@@ -2,12 +2,21 @@
 
 import json
 from copy import deepcopy
+from io import BytesIO
 from typing import cast
 
 import pytest
+from PIL import Image, ImageDraw
 
+from content_gen.adapters.fakes.font_metrics import ApproxFontMetrics
 from content_gen.contracts.shared import validate_shared
-from content_gen.pipelines.visuals.composer import ComposeInput, GeneratedBackground, compose
+from content_gen.pipelines.visuals.composer import (
+    ComposeInput,
+    GeneratedBackground,
+    compose,
+    contrast_ratio,
+)
+from content_gen.pipelines.visuals.qa import auto_fix, check_design, effective_colour
 from content_gen.pipelines.visuals.templates import default_catalogue
 
 from .test_composer import (
@@ -120,8 +129,7 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
             cast(_Record, layers[_CTA]["bbox"])["w"] = 700
 
     # Keep the cases collectable and exercise composition before the phase 1 red import.
-    from content_gen.adapters.fakes.font_metrics import ApproxFontMetrics
-    from content_gen.pipelines.visuals.qa import QaFixResult, auto_fix, check_design
+    from content_gen.pipelines.visuals.qa import QaFixResult
 
     metrics = ApproxFontMetrics()
     tones = (
@@ -224,6 +232,96 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
 )
 def test_effective_colour(base: str, overlays: list[tuple[str, float]], expected: str) -> None:
     """#76 / #27: blend the scrim with the layer below when measuring contrast."""
-    from content_gen.pipelines.visuals.qa import effective_colour
-
     assert effective_colour(base, overlays) == expected
+
+
+@pytest.mark.parametrize(
+    ("mixed_headline", "existing_scrim"),
+    [
+        pytest.param(False, False, id="bright-bands"),
+        pytest.param(True, False, id="mixed-headline-adds-scrim"),
+        pytest.param(True, True, id="mixed-headline-strengthens-scrim"),
+    ],
+)
+def test_image_contrast(mixed_headline: bool, existing_scrim: bool) -> None:
+    """MI-080: use each covered text region and fix its worst contrast, including small bands."""
+    navy, white = "#061329", "#FFFFFF"
+    image = Image.new("RGB", (800, 500), navy)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((200, 0, 599, 154), fill=white)
+    draw.rectangle((200, 410, 599, 499), fill=white)
+    if mixed_headline:
+        draw.rectangle((200, 82, 599, 88), fill=navy)
+    with BytesIO() as buffer:
+        image.save(buffer, format="PNG")
+        image_bytes = buffer.getvalue()
+
+    snapshot: _Record = json.loads((_SNAPSHOTS / "elcode_full.json").read_bytes())
+    template = default_catalogue().get(_T1)
+    copy = _poster_copy("Many skills, one project.", "Tell us")
+    slots = cast(_Record, copy["slots"])
+    slots["subhead"] = {**cast(_Record, slots["cta"]), "text": "One project"}
+    slots["tag"] = {**cast(_Record, slots["cta"]), "text": "Skills"}
+    asset = "asset_elcode_bg_01"
+    doc = compose(
+        ComposeInput(
+            post_id="post_elcode_demo",
+            version=1,
+            template=template,
+            poster_copy=copy,
+            art_direction=_art_direction(
+                _T1, template.logo_zone.anchor, navy, scrim=existing_scrim
+            ),
+            assets={"logo_choice": _ELCODE_LOGO, "ranked": []},
+            background=GeneratedBackground(asset, "fixture-image", 41, "visual.art_director@1.0.0"),
+            language="en",
+        ),
+        snapshot,
+    ).document
+    if existing_scrim:
+        scrim_layer = next(layer for layer in _layers(doc) if layer["role"] == "scrim")
+        _props(scrim_layer)["opacity"] = 0
+        for layer in _layers(doc):
+            if layer["type"] == "text":
+                _props(layer)["colour"] = white
+    metrics = ApproxFontMetrics()
+    tones = {"layer_background": navy}
+    report = check_design(
+        doc,
+        template,
+        snapshot,
+        metrics=metrics,
+        image_tones=tones,
+        image_bytes={asset: image_bytes},
+    )
+    assert {(issue.code, issue.layer_id) for issue in report.issues} == {
+        ("contrast", _HEADLINE),
+        ("contrast", _CTA),
+        ("contrast", "layer_tag"),
+    }
+    fixed = auto_fix(
+        doc,
+        template,
+        snapshot,
+        metrics=metrics,
+        image_tones=tones,
+        image_bytes={asset: image_bytes},
+    )
+    assert fixed.report.issues == ()
+    assert _texts(fixed.document) == _texts(doc)
+    layers = {layer["role"]: layer for layer in _layers(fixed.document)}
+    assert ("scrim" in layers) is mixed_headline
+    overlays = []
+    if mixed_headline:
+        scrim = _props(layers["scrim"])
+        assert cast(float, scrim["opacity"]) > (0 if existing_scrim else 0.4)
+        overlays.append((str(scrim["fill"]), cast(float, scrim["opacity"])))
+        assert (
+            contrast_ratio(
+                str(_props(layers["headline"])["colour"]), effective_colour(navy, overlays)
+            )
+            >= 4.5
+        )
+    for role, tone in (("tag", white), ("headline", white), ("subhead", navy), ("cta", white)):
+        under = effective_colour(tone, [] if existing_scrim and role == "cta" else overlays)
+        assert contrast_ratio(str(_props(layers[role])["colour"]), under) >= 4.5

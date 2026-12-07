@@ -71,6 +71,20 @@ class BackgroundResult:
         base = records(document["layers"])[0]
         return {str(base["id"]): _palette(self.direction)[0]}
 
+    async def image_bytes(self, run: VisualRun) -> Mapping[str, bytes]:
+        key: str | None
+        try:
+            if (image := self.vision_image) is not None:
+                identifier, key = image.asset_id, image.s3_key
+            elif isinstance(self.choice, PhotoBackground):
+                identifier = self.choice.asset_id
+                key = await run.deps.asset_locator.source_key(run.brand_id, identifier)
+            else:
+                return {}
+            return {identifier: await run.deps.store.get(key)} if key else {}
+        except (KeyError, OSError, ValueError):
+            return {}
+
 
 def _palette(direction: V1Result) -> tuple[str, ...]:
     return tuple(strings(mapping(direction.output["background"])["palette"]))

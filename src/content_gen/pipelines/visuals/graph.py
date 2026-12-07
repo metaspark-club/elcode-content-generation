@@ -206,13 +206,17 @@ class _VisualDraft:
     async def qa(self, state: _State) -> _State:
         await self.run.stage("qa")
         doc = state["document"]
+        background = state["background"]
+        images = await background.image_bytes(self.run)
+        await self.run.checkpoint()
         return {
             "qa": auto_fix(
                 doc,
                 self.template,
                 self.run.snapshot,
                 metrics=self.run.deps.metrics,
-                image_tones=state["background"].image_tones(doc),
+                image_tones=background.image_tones(doc),
+                image_bytes=images,
             )
         }
 
