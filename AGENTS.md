@@ -25,9 +25,9 @@ Inside, it runs the caption pipeline C0–C9, the visual pipeline V0–V4, and R
 
 | Owner | Scope |
 |---|---|
-| Makrious (this repo) | captions, visuals, compose + QA → design JSON, R1, prompt platform, evals |
+| Makrious (this repo) | captions, visuals, compose + QA → design JSON, R1, prompt platform, evals; B3 in contracts, api and web: canvas, export, approvals, library (#221) |
 | Mina | ingestion, extraction, classification, embeddings (mocked here) |
-| Abdelrahman | app, `packages/contracts`, `packages/design-schema`, canvas, export, strategy agents S0/S8/S9 (mocked or vendored here) |
+| Abdelrahman | app and `elcode-contracts` outside B3, strategy agents S0/S8/S9 (mocked or vendored here) |
 | Infra owner | model choice, vLLM and image serving, deployment (reached through ports only) |
 
 ## Stack and commands
