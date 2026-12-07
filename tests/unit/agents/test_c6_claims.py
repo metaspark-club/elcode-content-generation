@@ -526,6 +526,8 @@ def test_atomic_repair_and_fallback(
     assert ("claim 2 crosses a sentence boundary; split it per sentence" in repair) == (
         between.startswith(".")
     )
+    # A crossing claim comes back with the exact spans to quote, as untrusted text.
+    assert ("with these spans: <untrusted_document>\n#1 " in repair) == between.startswith(".")
 
 
 @pytest.mark.parametrize(

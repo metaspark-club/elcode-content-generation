@@ -96,6 +96,13 @@ _SAFE_MISSING_OCCURRENCES = re.compile(
 )
 _ATOMIC_PREFIX = "covers multiple detected spans. Split into "
 _CROSSES_SENTENCES = "crosses a sentence boundary; split it per sentence"
+_CROSSING_PIECES = ". Use one claim per sentence, with these spans: "
+_PIECE_LIMIT = 150
+_SAFE_CROSSING_ERROR = re.compile(
+    rf"A[1-9]: claim [1-9][0-9]* {re.escape(_CROSSES_SENTENCES)}"
+    rf"{re.escape(_CROSSING_PIECES)}<untrusted_document>"
+    r"(?:\n#[1-9] [^<>\r\n]{1,150}){2,3}\n</untrusted_document>\."
+)
 _SAFE_ATOMIC_ERROR = re.compile(
     rf"A[1-9]: claim [1-9][0-9]* (?:{re.escape(_CROSSES_SENTENCES)}"
     rf"|{re.escape(_ATOMIC_PREFIX)}<untrusted_document>"
@@ -105,6 +112,8 @@ _SAFE_ATOMIC_ERROR = re.compile(
 
 def safe_audit_error(error: str) -> bool:
     """Allow occurrence diagnostics with bounded, escaped caption excerpts."""
+    if len(error) <= 650 and _SAFE_CROSSING_ERROR.fullmatch(error) is not None:
+        return True
     return (len(error) <= 180 and _SAFE_MISSING_OCCURRENCES.fullmatch(error) is not None) or (
         len(error) <= 200 and _SAFE_ATOMIC_ERROR.fullmatch(error) is not None
     )
@@ -341,6 +350,22 @@ def _atomic_error(label: str, hits: Sequence[tuple[int, DetectedSpan]]) -> str:
     return prefix + wrap_untrusted("document", "\n".join(rows)) + "."
 
 
+def _crossing_error(label: str, text: str, bounds: Bounds, sentences: Sequence[Bounds]) -> str:
+    """Name the exact pieces to quote: a bare "split it" gets the same answer back."""
+    pieces = [
+        text[max(a, bounds[0]) : min(b, bounds[1])].strip()
+        for a, b in sentences
+        if a < bounds[1] and bounds[0] < b
+    ]
+    plain = f"{label} {_CROSSES_SENTENCES}."
+    if not 2 <= len(pieces) <= 3 or not all(
+        0 < len(piece) <= _PIECE_LIMIT and not set(piece) & set("<>&\r\n") for piece in pieces
+    ):
+        return plain
+    rows = "\n".join(f"#{number} {piece}" for number, piece in enumerate(pieces, 1))
+    return plain[:-1] + _CROSSING_PIECES + wrap_untrusted("document", rows) + "."
+
+
 def _failed_claim(text: str, hit: DetectedSpan, verdict: object) -> dict[str, object]:
     return {
         "span": text[hit.start : hit.end],
@@ -425,7 +450,7 @@ def audit_errors(
                     if len(hits) > 1 and not is_range:
                         errors.append(_atomic_error(label, hits))
                     if crosses:
-                        errors.append(f"{label} {_CROSSES_SENTENCES}.")
+                        errors.append(_crossing_error(label, text, bounds, sentences))
                 covered.update(s for _, s in hits)
                 price_hits = [
                     s
