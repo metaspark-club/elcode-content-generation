@@ -110,17 +110,25 @@ def _hex(value: object, field: str) -> str:
     return value
 
 
-def _luminance(colour: str) -> float:
-    def linear(index: int) -> float:
-        channel = int(colour[index : index + 2], 16) / 255
-        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+def _linear(channel: float) -> float:
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 
-    return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5)
+
+_LINEAR_SRGB = tuple(_linear(channel / 255) for channel in range(256))
+
+
+def rgb_luminance(red: int, green: int, blue: int) -> float:
+    return 0.2126 * _LINEAR_SRGB[red] + 0.7152 * _LINEAR_SRGB[green] + 0.0722 * _LINEAR_SRGB[blue]
+
+
+def colour_luminance(colour: str) -> float:
+    red, green, blue = bytes.fromhex(_hex(colour, "colour")[1:])
+    return rgb_luminance(red, green, blue)
 
 
 def contrast_ratio(hex_a: str, hex_b: str) -> float:
     """WCAG 2.x contrast for two opaque sRGB colours."""
-    a, b = sorted((_luminance(_hex(hex_a, "hex_a")), _luminance(_hex(hex_b, "hex_b"))))
+    a, b = sorted((colour_luminance(hex_a), colour_luminance(hex_b)))
     return (b + 0.05) / (a + 0.05)
 
 

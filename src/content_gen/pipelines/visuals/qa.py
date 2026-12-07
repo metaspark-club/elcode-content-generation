@@ -1,16 +1,20 @@
 """Deterministic poster QA and bounded fixes on editable layers (#76)."""
 
+from bisect import bisect_left
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
+from io import BytesIO
 from typing import Literal, NotRequired, TypedDict, cast
+
+from PIL import Image, ImageOps
 
 from content_gen.contracts.generated.internal.poster_template_schema import (
     Bbox,
     PosterTemplate,
     TextSlot,
 )
-from content_gen.pipelines.visuals.composer import contrast_ratio
+from content_gen.pipelines.visuals.composer import colour_luminance, contrast_ratio, rgb_luminance
 from content_gen.ports.font_metrics import FontMetricsPort
 from content_gen.prompts.blocks.core import mapping, records
 
@@ -80,6 +84,13 @@ class _ShapeProps(TypedDict):
 
 class _ImageProps(TypedDict):
     asset_id: str
+    fit: Literal["cover", "contain"]
+    opacity: float
+    mask_asset_id: NotRequired[str]
+    crop: NotRequired[Mapping[str, float]]
+    radius: NotRequired[int]
+    flip_x: NotRequired[bool]
+    flip_y: NotRequired[bool]
 
 
 class _LayerFields(TypedDict):
@@ -150,15 +161,104 @@ def effective_colour(base: str, overlays: Sequence[tuple[str, float]]) -> str:
     return "#" + "".join(f"{channel:02X}" for channel in channels)
 
 
+type _Bounds = tuple[int, int, int, int]
+type _Paint = tuple[_Bounds, str, float]
+type _Surface = str | list[float]
+
+
+def _bounds(box: _Box, origin: _Box) -> _Bounds:
+    x, y = box["x"] - origin["x"], box["y"] - origin["y"]
+    return x, y, x + box["w"], y + box["h"]
+
+
+def _region_luminances(region: Image.Image, paints: tuple[_Paint, ...]) -> list[float]:
+    for (left, top, right, bottom), fill, opacity in paints:
+        area = max(0, left), max(0, top), min(region.width, right), min(region.height, bottom)
+        if area[0] >= area[2] or area[1] >= area[3]:
+            continue
+        lut = [
+            round(opacity * tone + (1 - opacity) * channel)
+            for tone in bytes.fromhex(fill[1:])
+            for channel in range(256)
+        ]
+        region.paste(region.crop(area).point(lut), area)
+    colours = cast(
+        list[tuple[int, tuple[int, int, int]]], region.getcolors(region.width * region.height)
+    )
+    return sorted(rgb_luminance(*rgb) for _, rgb in colours)
+
+
+class _ImageRegions:
+    def __init__(self, images: Mapping[str, bytes]) -> None:
+        self.images = images
+        self.rendered: dict[tuple[str, int, int], Image.Image | None] = {}
+        self.regions: dict[
+            tuple[str, int, int, _Bounds], tuple[tuple[_Paint, ...], list[float]]
+        ] = {}
+
+    def under(self, layer: _Image, box: _Box, shapes: Sequence[_Shape]) -> list[float] | None:
+        props, bbox = layer["props"], layer["bbox"]
+        data = self.images.get(props["asset_id"])
+        if (
+            data is None
+            or props["fit"] != "cover"
+            or props["opacity"] != 1
+            or props.get("mask_asset_id")
+            or props.get("crop")
+            or props.get("radius")
+            or props.get("flip_x")
+            or props.get("flip_y")
+        ):
+            return None
+        key = props["asset_id"], bbox["w"], bbox["h"]
+        if key not in self.rendered:
+            self.rendered[key] = None
+            try:
+                with Image.open(BytesIO(data)) as source:
+                    image = ImageOps.exif_transpose(source)
+                    if image.mode != "RGB" or "transparency" in image.info:
+                        image = image.convert("RGBA")
+                    self.rendered[key] = ImageOps.fit(
+                        image, key[1:], method=Image.Resampling.BILINEAR
+                    )
+            except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+                return None
+        rendered = self.rendered[key]
+        if rendered is None:
+            return None
+        area = _bounds(box, bbox)
+        paints = tuple(
+            (_bounds(shape["bbox"], box), shape["props"]["fill"], shape["props"]["opacity"])
+            for shape in reversed(shapes)
+        )
+        region_key = (*key, area)
+        previous = self.regions.get(region_key)
+        if previous is not None and previous[0] == paints:
+            return previous[1]
+        region = rendered.crop(area)
+        if region.mode == "RGBA":
+            if region.getchannel("A").getextrema() != (255, 255):
+                return None  # The document does not specify a colour behind the image.
+            region = region.convert("RGB")
+        luminances = _region_luminances(region, paints)
+        self.regions[region_key] = paints, luminances
+        return luminances
+
+
 def _under(
-    layers: Sequence[_Layer], index: int, image_tones: Mapping[str, str]
-) -> tuple[str | None, str]:
+    layers: Sequence[_Layer], index: int, image_tones: Mapping[str, str], images: _ImageRegions
+) -> tuple[_Surface | None, str]:
     bbox = layers[index]["bbox"]
     overlays: list[tuple[str, float]] = []
+    shapes: list[_Shape] = []
     for layer in reversed(layers[:index]):
+        if layer["type"] == "shape":
+            shapes.append(layer)
         if not _contains(layer["bbox"], bbox):
             continue
         if layer["type"] == "image":
+            if (pixels := images.under(layer, bbox, shapes)) is not None:
+                return pixels, layer["id"]
             tone = image_tones.get(layer["id"])
             if tone is None:
                 return None, layer["id"]
@@ -169,6 +269,19 @@ def _under(
                 return effective_colour(fill, overlays[::-1]), layer["id"]
             overlays.append((fill, opacity))
     return None, "a containing background layer"
+
+
+def _contrast(colour: str, under: _Surface) -> float:
+    if isinstance(under, str):
+        return contrast_ratio(colour, under)
+    foreground = colour_luminance(colour)
+    # Contrast is lowest at the measured luminance nearest on either side of the text colour.
+    # Checking both sides catches narrow patches and intermediate tones anywhere in the box.
+    index = bisect_left(under, foreground)
+    return min(
+        (max(foreground, tone) + 0.05) / (min(foreground, tone) + 0.05)
+        for tone in under[max(0, index - 1) : index + 1]
+    )
 
 
 def _fits(text: _Text, slot: TextSlot, size: float, metrics: FontMetricsPort) -> bool:
@@ -216,11 +329,13 @@ class _Checks:
         snapshot: Mapping[str, object],
         metrics: FontMetricsPort,
         image_tones: Mapping[str, str],
+        image_bytes: Mapping[str, bytes] | None,
     ) -> None:
         self.template = template
         self.bundle_version = snapshot.get("package_version")
         self.metrics = metrics
         self.image_tones = image_tones
+        self.images = _ImageRegions(image_bytes or {})
         self.slots = {str(slot.role): slot for slot in template.text_slots}
         zones = [*template.text_safe_zones]
         if template.panel is not None:
@@ -246,7 +361,7 @@ class _Checks:
             if isinstance(asset_id := token.get("asset_id"), str)
         }
 
-    def _text_issues(self, layer: _Text, under: str | None, source: str) -> list[QaIssue]:
+    def _text_issues(self, layer: _Text, under: _Surface | None, source: str) -> list[QaIssue]:
         layer_id, props, box = layer["id"], layer["props"], layer["bbox"]
         issues: list[QaIssue] = []
         if under is None:
@@ -257,7 +372,7 @@ class _Checks:
                     f"{layer_id}: contrast not checked; no tone for {source}.",
                 )
             )
-        elif contrast_ratio(props["colour"], under) < _AA:
+        elif _contrast(props["colour"], under) < _AA:
             issues.append(
                 QaIssue("contrast", layer_id, f"{layer_id}: text contrast is below 4.5:1.")
             )
@@ -299,7 +414,7 @@ class _Checks:
         for index, layer in enumerate(layers):
             layer_id = layer["id"]
             if layer["type"] == "text":
-                issues.extend(self._text_issues(layer, *_under(layers, index, self.image_tones)))
+                issues.extend(self._text_issues(layer, *self.under(layers, index)))
                 for logo_id, (box, token) in logo_layers.items():
                     if isinstance(space := token.get("clear_space"), int | float) and (
                         _intersects_clear_space(layer["bbox"], box, space)
@@ -331,6 +446,9 @@ class _Checks:
                     )
         return QaReport(tuple(issues))
 
+    def under(self, layers: Sequence[_Layer], index: int) -> tuple[_Surface | None, str]:
+        return _under(layers, index, self.image_tones, self.images)
+
 
 def check_design(
     doc: Mapping[str, object],
@@ -339,10 +457,11 @@ def check_design(
     *,
     metrics: FontMetricsPort,
     image_tones: Mapping[str, str],
+    image_bytes: Mapping[str, bytes] | None = None,
 ) -> QaReport:
     """Check geometry, readability and tokens in back-to-front layer order."""
     layers = _validated_layers(dict(doc))
-    return _Checks(template, snapshot, metrics, image_tones).report(layers)
+    return _Checks(template, snapshot, metrics, image_tones, image_bytes).report(layers)
 
 
 @dataclass
@@ -382,9 +501,9 @@ def _fix_size(text: _Text, issue: QaIssue, checks: _Checks, edits: _Edits) -> No
             return
 
 
-def _best_colour(colours: Sequence[str], under: str) -> str | None:
-    best = max(colours, key=lambda colour: contrast_ratio(colour, under), default=None)
-    return best if best is not None and contrast_ratio(best, under) >= _AA else None
+def _best_colour(colours: Sequence[str], under: _Surface) -> str | None:
+    best = max(colours, key=lambda colour: _contrast(colour, under), default=None)
+    return best if best is not None and _contrast(best, under) >= _AA else None
 
 
 def _recolour(text: _Text, colour: str, issue: QaIssue, edits: _Edits) -> None:
@@ -429,7 +548,7 @@ def _add_scrim(
         "bbox": {"x": left, "y": top, "w": right - left, "h": bottom - top},
         "props": {
             # Contrast against black increases monotonically with relative luminance.
-            "fill": min(checks.non_accent, key=lambda colour: contrast_ratio(colour, "#000000")),
+            "fill": min(checks.non_accent, key=colour_luminance, default="#000000"),
             "opacity": 0.4,
         },
         "last_changed_by": "system",
@@ -447,6 +566,30 @@ def _add_scrim(
     return scrim
 
 
+def _raise_scrim(scrim: _Shape, edits: _Edits) -> None:
+    opacity = scrim["props"]["opacity"]
+    new_opacity = round(min(_SCRIM_CAP, opacity + 0.15), 2)
+    scrim["props"] = {**scrim["props"], "opacity": new_opacity}
+    edits.changed(scrim, "opacity", opacity, new_opacity)
+
+
+def _image_colour_with_scrim(
+    layers: list[_Layer], index: int, scrim: _Shape, checks: _Checks, edits: _Edits
+) -> str | None:
+    while (under := checks.under(layers, index)[0]) is not None:
+        colour = _best_colour(checks.non_accent, under) or _best_colour(_BLACK_WHITE, under)
+        if colour is not None:
+            return colour
+        if scrim["props"]["opacity"] < _SCRIM_CAP:
+            _raise_scrim(scrim, edits)
+        elif (old_fill := scrim["props"]["fill"].upper()) != "#000000":
+            scrim["props"] = {**scrim["props"], "fill": "#000000"}
+            edits.changed(scrim, "fill", old_fill, "#000000")
+        else:
+            break
+    return None
+
+
 def _fix_colour(
     layers: list[_Layer],
     text: _Text,
@@ -460,14 +603,18 @@ def _fix_colour(
     if contrast is None and token is None:
         return
     index = next(i for i, layer in enumerate(layers) if layer is text)
-    under, _ = _under(layers, index, checks.image_tones)
+    under, _ = checks.under(layers, index)
     if under is None:
         return
-    issue = contrast if contrast_ratio(text["props"]["colour"], under) < _AA else None
+    issue = contrast if _contrast(text["props"]["colour"], under) < _AA else None
     issue = issue or token
     if issue is None:
         return
-    if (colour := _best_colour(checks.non_accent, under)) is not None:
+    pixels = not isinstance(under, str)
+    colour = _best_colour(checks.non_accent, under)
+    if colour is None and pixels:
+        colour = _best_colour(_BLACK_WHITE, under)
+    if colour is not None:
         _recolour(text, colour, issue, edits)
         return
 
@@ -477,26 +624,41 @@ def _fix_colour(
             for layer in reversed(layers[:index])
             if layer["type"] == "shape"
             and layer["role"] == "scrim"
-            and _contains(layer["bbox"], text["bbox"])
+            and (_contains(layer["bbox"], text["bbox"]) or (pixels and layer["id"] == _SCRIM_ID))
         ),
         None,
     )
     if scrim is None:
         # If the required id is occupied, preserve the existing layer and leave a warning.
-        if not checks.non_accent or any(layer["id"] == _SCRIM_ID for layer in layers):
+        if (not pixels and not checks.non_accent) or any(
+            layer["id"] == _SCRIM_ID for layer in layers
+        ):
             return
         if not edits.allowed(text, issue):
             return
         scrim = _add_scrim(layers, text, contrasts, checks, edits)
         index += 1
-    elif (opacity := scrim["props"]["opacity"]) < _SCRIM_CAP:
+    elif pixels:
         if not edits.allowed(text, issue) or not edits.allowed(scrim, issue):
             return
-        new_opacity = round(min(_SCRIM_CAP, opacity + 0.15), 2)
-        scrim["props"] = {**scrim["props"], "opacity": new_opacity}
-        edits.changed(scrim, "opacity", opacity, new_opacity)
+        if not _contains(scrim["bbox"], text["bbox"]):
+            old, target = scrim["bbox"], text["bbox"]
+            left, top = min(old["x"], target["x"]), min(old["y"], target["y"])
+            right = max(old["x"] + old["w"], target["x"] + target["w"])
+            bottom = max(old["y"] + old["h"], target["y"] + target["h"])
+            scrim["bbox"] = {"x": left, "y": top, "w": right - left, "h": bottom - top}
+            edits.changed(scrim, "bbox", str(old), str(scrim["bbox"]))
+    elif scrim["props"]["opacity"] < _SCRIM_CAP:
+        if not edits.allowed(text, issue) or not edits.allowed(scrim, issue):
+            return
+        _raise_scrim(scrim, edits)
 
-    under, _ = _under(layers, index, checks.image_tones)
+    if pixels:
+        if (colour := _image_colour_with_scrim(layers, index, scrim, checks, edits)) is not None:
+            _recolour(text, colour, issue, edits)
+        return
+
+    under, _ = checks.under(layers, index)
     if under is None:
         return
     colour = _best_colour(checks.non_accent, under)
@@ -527,6 +689,7 @@ def auto_fix(
     *,
     metrics: FontMetricsPort,
     image_tones: Mapping[str, str],
+    image_bytes: Mapping[str, bytes] | None = None,
     max_rounds: int = 3,
 ) -> QaFixResult:
     """Propose bounded changes without modifying the input or the approved text."""
@@ -534,7 +697,7 @@ def auto_fix(
     before = _validated_layers(original)
     document = deepcopy(original)
     layers = cast(list[_Layer], document["layers"])
-    checks = _Checks(template, snapshot, metrics, image_tones)
+    checks = _Checks(template, snapshot, metrics, image_tones, image_bytes)
     edits = _Edits()
     for _ in range(max_rounds):
         issues = checks.report(layers).issues

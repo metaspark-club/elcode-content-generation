@@ -6,9 +6,10 @@ from io import BytesIO
 from typing import Literal, cast
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from content_gen.adapters.fakes import ApproxFontMetrics, FakeLLM, FakeVisionLLM, Reply
+from content_gen.pipelines.visuals.composer import contrast_ratio
 from content_gen.pipelines.visuals.qa import check_design
 from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.ports.asset_locator import NoAssetLocator
@@ -302,11 +303,19 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         description = "Folded linen" if row.bloom else "Folded paper modules"
         vision_script[V4] = [Reply.json({"alt_text": f'{description} with the text "{headline}"'})]
     vision = FakeVisionLLM(vision_script)
+    first_delivery = None
+    if row.name == "happy-generate":
+        # MI-080: only the delivered PNG has the dark headline region.
+        with Image.new("RGB", (1080, 1350), "white") as image, BytesIO() as buffer:
+            ImageDraw.Draw(image).rectangle((0, 0, 1079, 450), fill="#061329")
+            image.save(buffer, format="PNG")
+            first_delivery = buffer.getvalue()
     worker = VisualWorker(
         reject_rounds=row.reject_rounds,
         fail=row.fail,
         segment_fail=row.cutout_case == "worker_down",
         upscale_fail=row.upscale_fail,
+        first_delivery=first_delivery,
     )
     locator = (
         locate_test_photo(worker, str(snapshot["brand_id"]))
@@ -456,17 +465,23 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     if row.name == "happy-generate":
         assert {V0, V1, V3, V4} <= prompts
         assert any(node["node"] == "image" for node in nodes)
-        assert (
-            next(mapping(layer["props"])["text"] for layer in layers if layer["role"] == "headline")
-            == headline
+        headline_props = next(
+            mapping(layer["props"]) for layer in layers if layer["role"] == "headline"
         )
-        assert check_design(
-            document,
-            default_catalogue().get(row.template),
-            snapshot,
-            metrics=ApproxFontMetrics(),
-            image_tones={str(first["id"]): TONE},
-        ).passed
+        assert headline_props["text"] == headline
+        assert contrast_ratio(str(headline_props["colour"]), "#061329") >= 4.5
+        assert first_delivery is not None
+        assert (
+            check_design(
+                document,
+                default_catalogue().get(row.template),
+                snapshot,
+                metrics=ApproxFontMetrics(),
+                image_tones={str(first["id"]): TONE},
+                image_bytes={str(mapping(first["props"])["asset_id"]): first_delivery},
+            ).issues
+            == ()
+        )
     if row.bloom:
         assert result["brand_id"] == snapshot["brand_id"]
         assert str(load_snapshot("elcode_full")["brand_id"]) not in json.dumps(result)
