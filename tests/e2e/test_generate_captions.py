@@ -271,8 +271,8 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             fields = cast(dict[str, object], snapshot["fields"])
             ctas = cast(list[dict[str, object]], fields["s4.ctas"])
             next(cta for cta in ctas if cta["id"] == selection["cta_id"])["wording"] = TRIAL_CTA
-            first, second, third = (replace(copy, cta=TRIAL_CTA) for copy in brand.copy)
-            brand = replace(brand, copy=(first, second, third))
+            copy_a, copy_b, copy_c = (replace(copy, cta=TRIAL_CTA) for copy in brand.copy)
+            brand = replace(brand, copy=(copy_a, copy_b, copy_c))
     else:
         data = {"language": row.language, "user_request": row.request_text}
         request["input"] = data
