@@ -175,12 +175,11 @@ ROWS = (
         cutout_warning="cutout_dropped:photo_out_of_scope",
     ),
     Row(
-        "cutout-overlaps-text-dropped",
+        "cutout-overlapping-hint-uses-slot",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=4,
+        asset_count=5,
         cutout_case="overlap",
-        cutout_warning="cutout_dropped:subject_box_overlaps_text_or_logo",
     ),
     Row(
         "cutout-no-source-key",
@@ -200,12 +199,11 @@ ROWS = (
     ),
     Row("cutout-solid-mode-blocked", mode="solid", template=CUTOUT_TEMPLATE, cutout_case="solid"),
     Row(
-        "cutout-subject-outside-slot",
+        "cutout-hint-outside-slot-uses-slot",
         template=CUTOUT_TEMPLATE,
         score_count=2,
-        asset_count=4,
+        asset_count=5,
         cutout_case="outside_slot",
-        cutout_warning="cutout_dropped:subject_box_outside_slot",
     ),
 )
 
@@ -494,8 +492,6 @@ def test_generate_visual_draft(
                 assert cutout_photo not in json.dumps(output)
             if row.cutout_case == "foreign_mask":
                 assert MASK not in json.dumps(output)
-            if row.cutout_case == "overlap":
-                assert sum(call.call.prompt_ref.startswith(f"{V1}@") for call in model.calls) == 1
         else:
             cutout = layers[1]
             assert [layer["role"] for layer in layers[:3]] == ["background", "cutout", "scrim"]

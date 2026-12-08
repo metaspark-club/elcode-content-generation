@@ -149,7 +149,11 @@ def _output(
         "template_id": t.template_id,
         "layout_intent": {
             "focal_point": draft.focal_point.model_dump(),
-            "subject_box": draft.subject_box.model_dump() if draft.subject_box else None,
+            "subject_box": to_fractions(t.cutout_slot.bbox)
+            if cutout.needed and t.cutout_slot is not None
+            else draft.subject_box.model_dump()
+            if draft.subject_box
+            else None,
             "text_regions": [
                 {"slot": s.role, "bbox": to_fractions(s.bbox)}
                 for s in t.text_slots
