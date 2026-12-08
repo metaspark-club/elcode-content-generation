@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "api-operation.json",
-  "x-schema-version": 2,
+  "x-schema-version": 3,
   "title": "ApiOperation",
   "description": "Public HTTP API operation returned to the web app by read and cancel requests.",
   "type": "object",

@@ -5,7 +5,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
 
@@ -166,7 +166,17 @@ async def run_image_job(
                     for output in job.outputs
                 )
                 for record in provenance:
-                    logger.info("image_output", extra={"job_id": job_id, **asdict(record)})
+                    logger.info(
+                        "image_output",
+                        extra={
+                            "job_id": job_id,
+                            "node": record.node,
+                            "model": record.model,
+                            "model_version": record.model_version,
+                            "seed": record.seed,
+                            "steps": record.steps,
+                        },
+                    )
                 return ImageJobResult(job_id, job.outputs, provenance)
             if job.status == "failed":
                 raise ImageJobFailed(job_id, job.error or "failed")

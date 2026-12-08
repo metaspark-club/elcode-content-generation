@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "content-generate-visual-draft-input.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "ContentGenerateVisualDraftInput",
   "description": "PROVISIONAL — Generate a design proposal from an exact approved caption revision, pinned brief context, and eligible asset IDs. Semantic rule: The request’s depends_on must contain package_version, brief_revision and caption_revision entries. Semantic rule: The embedded snapshot’s brand_id and snapshot_id must match the request envelope.",
   "type": "object",
@@ -42,6 +42,14 @@
         "$ref": "content-asset-id.json"
       },
       "uniqueItems": true
+    },
+    "photo_sources": {
+      "type": "array",
+      "items": {
+        "$ref": "content-generate-visual-draft-input-photo-source.json"
+      },
+      "uniqueItems": true,
+      "description": "Semantic rules: Every asset_id identifies a photo in the snapshot's retrieval candidates. Each s3_key is the object-storage key of that photo revision in the shared bucket. Services use the key only to read the photo."
     },
     "language": {
       "$ref": "content-language.json"

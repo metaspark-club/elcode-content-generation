@@ -8,6 +8,8 @@ from content_gen.operations.snapshot import load_pinned_snapshot
 from content_gen.pipelines.visuals.design import validate_design
 from content_gen.pipelines.visuals.graph import draft_scope_violation
 from content_gen.pipelines.visuals.state import VisualDraftRequest
+from content_gen.pipelines.visuals.subject import draft_photo_sources
+from content_gen.ports.object_store import is_object_key
 from content_gen.prompts.blocks.core import mapping
 
 _REQUIRED_PINS = {
@@ -32,8 +34,17 @@ def parse_content_request(payload: object) -> OperationRequest:
                 "operation-request",
                 [("$.depends_on", "A record cannot be pinned to conflicting revisions")],
             )
-    pins = {kind for kind, _ in revisions}
-    required = _REQUIRED_PINS[operation].copy()
+    if operation == "content.remove_background":
+        if ("source_revision", str(data["source_revision_id"])) not in revisions:
+            raise ContractViolation(
+                "operation-request",
+                [("$.depends_on", "Pin the source_revision matching input.source_revision_id")],
+            )
+        if not is_object_key(str(data["s3_key"])):
+            raise ContractViolation(
+                "content-remove-background-input", [("$.input.s3_key", "Invalid object key")]
+            )
+        return request
     if operation == "content.clarify":
         if not data["context"]:
             raise ContractViolation(
@@ -41,6 +52,8 @@ def parse_content_request(payload: object) -> OperationRequest:
                 [("$.input.context", "Provide a request, comment, or design summary")],
             )
         return request
+    pins = {kind for kind, _ in revisions}
+    required = _REQUIRED_PINS[operation].copy()
     snapshot = load_pinned_snapshot(request.model_dump())
     if any(
         revision != snapshot["package_version"]
@@ -98,8 +111,8 @@ def parse_content_request(payload: object) -> OperationRequest:
                 "operation-request",
                 [("$.depends_on", "Design pin must match the embedded design version")],
             )
-    if operation == "content.generate_visual_draft" and (
-        violation := draft_scope_violation(VisualDraftRequest.from_input(data), snapshot)
-    ):
-        raise ContractViolation("content-generate-visual-draft-input", [violation])
+    if operation == "content.generate_visual_draft":
+        if violation := draft_scope_violation(VisualDraftRequest.from_input(data), snapshot):
+            raise ContractViolation("content-generate-visual-draft-input", [violation])
+        draft_photo_sources(data.get("photo_sources"), snapshot, log_drops=True)
     return request

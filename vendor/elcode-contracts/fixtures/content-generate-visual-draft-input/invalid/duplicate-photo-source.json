@@ -1,0 +1,137 @@
+{
+  "approved_caption": {
+    "post_id": "post_elcode_demo",
+    "caption": "Need different skills for one project?\n\nWe assemble and coordinate a multidisciplinary team for you.\n\nTell us what you're trying to build.",
+    "claims_used": [
+      {
+        "fact_id": "fact_elcode_005",
+        "text_span": "We assemble and coordinate a multidisciplinary team for you."
+      }
+    ]
+  },
+  "brief": {
+    "pillar_id": "p3",
+    "pillar_reason": "The brief is about bringing different skills together.",
+    "segment_id": "A",
+    "objective_id": "O1",
+    "message_id": "M1",
+    "cta_id": "CTA4",
+    "central_message": "Access different skills without building a team yourself.",
+    "angles": [
+      {
+        "id": "A1",
+        "name": "One team, many skills",
+        "hook_style": "question",
+        "emotional_lever": "relief",
+        "approach": "Ask about coordination, then introduce the network.",
+        "allowed_fact_ids": ["fact_elcode_005"],
+        "must_avoid": ["Pricing"]
+      },
+      {
+        "id": "A2",
+        "name": "Start with the problem",
+        "hook_style": "bold_claim",
+        "emotional_lever": "curiosity",
+        "approach": "Lead with a problem rather than a job title.",
+        "allowed_fact_ids": [],
+        "must_avoid": ["Claims about project outcomes"]
+      },
+      {
+        "id": "A3",
+        "name": "A different starting point",
+        "hook_style": "contrarian",
+        "emotional_lever": "belonging",
+        "approach": "Frame collaboration as an alternative to building a department.",
+        "allowed_fact_ids": [],
+        "must_avoid": ["Hiring comparisons"]
+      }
+    ],
+    "avoid_repeating": ["Start from the work people actually do."],
+    "warnings": [],
+    "needs_input": []
+  },
+  "campaign_id": null,
+  "template_preference": "template_elcode_network_v1",
+  "background_mode": "generate",
+  "selected_asset_ids": ["asset_elcode_team_photo"],
+  "language": "en",
+  "snapshot": {
+    "schema_version": 1,
+    "brand_id": "00000000-0000-4000-8000-000000000001",
+    "language": "en",
+    "package_version": 2,
+    "fields": {
+      "p.name.display": "ElCode"
+    },
+    "fact_ledger": [
+      {
+        "fact_id": "fact_elcode_002",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "statement": "EL-OS provides software designed around a client's needs.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      },
+      {
+        "fact_id": "fact_elcode_005",
+        "brand_id": "00000000-0000-4000-8000-000000000001",
+        "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+        "type": "offer",
+        "source": "user_statement",
+        "status": "confirmed",
+        "public_use": "yes",
+        "support_level": "stated"
+      }
+    ],
+    "retrieval_candidates": {
+      "facts": [
+        {
+          "fact_id": "fact_elcode_005",
+          "brand_id": "00000000-0000-4000-8000-000000000001",
+          "statement": "ElCode assembles and coordinates a multidisciplinary team for a client.",
+          "type": "offer",
+          "source": "user_statement",
+          "status": "confirmed",
+          "public_use": "yes",
+          "support_level": "stated"
+        }
+      ],
+      "passages": [],
+      "photos": [
+        {
+          "asset_id": "asset_elcode_team_photo",
+          "brand_id": "00000000-0000-4000-8000-000000000001",
+          "kind": "photo",
+          "source_revision_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+          "description": "Team photo.",
+          "flags": [],
+          "people_consent": "yes"
+        }
+      ],
+      "logos": []
+    },
+    "exemplars": [],
+    "recent_posts": [],
+    "voice_anchors": {
+      "golden": [],
+      "off_brand": []
+    },
+    "template_catalogue_version": "templates_elcode_v1",
+    "missing_context": ["s5.vocab.banned", "s4.offers"],
+    "learned_rules": [],
+    "content_hash": "6693d2caed456490995e737275fa2360a586d7ae7c76013b1fbfb66b6b5788c8",
+    "snapshot_id": "00000000-0000-4000-8000-000000000012"
+  },
+  "photo_sources": [
+    {
+      "asset_id": "asset_elcode_team_photo",
+      "s3_key": "sources/elcode/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/team-photo.png"
+    },
+    {
+      "s3_key": "sources/elcode/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/team-photo.png",
+      "asset_id": "asset_elcode_team_photo"
+    }
+  ]
+}

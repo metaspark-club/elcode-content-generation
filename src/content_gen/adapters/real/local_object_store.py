@@ -7,7 +7,7 @@ from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
-from content_gen.ports.object_store import ObjectStorePort, ObjectWriterPort
+from content_gen.ports.object_store import ObjectStorePort, ObjectWriterPort, is_object_key
 
 
 class LocalObjectStore:
@@ -17,18 +17,9 @@ class LocalObjectStore:
         self._root = root.resolve()
 
     def _path(self, key: str) -> Path:
-        parts = key.split("/")
-        if (
-            "\\" in key
-            or ":" in key
-            or "\x00" in key
-            or any(
-                not part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved()
-                for part in parts
-            )
-        ):
+        if not is_object_key(key):
             raise ValueError("Invalid object key")
-        path = self._root.joinpath(*parts).resolve()
+        path = self._root.joinpath(*key.split("/")).resolve()
         if path == self._root or not path.is_relative_to(self._root):
             raise ValueError("Invalid object key")
         return path

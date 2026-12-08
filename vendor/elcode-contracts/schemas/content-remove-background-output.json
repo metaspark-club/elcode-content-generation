@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-remove-background-output.json",
+  "x-schema-version": 1,
+  "title": "ContentRemoveBackgroundOutput",
+  "type": "object",
+  "properties": {
+    "mask_asset": {
+      "$ref": "content-generated-asset.json"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "content-warning.json"
+      }
+    }
+  },
+  "required": ["mask_asset", "warnings"],
+  "additionalProperties": false
+}

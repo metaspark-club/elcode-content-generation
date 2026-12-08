@@ -15,6 +15,12 @@ from content_gen.operations.snapshot import (
     load_pinned_snapshot,
     snapshot_provenance,
 )
+from content_gen.pipelines.visuals.design import (
+    asset_id,
+    cutout_cache_id,
+    cutout_prefix,
+    is_cutout_mask_key,
+)
 from content_gen.pipelines.visuals.result_checks import validate_visual_result
 from content_gen.prompts.blocks.core import mapping, records
 
@@ -119,6 +125,23 @@ def _check_output_semantics(
         validate_visual_result(
             operation, data, output, mapping(data["snapshot"]), record.operation_id
         )
+    elif operation == "content.remove_background":
+        mask = mapping(output["mask_asset"])
+        key = str(mask["s3_key"])
+        prefix = cutout_prefix(record.brand_id)
+        digest = cutout_cache_id(
+            record.brand_id, str(data["asset_id"]), str(data["source_revision_id"])
+        )
+        if (
+            not is_cutout_mask_key(key, prefix)
+            or not key.startswith(f"{prefix}/{digest}/matte/")
+            or mask["asset_id"] != asset_id(key)
+            or mask["seed"] != 0
+        ):
+            raise ContractViolation(
+                "content-remove-background-output",
+                [("$.mask_asset", "Expected a matte mask receipt for the pinned photo revision")],
+            )
     elif operation in ("content.generate_captions", "content.rewrite_caption_field"):
         problems.extend(caption_result_errors(operation, data, output))
     if not output["warnings"] and (

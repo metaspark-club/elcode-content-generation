@@ -9,6 +9,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, model_validator
 
+from content_gen.contracts.shared import ContentOperation
 from content_gen.operations.models import OperationStatus
 from content_gen.operations.requests import parse_content_request
 
@@ -28,14 +29,7 @@ _PUBLIC_SYNTHETIC_SETS = frozenset(
     }
 )
 _NON_GOLDEN_TAGS = frozenset({"seeded", "synthetic"})
-OperationType = Literal[
-    "content.generate_captions",
-    "content.rewrite_caption_field",
-    "content.clarify",
-    "content.generate_visual_draft",
-    "content.regenerate_background",
-    "content.interpret_feedback",
-]
+OperationType = ContentOperation
 NonemptyString = Annotated[str, Field(min_length=1)]
 JSON_OBJECT = TypeAdapter(dict[str, JsonValue])
 

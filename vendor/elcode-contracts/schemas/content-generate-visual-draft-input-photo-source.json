@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content-generate-visual-draft-input-photo-source.json",
+  "x-schema-version": 1,
+  "title": "ContentGenerateVisualDraftInputPhotoSource",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "$ref": "content-asset-id.json"
+    },
+    "s3_key": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": ["asset_id", "s3_key"],
+  "additionalProperties": false
+}

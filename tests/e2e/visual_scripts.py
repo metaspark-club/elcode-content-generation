@@ -29,6 +29,7 @@ from content_gen.main import create_app
 from content_gen.operations.visual_operations import (
     make_generate_visual_draft_pipeline,
     make_regenerate_background_pipeline,
+    make_remove_background_pipeline,
 )
 from content_gen.pipelines.visuals.state import VisualGraphDeps
 from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
@@ -146,10 +147,14 @@ def assets_reply(
     )
 
 
-def locate_test_photo(worker: FakeImageWorker, brand_id: str) -> FakeAssetLocator:
+def store_test_photo(worker: FakeImageWorker) -> None:
     with Image.new("RGB", (80, 100), "grey") as image, BytesIO() as buffer:
         image.save(buffer, format="PNG")
         worker.objects[PHOTO_KEY] = buffer.getvalue()
+
+
+def locate_test_photo(worker: FakeImageWorker, brand_id: str) -> FakeAssetLocator:
+    store_test_photo(worker)
     return FakeAssetLocator({(brand_id, PHOTO): PHOTO_KEY})
 
 
@@ -215,6 +220,7 @@ class VisualHarness:
     vision: FakeVisionLLM
     worker: VisualWorker
     locator: AssetLocatorPort = field(default_factory=NoAssetLocator)
+    cutout_enabled: bool = True
 
     def submit(
         self,
@@ -228,6 +234,7 @@ class VisualHarness:
         make_pipeline = {
             "content.generate_visual_draft": make_generate_visual_draft_pipeline,
             "content.regenerate_background": make_regenerate_background_pipeline,
+            "content.remove_background": make_remove_background_pipeline,
         }[operation]
         deps = VisualGraphDeps(
             model=self.model,
@@ -240,6 +247,7 @@ class VisualHarness:
             models=registries[1],
             sleep=no_wait,
             asset_locator=self.locator,
+            cutout_enabled=self.cutout_enabled,
         )
         app = create_app(
             Settings(auth_disabled=True, environment="local", store_backend="memory"),

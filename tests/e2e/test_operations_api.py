@@ -41,6 +41,7 @@ OPERATION_TYPES = (
     "clarify",
     "generate_visual_draft",
     "regenerate_background",
+    "remove_background",
     "interpret_feedback",
 )
 

@@ -27,6 +27,7 @@ from content_gen.operations.runner import Pipeline
 from content_gen.operations.visual_operations import (
     make_generate_visual_draft_pipeline,
     make_regenerate_background_pipeline,
+    make_remove_background_pipeline,
 )
 from content_gen.pipelines.clarify import ModelDeps, make_clarify_pipeline
 from content_gen.pipelines.rewrite_field import RewriteDeps, make_rewrite_caption_field_pipeline
@@ -144,7 +145,7 @@ def build_live_pipelines(
     wrap_model: Callable[[ModelPort], ModelPort] | None = None,
     wrap_vision: Callable[[VisionModelPort], VisionModelPort] | None = None,
 ) -> LivePipelines:
-    """Build all six pipelines without starting any I/O with model providers."""
+    """Build the live pipelines without starting any I/O with model providers."""
     if not any(endpoint.kind == "embedding" for endpoint in registry.endpoints.values()):
         raise ModelRegistryError("Live pipelines require an embedding endpoint")
     if (
@@ -204,6 +205,7 @@ def build_live_pipelines(
         asset_locator=NoAssetLocator() if asset_locator is None else asset_locator,
         prompts=prompts,
         models=registry,
+        cutout_enabled=worker is not None,
     )
     pipelines = {
         "content.generate_captions": make_generate_captions_pipeline(
@@ -217,6 +219,7 @@ def build_live_pipelines(
         "content.clarify": make_clarify_pipeline(model_deps),
         "content.generate_visual_draft": make_generate_visual_draft_pipeline(visual_deps),
         "content.regenerate_background": make_regenerate_background_pipeline(visual_deps),
+        "content.remove_background": make_remove_background_pipeline(visual_deps),
         "content.interpret_feedback": make_interpret_feedback_pipeline(model_deps),
     }
     if pipelines.keys() != CONTENT_OPERATIONS:
