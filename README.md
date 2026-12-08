@@ -83,9 +83,9 @@ the deployed model profile. For the #25 async worker, set
 `config/image-worker.example.toml`. Supply the named credential if configured.
 With local storage, mount the existing output directory shared by the worker and
 the service as `CONTENT_GEN_OBJECTS_DIR`. With S3, configure the worker to write
-to the same bucket and return the keys it writes. Set one image configuration for
-the service.
-The worker reports the image model in its job outputs.
+to the same bucket and return the keys it writes. Set both image configs to use
+SovereignEG for generation and upscaling and the worker for segmentation and
+matting. See the [cutout worker setup](workers/cutout/README.md).
 
 ## Key references
 

@@ -3,8 +3,8 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path, PureWindowsPath
-from urllib.parse import quote, urlsplit
+from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -12,10 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from content_gen.adapters.fakes import ApproxFontMetrics, FakeOcr
 from content_gen.adapters.fakes.image import FakeImageWorker
 from content_gen.adapters.real.image_worker import HttpImageWorker
-from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.adapters.real.local_object_store import EncodedLocalObjectStore, LocalObjectStore
 from content_gen.adapters.real.openai_compat import ModelPorts, build_model_ports
 from content_gen.adapters.real.s3_object_store import S3ObjectStore
 from content_gen.adapters.real.sovereign_image import SovereignImageClient
+from content_gen.adapters.real.split_image import SplitImagePort
 from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.operations.generate_captions import (
     CaptionOperationDeps,
@@ -31,7 +32,7 @@ from content_gen.pipelines.clarify import ModelDeps, make_clarify_pipeline
 from content_gen.pipelines.rewrite_field import RewriteDeps, make_rewrite_caption_field_pipeline
 from content_gen.pipelines.visuals.state import VisualGraphDeps
 from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
-from content_gen.ports.image import ImageJob
+from content_gen.ports.image import ImageJob, ImagePort
 from content_gen.ports.model import ModelPort, VisionModelPort
 from content_gen.ports.object_store import ObjectWriterPort
 from content_gen.ports.registry import ModelRegistry, ModelRegistryError
@@ -82,30 +83,15 @@ def load_default_prompts() -> PromptRegistry:
     return PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR, DEFAULT_LOCK_PATH)
 
 
-def _encode_key_part(part: str) -> str:
-    encoded = quote(part, safe="")
-    if not encoded:
-        return "%"
-    if encoded.endswith("."):
-        encoded = encoded[:-1] + "%2E"
-    if PureWindowsPath(encoded).is_reserved():
-        encoded = f"%{ord(encoded[0]):02X}{encoded[1:]}"
-    return encoded
-
-
-@dataclass(frozen=True)
-class _EncodedObjectStore:
-    store: LocalObjectStore
-
-    @staticmethod
-    def _encode(key: str) -> str:
-        return "/".join(_encode_key_part(part) for part in key.split("/"))
-
-    async def get(self, key: str) -> bytes:
-        return await self.store.get(self._encode(key))
-
-    async def put(self, key: str, data: bytes, content_type: str) -> None:
-        await self.store.put(self._encode(key), data, content_type)
+def _image_api_key(
+    config: ImageModelConfig | ImageWorkerConfig | None, env: Mapping[str, str]
+) -> str:
+    if config is None or (key := config.api_key_env) is None:
+        return ""
+    value = env.get(key, "")
+    if not value.strip():
+        raise ModelRegistryError(f"Set {key} to configure image authentication")
+    return value
 
 
 class _StoredFakeImageWorker(FakeImageWorker):
@@ -129,12 +115,17 @@ class _StoredFakeImageWorker(FakeImageWorker):
 class LivePipelines:
     pipelines: dict[str, Pipeline]
     _models: ModelPorts
-    _image: SovereignImageClient | HttpImageWorker | None
+    _hosted_image: SovereignImageClient | None
+    _image_worker: HttpImageWorker | None
 
     async def aclose(self) -> None:
         try:
-            if self._image is not None:
-                await self._image.aclose()
+            try:
+                if self._hosted_image is not None:
+                    await self._hosted_image.aclose()
+            finally:
+                if self._image_worker is not None:
+                    await self._image_worker.aclose()
         finally:
             await self._models.aclose()
 
@@ -156,40 +147,36 @@ def build_live_pipelines(
     """Build all six pipelines without starting any I/O with model providers."""
     if not any(endpoint.kind == "embedding" for endpoint in registry.endpoints.values()):
         raise ModelRegistryError("Live pipelines require an embedding endpoint")
-    if image is not None and image_worker is not None:
-        raise ValueError("Choose one live image backend")
     if (
         image_worker is not None
         and object_store is None
         and (objects_dir is None or not objects_dir.is_dir())
     ):
         raise ValueError("The image worker requires an existing shared object directory")
-    image_endpoint = image_worker or image
-    key_name = image_endpoint.api_key_env if image_endpoint is not None else None
-    api_key = env.get(key_name, "") if key_name is not None else ""
-    if key_name is not None and not api_key.strip():
-        raise ModelRegistryError(f"Set {key_name} to configure image authentication")
+    hosted_key = _image_api_key(image, env)
+    worker_key = _image_api_key(image_worker, env)
 
     prompts = load_default_prompts()
-    store = object_store or _EncodedObjectStore(
+    store = object_store or EncodedLocalObjectStore(
         LocalObjectStore(objects_dir or workdir / "objects")
     )
     ports = build_model_ports(registry, env=env, store=store, client=client)
     assert ports.embedder is not None
     model = ports.text if wrap_model is None else wrap_model(ports.text)
     vision = ports.vision if wrap_vision is None else wrap_vision(ports.vision)
-    real_image: SovereignImageClient | HttpImageWorker | None = None
+    hosted: SovereignImageClient | None = None
+    worker: HttpImageWorker | None = None
     if image_worker is not None:
-        real_image = HttpImageWorker(
+        worker = HttpImageWorker(
             image_worker.base_url,
-            auth_token=api_key or None,
+            auth_token=worker_key or None,
             timeout_s=image_worker.timeout_s,
             client=client,
         )
-    elif image is not None:
-        real_image = SovereignImageClient(
+    if image is not None:
+        hosted = SovereignImageClient(
             image.base_url,
-            api_key=api_key,
+            api_key=hosted_key,
             model=image.model,
             size=image.size,
             supports_seed=image.supports_seed,
@@ -201,11 +188,16 @@ def build_live_pipelines(
             # The comparison transport meters each seed before dispatching the next.
             parallel_seeds=client is None,
         )
+    image_port: ImagePort = (
+        SplitImagePort(hosted, worker)
+        if hosted is not None and worker is not None
+        else hosted or worker or _StoredFakeImageWorker(store)
+    )
     model_deps = ModelDeps(model=model, prompts=prompts, models=registry)
     visual_deps = VisualGraphDeps(
         model=model,
         vision=vision,
-        image=real_image or _StoredFakeImageWorker(store),
+        image=image_port,
         store=store,
         ocr=FakeOcr(),
         metrics=ApproxFontMetrics(),
@@ -229,4 +221,4 @@ def build_live_pipelines(
     }
     if pipelines.keys() != CONTENT_OPERATIONS:
         raise RuntimeError("Live pipeline wiring must cover every content operation")
-    return LivePipelines(pipelines, ports, real_image)
+    return LivePipelines(pipelines, ports, hosted, worker)
