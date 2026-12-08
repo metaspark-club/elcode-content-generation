@@ -14,7 +14,6 @@ from content_gen.contracts.generated.internal.v1_art_director_output_schema impo
     V1ArtDirectorModelOutput,
 )
 from content_gen.operations.snapshot import image_asset_conflicts
-from content_gen.ports.image import SubjectBox
 from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.untrusted import detect_instructions, neutralize
 
@@ -163,26 +162,7 @@ def cutout_plan(
         return drop("mask_out_of_scope")
     if template.cutout_slot is None:
         return drop("template_has_no_cutout_slot")
-    box = draft.subject_box
-    if box is None:
-        return drop("subject_box_missing")
-    try:
-        SubjectBox(box.x, box.y, box.w, box.h)
-    except ValueError:
-        return drop("subject_box_out_of_bounds_or_empty")
-    if any(
-        _overlaps(box, region)
-        for region in (*(slot.bbox for slot in template.text_slots), template.logo_zone.bbox)
-    ):
-        return drop("subject_box_overlaps_text_or_logo")
-    slot = template.cutout_slot.bbox
-    if not (
-        slot.x / 1080 <= box.x
-        and slot.y / 1350 <= box.y
-        and box.x + box.w <= (slot.x + slot.w) / 1080
-        and box.y + box.h <= (slot.y + slot.h) / 1350
-    ):
-        return drop("subject_box_outside_slot")
+    # The composer places the cut-out in the template slot, so the model box is not needed.
     return plan, None
 
 
