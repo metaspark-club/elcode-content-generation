@@ -5,7 +5,7 @@ from copy import deepcopy
 from typing import cast
 
 from content_gen.agents.v1_art_director import ArtDirectionInput, ExistingCutout
-from content_gen.contracts.generated.internal.poster_template_schema import Bbox
+from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PhotoSlot
 from content_gen.prompts.blocks.core import mapping, records, strings
 
 from .background import art_direction, generate_background
@@ -53,13 +53,20 @@ def _replace_layer(
     canvas: Mapping[str, object],
     background: GeneratedBackground,
     bundle_version: object,
+    photo_slot: PhotoSlot | None,
 ) -> dict[str, object]:
+    slot_box = photo_slot.bbox.model_dump() if photo_slot else None
+    keep_slot = photo_slot is not None and layers[0]["bbox"] == slot_box
     replacement: dict[str, object] = {
         "id": layers[0]["id"],
         "type": "image",
         "role": "background",
-        "bbox": {"x": 0, "y": 0, "w": canvas["w"], "h": canvas["h"]},
-        "props": {"asset_id": background.asset_id, "fit": "cover", "opacity": 1},
+        "bbox": slot_box if keep_slot else {"x": 0, "y": 0, "w": canvas["w"], "h": canvas["h"]},
+        "props": {
+            "asset_id": background.asset_id,
+            "fit": photo_slot.fit if photo_slot and keep_slot else "cover",
+            "opacity": 1,
+        },
         "last_changed_by": "ai",
         "provenance": {
             "node": "image",
@@ -118,7 +125,12 @@ async def run_regenerate(request: RegenerateRequest, run: VisualRun) -> VisualRe
     document = {**request.document, "layers": layers}
     if isinstance(bg.choice, GeneratedBackground):
         document = _replace_layer(
-            document, layers, canvas, bg.choice, run.snapshot["package_version"]
+            document,
+            layers,
+            canvas,
+            bg.choice,
+            run.snapshot["package_version"],
+            template.photo_slot,
         )
     await run.stage("qa")
     direction = bg.direction.output

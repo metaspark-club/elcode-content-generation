@@ -69,23 +69,226 @@
           }
         },
         {
+          "id": "layer_layout_decoration_1",
+          "type": "shape",
+          "role": "decoration",
+          "bbox": {
+            "x": 0,
+            "y": 575,
+            "w": 1080,
+            "h": 141
+          },
+          "props": {
+            "kind": "polygon",
+            "fill": "#D9D9D9",
+            "opacity": 1,
+            "points": [
+              {
+                "x": 0.0,
+                "y": 0.716312
+              },
+              {
+                "x": 1.0,
+                "y": 0.0
+              },
+              {
+                "x": 1.0,
+                "y": 0.234043
+              },
+              {
+                "x": 0.0,
+                "y": 1.0
+              }
+            ]
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout decoration"
+        },
+        {
+          "id": "layer_layout_decoration_2",
+          "type": "shape",
+          "role": "decoration",
+          "bbox": {
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 682
+          },
+          "props": {
+            "kind": "polygon",
+            "fill": "#D9D9D9",
+            "opacity": 1,
+            "points": [
+              {
+                "x": 0.0,
+                "y": 0.0
+              },
+              {
+                "x": 1.0,
+                "y": 0.0
+              },
+              {
+                "x": 1.0,
+                "y": 0.85044
+              },
+              {
+                "x": 0.0,
+                "y": 1.0
+              }
+            ]
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout decoration"
+        },
+        {
+          "id": "layer_layout_decoration_3",
+          "type": "shape",
+          "role": "decoration",
+          "bbox": {
+            "x": 0,
+            "y": 601,
+            "w": 690,
+            "h": 86
+          },
+          "props": {
+            "kind": "polygon",
+            "fill": "#F26A1B",
+            "opacity": 1,
+            "points": [
+              {
+                "x": 0.0,
+                "y": 0.755814
+              },
+              {
+                "x": 1.0,
+                "y": 0.0
+              },
+              {
+                "x": 0.95942,
+                "y": 0.267442
+              },
+              {
+                "x": 0.0,
+                "y": 1.0
+              }
+            ]
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout decoration"
+        },
+        {
+          "id": "layer_layout_decoration_4",
+          "type": "shape",
+          "role": "decoration",
+          "bbox": {
+            "x": 0,
+            "y": 1118,
+            "w": 1080,
+            "h": 232
+          },
+          "props": {
+            "kind": "polygon",
+            "fill": "#D9D9D9",
+            "opacity": 1,
+            "points": [
+              {
+                "x": 0.0,
+                "y": 0.25
+              },
+              {
+                "x": 1.0,
+                "y": 0.0
+              },
+              {
+                "x": 1.0,
+                "y": 1.0
+              },
+              {
+                "x": 0.0,
+                "y": 1.0
+              }
+            ]
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout decoration"
+        },
+        {
+          "id": "layer_layout_decoration_5",
+          "type": "shape",
+          "role": "decoration",
+          "bbox": {
+            "x": 80,
+            "y": 1163,
+            "w": 146,
+            "h": 9
+          },
+          "props": {
+            "kind": "rect",
+            "fill": "#F26A1B",
+            "opacity": 1
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout decoration"
+        },
+        {
           "id": "layer_headline",
           "type": "text",
           "role": "headline",
           "bbox": {
-            "x": 80,
-            "y": 150,
-            "w": 920,
-            "h": 260
+            "x": 76,
+            "y": 151,
+            "w": 928,
+            "h": 313
           },
           "props": {
-            "text": "Need different skills for one project?",
             "font_family": "Inter",
-            "font_weight": 600,
-            "font_size": 70,
+            "font_weight": 900,
+            "text": "Need different skills for one project?",
+            "font_size": 106.46,
             "colour": "#161616",
             "align": "left",
-            "opacity": 1
+            "line_height": 0.98,
+            "valign": "middle",
+            "autofit": true,
+            "opacity": 1,
+            "italic": true,
+            "text_case": "upper",
+            "letter_spacing": -1.0
           },
           "last_changed_by": "ai",
           "provenance": {
@@ -102,18 +305,23 @@
           "role": "cta",
           "bbox": {
             "x": 80,
-            "y": 1150,
-            "w": 560,
-            "h": 100
+            "y": 1190,
+            "w": 660,
+            "h": 80
           },
           "props": {
-            "text": "Tell us",
             "font_family": "Inter",
-            "font_weight": 600,
-            "font_size": 32,
+            "font_weight": 800,
+            "text": "Tell us",
+            "font_size": 38.0,
             "colour": "#161616",
             "align": "left",
-            "opacity": 1
+            "line_height": 1.1,
+            "valign": "middle",
+            "autofit": true,
+            "opacity": 1,
+            "text_case": "upper",
+            "letter_spacing": 1.0
           },
           "last_changed_by": "ai",
           "provenance": {
@@ -139,7 +347,7 @@
             "fit": "contain",
             "opacity": 1
           },
-          "last_changed_by": "ai",
+          "last_changed_by": "system",
           "provenance": {
             "node": "compose",
             "model": "deterministic",
@@ -186,7 +394,9 @@
     ],
     "alt_text": "Network diagram beneath the headline “Need different skills for one project?” and CTA “Tell us”.",
     "background_fallback_used": false,
-    "background_candidates": ["asset_gen_fe40a8cf4921f17a9d7b"],
+    "background_candidates": [
+      "asset_gen_fe40a8cf4921f17a9d7b"
+    ],
     "generated_assets": [
       {
         "asset_id": "asset_gen_fe40a8cf4921f17a9d7b",

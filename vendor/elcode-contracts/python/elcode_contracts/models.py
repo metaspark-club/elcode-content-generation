@@ -2887,6 +2887,33 @@ class PosterTemplateCutoutSlot(BaseModel):
     fit: Literal["contain"]
 
 
+class ColourRole(Enum):
+    background = "background"
+    text = "text"
+    accent = "accent"
+    neutral = "neutral"
+
+
+class PosterTemplateDecoration(BaseModel):
+    """
+    An ordered brand-colour shape above the background and template photo and below text. Its bbox must be inside the artboard.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: PosterTemplateBbox
+    points: list[DesignPoint] | None = Field(None, max_length=32, min_length=3)
+    """
+    Convex polygon vertices in drawing order, in fractions of the bbox. Omit for a rectangle.
+    """
+    colour_role: ColourRole
+    opacity: float | None = Field(None, ge=0.0, le=1.0)
+    """
+    Defaults to 1.
+    """
+
+
 class Anchor(Enum):
     top_start = "top_start"
     top_end = "top_end"
@@ -2918,13 +2945,6 @@ class PosterTemplateMargins(BaseModel):
     right: StrictInt = Field(..., ge=0, le=300)
     bottom: StrictInt = Field(..., ge=0, le=300)
     left: StrictInt = Field(..., ge=0, le=300)
-
-
-class ColourRole(Enum):
-    background = "background"
-    text = "text"
-    accent = "accent"
-    neutral = "neutral"
 
 
 class PosterTemplatePanel(BaseModel):
@@ -2983,6 +3003,22 @@ class FontRole(Enum):
     body = "body"
 
 
+class Case(Enum):
+    none = "none"
+    upper = "upper"
+
+
+class BackingColourRole(Enum):
+    """
+    An optional solid chip fitted around the rendered text inside the slot bbox.
+    """
+
+    background = "background"
+    text = "text"
+    accent = "accent"
+    neutral = "neutral"
+
+
 class PosterTemplateTextSlot(BaseModel):
     """
     Text layout and fit limits for a poster template slot.
@@ -3002,6 +3038,15 @@ class PosterTemplateTextSlot(BaseModel):
     line_height: float = Field(..., ge=0.9, le=2.0)
     align: Align
     valign: Valign
+    weight: StrictInt | None = Field(None, ge=1, le=1000)
+    italic: StrictBool | None = None
+    case: Case | None = None
+    letter_spacing: float | None = Field(None, ge=-20.0, le=100.0)
+    colour_role: ColourRole | None = None
+    backing_colour_role: BackingColourRole | None = None
+    """
+    An optional solid chip fitted around the rendered text inside the slot bbox.
+    """
 
 
 class BackgroundMode1(Enum):
@@ -3050,6 +3095,10 @@ class PosterTemplate(BaseModel):
     Calm, low-detail regions the background must keep clear (V1 calm_regions, V3 calm_regions_clear). Every text slot lies inside one zone or inside the panel.
     """
     max_total_words: StrictInt = Field(..., ge=1, le=40)
+    decorations: list[PosterTemplateDecoration] | None = Field(None, max_length=24)
+    """
+    Shapes in back-to-front drawing order, after any legacy panel or scrim.
+    """
 
     @field_validator("background_modes", mode="after")
     @classmethod

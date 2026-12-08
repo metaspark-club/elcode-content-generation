@@ -20,8 +20,7 @@ class C3ExperimentalSingleAngleModelOutput(BaseModel):
         extra="forbid",
     )
     candidates: Annotated[
-        list[generate_captions_result_schema.Candidate],
-        Field(max_length=1, min_length=1),
+        list[generate_captions_result_schema.Candidate], Field(max_length=1, min_length=1)
     ]
     warnings: list[defs_schema.Warning]
     needs_input: list[defs_schema.NeedsInputItem]

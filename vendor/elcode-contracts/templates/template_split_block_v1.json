@@ -1,8 +1,8 @@
 {
   "template_id": "template_split_block_v1",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "Split block",
-  "description": "Keep the left colour panel calm for stacked text and the logo, with the subject entirely in the right-hand photo.",
+  "description": "Stack text on a broad left wedge with a sharp diagonal seam and a tall photo on the right.",
   "canvas": {
     "w": 1080,
     "h": 1350,
@@ -21,58 +21,92 @@
   "preferred_background_mode": "asset",
   "text_slots": [
     {
+      "role": "tag",
+      "required": false,
+      "bbox": {
+        "x": 80,
+        "y": 126,
+        "w": 376,
+        "h": 68
+      },
+      "max_chars": 20,
+      "max_lines": 1,
+      "font_role": "body",
+      "font_size_min": 24,
+      "font_size_max": 30,
+      "line_height": 1.15,
+      "align": "left",
+      "valign": "middle",
+      "weight": 800,
+      "case": "upper",
+      "letter_spacing": 2,
+      "colour_role": "text",
+      "backing_colour_role": "accent"
+    },
+    {
       "role": "headline",
       "required": true,
       "bbox": {
-        "x": 80,
-        "y": 160,
-        "w": 420,
-        "h": 280
+        "x": 76,
+        "y": 207,
+        "w": 557,
+        "h": 472
       },
-      "max_chars": 38,
-      "max_lines": 3,
+      "max_chars": 72,
+      "max_lines": 4,
       "font_role": "headline",
-      "font_size_min": 56,
-      "font_size_max": 80,
-      "line_height": 1.1,
+      "font_size_min": 46,
+      "font_size_max": 178,
+      "line_height": 0.98,
       "align": "left",
-      "valign": "top"
+      "valign": "middle",
+      "weight": 900,
+      "case": "upper",
+      "letter_spacing": -1,
+      "colour_role": "text",
+      "italic": true
     },
     {
       "role": "subhead",
       "required": false,
       "bbox": {
-        "x": 80,
-        "y": 480,
-        "w": 420,
-        "h": 160
+        "x": 82,
+        "y": 693,
+        "w": 484,
+        "h": 143
       },
-      "max_chars": 70,
+      "max_chars": 100,
       "max_lines": 3,
       "font_role": "body",
-      "font_size_min": 28,
-      "font_size_max": 36,
-      "line_height": 1.25,
+      "font_size_min": 24,
+      "font_size_max": 40,
+      "line_height": 1.2,
       "align": "left",
-      "valign": "top"
+      "valign": "middle",
+      "weight": 500,
+      "colour_role": "text"
     },
     {
       "role": "cta",
       "required": false,
       "bbox": {
-        "x": 80,
-        "y": 680,
-        "w": 420,
-        "h": 80
+        "x": 82,
+        "y": 907,
+        "w": 489,
+        "h": 133
       },
-      "max_chars": 24,
-      "max_lines": 1,
+      "max_chars": 48,
+      "max_lines": 3,
       "font_role": "body",
-      "font_size_min": 30,
+      "font_size_min": 24,
       "font_size_max": 40,
-      "line_height": 1.25,
+      "line_height": 1.1,
       "align": "left",
-      "valign": "middle"
+      "valign": "middle",
+      "weight": 800,
+      "case": "upper",
+      "letter_spacing": 1,
+      "colour_role": "text"
     }
   ],
   "logo_zone": {
@@ -93,15 +127,7 @@
     },
     "fit": "cover"
   },
-  "panel": {
-    "bbox": {
-      "x": 0,
-      "y": 0,
-      "w": 540,
-      "h": 1350
-    },
-    "colour_role": "background"
-  },
+  "panel": null,
   "scrim": {
     "mode": "none",
     "bbox": null,
@@ -111,10 +137,120 @@
   "text_safe_zones": [
     {
       "x": 80,
-      "y": 80,
-      "w": 420,
-      "h": 1190
+      "y": 126,
+      "w": 376,
+      "h": 68
+    },
+    {
+      "x": 76,
+      "y": 207,
+      "w": 557,
+      "h": 472
+    },
+    {
+      "x": 82,
+      "y": 693,
+      "w": 484,
+      "h": 143
+    },
+    {
+      "x": 82,
+      "y": 907,
+      "w": 489,
+      "h": 133
     }
   ],
-  "max_total_words": 18
+  "max_total_words": 40,
+  "decorations": [
+    {
+      "bbox": {
+        "x": 609,
+        "y": 0,
+        "w": 283,
+        "h": 1350
+      },
+      "colour_role": "neutral",
+      "points": [
+        {
+          "x": 0.862191,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.116608,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 594,
+        "y": 0,
+        "w": 264,
+        "h": 1350
+      },
+      "colour_role": "accent",
+      "points": [
+        {
+          "x": 0.875,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.090909,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "w": 831,
+        "h": 1350
+      },
+      "colour_role": "background",
+      "points": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.719615,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 82,
+        "y": 876,
+        "w": 124,
+        "h": 9
+      },
+      "colour_role": "accent"
+    }
+  ]
 }

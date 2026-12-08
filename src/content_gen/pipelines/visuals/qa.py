@@ -14,11 +14,24 @@ from content_gen.contracts.generated.internal.poster_template_schema import (
     PosterTemplate,
     TextSlot,
 )
-from content_gen.pipelines.visuals.composer import colour_luminance, contrast_ratio, rgb_luminance
 from content_gen.ports.font_metrics import FontMetricsPort
 from content_gen.prompts.blocks.core import mapping, records
 
-from .design import font_weights, validate_design
+from .design import design_box, font_weights, validate_design
+from .template_contrast import (
+    AA as _AA,
+)
+from .template_contrast import (
+    BLACK_WHITE as _BLACK_WHITE,
+)
+from .template_contrast import (
+    backdrop_colours,
+    colour_luminance,
+    contrast_ratio,
+    luminance,
+    rgb_luminance,
+)
+from .text_layout import MIN_FONT_SIZE, TextStyle, chip_box, fit_text, fits, text_box, wrap
 
 QaCode = Literal[
     "contrast",
@@ -30,8 +43,6 @@ QaCode = Literal[
     "logo_min_size",
     "user_layer",
 ]
-_AA = 4.5
-_BLACK_WHITE = ("#000000", "#FFFFFF")
 _SCRIM_CAP = 0.85
 _SCRIM_ID = "layer_scrim"
 
@@ -75,11 +86,16 @@ class _TextProps(TypedDict):
     colour: str
     font_asset_id: NotRequired[str]
     line_height: NotRequired[float]
+    text_case: NotRequired[Literal["none", "upper"]]
+    letter_spacing: NotRequired[float]
+    italic: NotRequired[bool]
 
 
 class _ShapeProps(TypedDict):
     fill: str
     opacity: float
+    kind: NotRequired[str]
+    gradient: NotRequired[object]
 
 
 class _ImageProps(TypedDict):
@@ -99,6 +115,7 @@ class _LayerFields(TypedDict):
     bbox: _Box
     last_changed_by: Literal["ai", "user", "system"]
     provenance: Mapping[str, object]
+    hidden: NotRequired[bool]
 
 
 class _Text(_LayerFields):
@@ -285,33 +302,29 @@ def _contrast(colour: str, under: _Surface) -> float:
 
 
 def _fits(text: _Text, slot: TextSlot, size: float, metrics: FontMetricsPort) -> bool:
-    if not slot.font_size_min <= size <= slot.font_size_max:
+    if not max(MIN_FONT_SIZE, slot.font_size_min) <= size <= slot.font_size_max:
         return False
-    props, bbox = text["props"], text["bbox"]
+    props = text["props"]
+    box = design_box(text["bbox"])
+    width = _style(props).measure(size, metrics)
+    return fits(
+        wrap(props["text"], box.w, width),
+        box,
+        width,
+        slot.max_lines,
+        size * props.get("line_height", slot.line_height),
+    )
 
-    def width(line: str) -> float:
-        return metrics.text_width(
-            line,
-            family=props["font_family"],
-            weight=int(props["font_weight"]),
-            size=size,
-            font_asset_id=props.get("font_asset_id"),
-        )
 
-    lines = 0
-    line = ""
-    for word in props["text"].split():
-        candidate = f"{line} {word}" if line else word
-        if width(candidate) <= bbox["w"]:
-            line = candidate
-        elif not line or width(word) > bbox["w"]:
-            return False
-        else:
-            lines += 1
-            line = word
-    lines += bool(line)
-    line_height = props.get("line_height", slot.line_height)
-    return lines <= slot.max_lines and lines * size * line_height <= bbox["h"]
+def _style(props: _TextProps) -> TextStyle:
+    return TextStyle(
+        props["font_weight"],
+        props.get("text_case", "none"),
+        props.get("letter_spacing", 0),
+        props["font_family"],
+        props.get("font_asset_id"),
+        props.get("italic", False),
+    )
 
 
 def _colour_issue(text: _Text, allowed: set[str]) -> QaIssue | None:
@@ -396,7 +409,9 @@ class _Checks:
                     "tokens", layer_id, f"{layer_id}: font family {family} is not a brand token."
                 )
             )
-        elif props["font_weight"] not in self.fonts[family]:
+        elif props["font_weight"] not in self.fonts[family] and (
+            slot is None or props["font_weight"] != slot.weight
+        ):
             issues.append(
                 QaIssue(
                     "tokens", layer_id, f"{layer_id}: font weight is not approved for {family}."
@@ -412,6 +427,8 @@ class _Checks:
         }
         issues: list[QaIssue] = []
         for index, layer in enumerate(layers):
+            if layer.get("hidden"):
+                continue
             layer_id = layer["id"]
             if layer["type"] == "text":
                 issues.extend(self._text_issues(layer, *self.under(layers, index)))
@@ -447,6 +464,32 @@ class _Checks:
         return QaReport(tuple(issues))
 
     def under(self, layers: Sequence[_Layer], index: int) -> tuple[_Surface | None, str]:
+        behind = layers[:index]
+        if any(
+            layer["type"] == "shape"
+            and (layer["role"] == "decoration" or layer["props"].get("gradient"))
+            for layer in behind
+        ):
+            layer = layers[index]
+            target = design_box(layer["bbox"])
+            slot = self.slots.get(layer["role"])
+            if (
+                layer["type"] == "text"
+                and slot
+                and any(item["id"] == f"layer_layout_backing_{slot.role}" for item in behind)
+            ):
+                props = layer["props"]
+                size = props["font_size"]
+                width = _style(props).measure(size, self.metrics)
+                lines = wrap(props["text"], target.w, width)
+                height = size * props.get("line_height", slot.line_height)
+                if fits(lines, target, width, slot.max_lines, height):
+                    target = text_box(chip_box(target, slot, lines, width, height), backed=True)
+            colours = backdrop_colours(target, behind)
+            source = "the template backdrop"
+            if None in colours:
+                return None, source
+            return sorted(luminance(colour) for colour in colours if colour is not None), source
         return _under(layers, index, self.image_tones, self.images)
 
 
@@ -491,14 +534,19 @@ def _fix_size(text: _Text, issue: QaIssue, checks: _Checks, edits: _Edits) -> No
     slot = checks.slots.get(text["role"])
     if slot is None:
         return
-    largest = slot.font_size_max // 2 * 2
-    for size in range(largest, slot.font_size_min - 1, -2):
-        if _fits(text, slot, size, checks.metrics):
-            if edits.allowed(text, issue):
-                props = text["props"]
-                text["props"] = {**props, "font_size": size}
-                edits.changed(text, "font_size", props["font_size"], size)
-            return
+    props = text["props"]
+    fitted = fit_text(
+        props["text"],
+        slot,
+        design_box(text["bbox"]),
+        _style(props),
+        checks.metrics,
+        line_height=props.get("line_height"),
+    )
+    if fitted is not None and edits.allowed(text, issue):
+        size, _ = fitted
+        text["props"] = {**props, "font_size": size}
+        edits.changed(text, "font_size", props["font_size"], size)
 
 
 def _best_colour(colours: Sequence[str], under: _Surface) -> str | None:
@@ -603,7 +651,7 @@ def _fix_colour(
     if contrast is None and token is None:
         return
     index = next(i for i, layer in enumerate(layers) if layer is text)
-    under, _ = checks.under(layers, index)
+    under, source = checks.under(layers, index)
     if under is None:
         return
     issue = contrast if _contrast(text["props"]["colour"], under) < _AA else None
@@ -617,6 +665,8 @@ def _fix_colour(
     if colour is not None:
         _recolour(text, colour, issue, edits)
         return
+    if source == "the template backdrop":
+        return  # Authored paint and chips are kept as composed.
 
     scrim = next(
         (
@@ -677,9 +727,11 @@ def _guard_preservation(before: Sequence[_Layer], after: Sequence[_Layer]) -> No
     if original_text != fixed_text:
         raise ValueError("QA must preserve all approved text.")
     if any(
-        layer["last_changed_by"] == "user" and layer != final.get(layer["id"]) for layer in before
+        (layer["last_changed_by"] == "user" or layer["role"] == "decoration")
+        and layer != final.get(layer["id"])
+        for layer in before
     ):
-        raise ValueError("QA must preserve user-edited layers.")
+        raise ValueError("QA must preserve user-edited layers and layout decorations.")
 
 
 def auto_fix(

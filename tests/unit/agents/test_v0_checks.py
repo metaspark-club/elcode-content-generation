@@ -53,8 +53,8 @@ class Check:
     [
         Check("1-absent-role", subhead="team"),
         Check("2-required-null", headline=None),
-        Check("3-char-limit", "a" * 39, "a" * 39),
-        Check("4-explicit-lines", "One\ntwo\nthree", "One two three"),
+        Check("3-char-limit", "word " * 14 + "one", "word " * 14 + "one", cap=40),
+        Check("4-explicit-lines", "One\ntwo\nthree\nfour", "One two three four"),
         Check("5-case-sensitive-span", source="a team"),
         Check("6-new-number-token", "12%", "12 teams", source="12"),
         Check("150-new-price-on-known-number", "450 USD", "450 customers", source="450"),
@@ -67,11 +67,14 @@ class Check:
         ),
         Check("7-new-offer-term", "EXCLUSIVE", source="team"),
         Check("8-word-cap", cap=1),
-        Check("valid-exact-max-chars", "a" * 38, "a" * 38, valid=True),
+        Check(
+            "valid-exact-max-chars", "word " * 14 + "go", "word " * 14 + "go", cap=40, valid=True
+        ),
         Check(
             "valid-exact-max-lines",
-            "Build tools with multidisciplinary",
-            "Build tools\nwith multidisciplinary teams.",
+            "Build with us\nMeet our team\nPlan your work",
+            "Build with us. Meet our team. Plan your work.",
+            source="Build with us",
             valid=True,
         ),
     ],
@@ -82,7 +85,9 @@ def test_slot_errors(row: Check) -> None:
     from content_gen.agents.v0_checks import slot_errors
 
     out = draft(row.headline, source=row.source, subhead=row.subhead)
-    template = default_catalogue().get("template_headline_band_v1")
+    template = default_catalogue().get(
+        "template_cutout_hero_v1" if row.name == "1-absent-role" else "template_headline_band_v1"
+    )
     errors = slot_errors(out, row.caption, template, row.cap)
     assert (errors == []) == row.valid, errors
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "poster-template.json",
-  "x-schema-version": 1,
+  "x-schema-version": 2,
   "title": "PosterTemplate",
   "description": "A brand-agnostic poster template in 1080 × 1350 artboard units. The template consumer checks geometry, including containment, overlap and text fit.",
   "type": "object",
@@ -93,6 +93,14 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 40
+    },
+    "decorations": {
+      "description": "Shapes in back-to-front drawing order, after any legacy panel or scrim.",
+      "type": "array",
+      "items": {
+        "$ref": "poster-template-decoration.json"
+      },
+      "maxItems": 24
     }
   },
   "required": [

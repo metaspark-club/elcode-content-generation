@@ -3,19 +3,18 @@
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from math import floor
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict, cast
 
-from content_gen.agents.v0_checks import _lines
 from content_gen.contracts.generated.internal.poster_template_schema import (
     Bbox,
     PosterTemplate,
-    TextSlot,
 )
-from content_gen.pipelines.visuals.templates import CHAR_WIDTH_EM
+from content_gen.ports.font_metrics import FontMetricsPort
 from content_gen.prompts.blocks.core import mapping, records, sequence
 
 from .design import font_weights, validate_design
+from .template_contrast import BLACK_WHITE, contrast_ratio, text_treatment
+from .text_layout import MIN_FONT_SIZE, TextStyle, chip_box, fit_text, text_box, wrap
 
 
 @dataclass(frozen=True)
@@ -74,7 +73,16 @@ class ComposeError(ValueError):
 
 _Colours = list[tuple[str, str]]  # (role, hex) in brand order, including repeated roles
 _Role = Literal[
-    "background", "cutout", "photo", "graphic", "scrim", "headline", "subhead", "cta", "tag", "logo"
+    "background",
+    "cutout",
+    "photo",
+    "decoration",
+    "scrim",
+    "headline",
+    "subhead",
+    "cta",
+    "tag",
+    "logo",
 ]
 _ChangedBy = Literal["ai", "system"]
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
@@ -96,6 +104,7 @@ class _Layer(TypedDict):
     props: dict[str, object]
     last_changed_by: _ChangedBy
     provenance: _Provenance
+    name: NotRequired[str]
 
 
 def _text(value: object, field: str) -> str:
@@ -108,28 +117,6 @@ def _hex(value: object, field: str) -> str:
     if not isinstance(value, str) or not _HEX.fullmatch(value):
         raise ComposeError(f"{field} requires a six-digit hex colour.")
     return value
-
-
-def _linear(channel: float) -> float:
-    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
-
-_LINEAR_SRGB = tuple(_linear(channel / 255) for channel in range(256))
-
-
-def rgb_luminance(red: int, green: int, blue: int) -> float:
-    return 0.2126 * _LINEAR_SRGB[red] + 0.7152 * _LINEAR_SRGB[green] + 0.0722 * _LINEAR_SRGB[blue]
-
-
-def colour_luminance(colour: str) -> float:
-    red, green, blue = bytes.fromhex(_hex(colour, "colour")[1:])
-    return rgb_luminance(red, green, blue)
-
-
-def contrast_ratio(hex_a: str, hex_b: str) -> float:
-    """WCAG 2.x contrast for two opaque sRGB colours."""
-    a, b = sorted((colour_luminance(hex_a), colour_luminance(hex_b)))
-    return (b + 0.05) / (a + 0.05)
 
 
 def _brand_colours(fields: Mapping[str, object]) -> _Colours:
@@ -149,6 +136,14 @@ def _brand_fill(colours: _Colours, role: str) -> str:
             if token_role == wanted_role:
                 return colour
     return colours[0][1]
+
+
+def layout_palette(fields: Mapping[str, object]) -> dict[str, str]:
+    # The first token for each role is the one used in the canvas layout palette.
+    palette: dict[str, str] = {}
+    for role, colour in _brand_colours(fields):
+        palette.setdefault(role, colour)
+    return palette
 
 
 def _text_colour(colours: _Colours, fill: str, role: str, warnings: list[str]) -> str:
@@ -176,23 +171,6 @@ def _font_props(fonts: list[Mapping[str, object]], role: str) -> dict[str, objec
     if (asset_id := font.get("asset_id")) is not None:
         props["font_asset_id"] = _text(asset_id, "s6.fonts asset_id")
     return props
-
-
-def _font_size(text: str, slot: TextSlot, warnings: list[str]) -> int:
-    def fits(size: int) -> bool:
-        width = floor(slot.bbox.w / (CHAR_WIDTH_EM * size))
-        if width < 1:
-            return False
-        lines = _lines(text, width)
-        return lines <= slot.max_lines and lines * size * slot.line_height <= slot.bbox.h
-
-    largest = slot.font_size_max - slot.font_size_max % 2
-    for size in range(largest, slot.font_size_min - 1, -2):
-        if fits(size):
-            return size
-    if not fits(slot.font_size_min):
-        warnings.append(f"{slot.role} text may overflow its slot.")
-    return slot.font_size_min
 
 
 def _chosen_assets(inp: ComposeInput, snapshot: Mapping[str, object]) -> tuple[str, str | None]:
@@ -225,7 +203,7 @@ def _layer(
     provenance: _Provenance,
 ) -> _Layer:
     return {
-        "id": "layer_panel" if role == "graphic" else f"layer_{role}",
+        "id": f"layer_{role}",
         "type": kind,
         "role": role,
         "bbox": {"x": box.x, "y": box.y, "w": box.w, "h": box.h},
@@ -249,23 +227,57 @@ def _image(
     )
 
 
-def _contains(outer: Bbox, inner: Bbox) -> bool:
-    return (
-        outer.x <= inner.x
-        and outer.y <= inner.y
-        and outer.x + outer.w >= inner.x + inner.w
-        and outer.y + outer.h >= inner.y + inner.h
-    )
+def decoration_paint(
+    template: PosterTemplate,
+    palette: Mapping[str, str],
+    background: str,
+) -> list[tuple[str, Bbox, dict[str, object]]]:
+    paint = []
+    for index, decoration in enumerate(template.decorations or [], 1):
+        props: dict[str, object] = {
+            "kind": "rect" if decoration.points is None else "polygon",
+            "fill": palette.get(decoration.colour_role, palette.get("background", background)),
+            "opacity": 1 if decoration.opacity is None else decoration.opacity,
+        }
+        if decoration.points is not None:
+            props["points"] = [point.model_dump() for point in decoration.points]
+        paint.append((f"layer_layout_decoration_{index}", decoration.bbox, props))
+    return paint
 
 
-def _padded_text_box(slots: list[tuple[TextSlot, str]], canvas: Bbox) -> Bbox:
-    if not slots:
-        raise ComposeError("An unbounded V1 scrim needs at least one text slot.")
-    left = max(0, min(slot.bbox.x for slot, _ in slots) - 24)
-    top = max(0, min(slot.bbox.y for slot, _ in slots) - 24)
-    right = min(canvas.w, max(slot.bbox.x + slot.bbox.w for slot, _ in slots) + 24)
-    bottom = min(canvas.h, max(slot.bbox.y + slot.bbox.h for slot, _ in slots) + 24)
-    return Bbox(x=left, y=top, w=right - left, h=bottom - top)
+def _decoration(
+    identifier: str, name: str, box: Bbox, props: dict[str, object], provenance: _Provenance
+) -> _Layer:
+    return {
+        **_layer("shape", "decoration", box, props, "system", provenance),
+        "id": identifier,
+        "name": name,
+    }
+
+
+def overlay_paint(
+    template: PosterTemplate,
+    palette: Mapping[str, str],
+    background: str,
+) -> tuple[Bbox, dict[str, object]] | None:
+    overlay = template.panel or (template.scrim if template.scrim.mode != "none" else None)
+    if overlay is None or overlay.bbox is None:
+        return None
+    fill = palette.get(overlay.colour_role, background)
+    props: dict[str, object] = {
+        "kind": "rect",
+        "fill": fill,
+        "opacity": 1 if template.panel else template.scrim.opacity,
+    }
+    if template.panel is None and template.scrim.mode == "gradient":
+        props["gradient"] = {
+            "angle": 90,
+            "stops": [
+                {"offset": 0, "colour": fill, "opacity": 1},
+                {"offset": 1, "colour": fill, "opacity": 0},
+            ],
+        }
+    return overlay.bbox, props
 
 
 def _palette_fill(art: Mapping[str, object]) -> str:
@@ -273,7 +285,9 @@ def _palette_fill(art: Mapping[str, object]) -> str:
     return _hex(palette[0] if palette else None, "V1 background palette[0]")
 
 
-def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
+def compose(
+    inp: ComposeInput, snapshot: Mapping[str, object], *, metrics: FontMetricsPort | None = None
+) -> ComposeResult:
     """Layer the selected assets and verbatim V0 copy without changing the inputs."""
     template = inp.template
     art = inp.art_direction
@@ -290,6 +304,7 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
         raise ComposeError("Snapshot package_version must be a positive integer.")
     fields = mapping(snapshot.get("fields"))
     colours = _brand_colours(fields)
+    palette = layout_palette(fields)
     fonts = records(fields.get("s6.fonts"))
     if not fonts:
         raise ComposeError("s6.fonts has no brand fonts.")
@@ -304,11 +319,20 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
     }
     canvas = Bbox(x=0, y=0, w=template.canvas.w, h=template.canvas.h)
     choice = inp.background
-    base_fill = None
+    default_background = "#FFFFFF"
+    photo = template.photo_slot
+    place_background_photo = photo is not None and (
+        hero is None or (isinstance(choice, PhotoBackground) and choice.asset_id == hero)
+    )
     if isinstance(choice, SolidBackground):
-        base_fill = _brand_fill(colours, choice.colour_role)
+        default_background = _brand_fill(colours, choice.colour_role)
         background = _layer(
-            "shape", "background", canvas, {"fill": base_fill, "opacity": 1}, "system", provenance
+            "shape",
+            "background",
+            canvas,
+            {"kind": "rect", "fill": default_background, "opacity": 1},
+            "system",
+            provenance,
         )
     else:
         image_provenance = provenance
@@ -320,7 +344,13 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
                 "prompt": choice.prompt_ref,
                 "bundle_version": bundle_version,
             }
-        background = _image("background", canvas, choice.asset_id, "cover", image_provenance)
+        background = _image(
+            "background",
+            photo.bbox if photo and place_background_photo else canvas,
+            choice.asset_id,
+            photo.fit if photo and place_background_photo else "cover",
+            image_provenance,
+        )
     layers = [background]
     if inp.cutout is not None and (cutout_slot := template.cutout_slot) is not None:
         cutout = inp.cutout
@@ -347,65 +377,105 @@ def compose(inp: ComposeInput, snapshot: Mapping[str, object]) -> ComposeResult:
             )
         )
 
-    if (photo := template.photo_slot) is not None:
-        if hero is None:
+    if photo is not None:
+        if hero is None and isinstance(choice, SolidBackground):
             warnings.append("No approved photo for the photo slot; the background fills it.")
-        elif not (isinstance(choice, PhotoBackground) and choice.asset_id == hero):
+        elif hero is not None and not place_background_photo:
             layers.append(_image("photo", photo.bbox, hero, photo.fit, provenance))
 
+    if overlay := overlay_paint(template, palette, default_background):
+        box, props = overlay
+        layer = _layer("shape", "scrim", box, props, "system", provenance)
+        layer["id"] = "layer_layout_scrim"
+        layer["name"] = "Layout panel" if template.panel else "Layout scrim"
+        layers.append(layer)
+    for identifier, box, props in decoration_paint(template, palette, default_background):
+        layers.append(_decoration(identifier, "Layout decoration", box, props, provenance))
+
     slots = mapping(inp.poster_copy.get("slots"))
-    texts = [
-        (slot, _text(mapping(value).get("text"), f"V0 {slot.role} text"))
-        for slot in template.text_slots
-        if (value := slots.get(slot.role)) is not None
-    ]
-    surfaces: list[tuple[Bbox, str]] = []  # panel takes priority over scrim for text contrast
-    panel_layer = None
-    if (panel := template.panel) is not None:
-        fill = _brand_fill(colours, panel.colour_role)
-        surfaces.append((panel.bbox, fill))
-        panel_layer = _layer(
-            "shape", "graphic", panel.bbox, {"fill": fill, "opacity": 1}, "system", provenance
-        )
-        if inp.cutout is None:
-            layers.append(panel_layer)
-    scrim = mapping(art.get("scrim"))
-    needed = scrim.get("needed")
-    if not isinstance(needed, bool):
-        raise ComposeError("V1 scrim.needed must be a boolean.")
-    if needed:
-        template_box = template.scrim.bbox if template.scrim is not None else None
-        box = template_box or _padded_text_box(texts, canvas)
-        fill = _hex(scrim.get("colour"), "V1 scrim.colour")
-        opacity = scrim.get("opacity")
-        if (
-            isinstance(opacity, bool)
-            or not isinstance(opacity, int | float)
-            or not 0 <= opacity <= 1
-        ):
-            raise ComposeError("V1 scrim.opacity must be a number from 0 to 1.")
-        surfaces.append((box, fill))
-        layers.append(
-            _layer("shape", "scrim", box, {"fill": fill, "opacity": opacity}, "ai", provenance)
-        )
+    for slot in template.text_slots:
+        if (value := slots.get(slot.role)) is None:
+            continue
+        text = _text(mapping(value).get("text"), f"V0 {slot.role} text")
+        backing = None
+        if slot.colour_role or slot.backing_colour_role:
+            colour, backing = text_treatment(slot, layers, palette, default_background)
+            if colour in BLACK_WHITE and colour not in palette.values():
+                warnings.append(f"{slot.role} uses black/white for contrast.")
+        else:
+            surface = (
+                str(overlay[1]["fill"])
+                if template.panel and overlay
+                else default_background
+                if isinstance(choice, SolidBackground)
+                else _palette_fill(art)
+            )
+            colour = _text_colour(colours, surface, slot.role, warnings)
 
-    if inp.cutout is not None and panel_layer is not None:
-        layers.append(panel_layer)
-
-    for slot, text in texts:
-        under_slot = next((fill for box, fill in surfaces if _contains(box, slot.bbox)), base_fill)
-        if under_slot is None:
-            base_fill = under_slot = _palette_fill(art)
         props = _font_props(fonts, slot.font_role)
+        style = TextStyle(
+            slot.weight or cast(int, props["font_weight"]),
+            slot.case or "none",
+            slot.letter_spacing or 0,
+            str(props["font_family"]),
+            cast(str | None, props.get("font_asset_id")),
+            bool(slot.italic),
+        )
+        box = text_box(slot.bbox, backed=backing is not None)
+        fitted = fit_text(text, slot, box, style, metrics)
+        if fitted is None:
+            if backing is not None:
+                raise ComposeError(
+                    f"{slot.role} text cannot fit its backing at the template minimum."
+                )
+            warnings.append(f"{slot.role} text may overflow its slot.")
+            size = float(max(MIN_FONT_SIZE, slot.font_size_min))
+            lines = wrap(text, box.w, style.measure(size, metrics))
+        else:
+            size, lines = fitted
         props.update(
             text=text,
-            font_size=_font_size(text, slot, warnings),
-            colour=_text_colour(colours, under_slot, slot.role, warnings),
+            font_size=size,
+            font_weight=style.weight,
+            colour=colour,
             align=slot.align,
             line_height=slot.line_height,
+            valign=slot.valign,
+            autofit=True,
             opacity=1,
         )
-        layers.append(_layer("text", slot.role, slot.bbox, props, "ai", provenance))
+        for name, setting in (
+            ("italic", slot.italic),
+            ("text_case", slot.case),
+            ("letter_spacing", slot.letter_spacing),
+        ):
+            if setting is not None:
+                props[name] = setting
+        if backing is not None:
+            chip = chip_box(box, slot, lines, style.measure(size, metrics), size * slot.line_height)
+            identifier = f"layer_layout_backing_{slot.role}"
+            name = "Tag chip" if slot.role == "tag" else "Text backing"
+            layers.append(
+                _decoration(
+                    identifier,
+                    name,
+                    chip,
+                    {"kind": "rect", "fill": backing, "opacity": 1},
+                    provenance,
+                )
+            )
+            accent = palette.get(slot.backing_colour_role or "")
+            if accent and accent != backing:
+                layers.append(
+                    _decoration(
+                        f"{identifier}_accent",
+                        "Tag accent",
+                        chip.model_copy(update={"w": 6}),
+                        {"kind": "rect", "fill": accent, "opacity": 1},
+                        provenance,
+                    )
+                )
+        layers.append(_layer("text", slot.role, box, props, "ai", provenance))
     layers.append(
         _image("logo", template.logo_zone.bbox, logo, "contain", provenance, changed_by="system")
     )

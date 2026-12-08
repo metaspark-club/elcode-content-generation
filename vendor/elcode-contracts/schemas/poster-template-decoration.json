@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "poster-template-decoration.json",
+  "x-schema-version": 1,
+  "title": "PosterTemplateDecoration",
+  "description": "An ordered brand-colour shape above the background and template photo and below text. Its bbox must be inside the artboard.",
+  "type": "object",
+  "properties": {
+    "bbox": {
+      "$ref": "poster-template-bbox.json"
+    },
+    "points": {
+      "description": "Convex polygon vertices in drawing order, in fractions of the bbox. Omit for a rectangle.",
+      "type": "array",
+      "items": {
+        "$ref": "design-point.json"
+      },
+      "minItems": 3,
+      "maxItems": 32
+    },
+    "colour_role": {
+      "enum": ["background", "text", "accent", "neutral"]
+    },
+    "opacity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Defaults to 1."
+    }
+  },
+  "required": ["bbox", "colour_role"],
+  "additionalProperties": false
+}

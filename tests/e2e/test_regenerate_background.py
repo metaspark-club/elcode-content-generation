@@ -37,6 +37,7 @@ from .visual_scripts import (
 registries = shared_registries
 CONSTRAINT = "Make the background warmer."
 OLD_ASSET = "asset_elcode_bg_original"
+SPLIT_TEMPLATE = "template_split_block_v1"
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Row:
 ROWS = (
     Row("happy"),  # #147: replace the shared fixture's background without changing other layers.
     Row("user-edits-kept", user_edit=True),  # #78 / doc 12 QA: never fix a user layer.
+    Row("split-layout-kept", template=SPLIT_TEMPLATE),  # P4.1: preserve photo slot and decorations.
     Row("failure-keeps-background", fail=True),  # #78 / #31: preserve the entire document.
     # #95: a new mask from the pinned draft can be kept until the photo loses consent.
     Row("cutout-kept-on-regenerate", template=CUTOUT_TEMPLATE),
@@ -63,15 +65,15 @@ ROWS = (
 )
 
 
-def _compose_input() -> dict[str, object]:
+def _compose_input(template_id: str = TEMPLATE) -> dict[str, object]:
     return compose(
         ComposeInput(
             post_id="post_elcode_demo",
             version=3,
-            template=default_catalogue().get(TEMPLATE),
+            template=default_catalogue().get(template_id),
             poster_copy={"slots": {"headline": {"text": HEADLINE}, "cta": {"text": "Tell us"}}},
             art_direction={
-                "template_id": TEMPLATE,
+                "template_id": template_id,
                 "background": {"palette": [TONE]},
                 "scrim": {"needed": False},
             },
@@ -89,7 +91,7 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     request = fixture_request("regenerate_background")
     data = cast(dict[str, object], request["input"])
     if row.name != "happy":
-        document = _compose_input()
+        document = _compose_input(SPLIT_TEMPLATE if row.template == SPLIT_TEMPLATE else TEMPLATE)
         layers = cast(list[dict[str, object]], document["layers"])
         brand_snapshot = load_snapshot("elcode_full")
         if row.user_edit:
@@ -175,6 +177,12 @@ def test_regenerate_background(row: Row, registries: tuple[PromptRegistry, Model
     assert_generated_assets(assets, worker)
     assert_generated_background(assets[2], after[0], worker)
     assert json.dumps(after[1:], sort_keys=True) == json.dumps(expected_layers[1:], sort_keys=True)
+    if row.template == SPLIT_TEMPLATE:
+        slot = default_catalogue().get(SPLIT_TEMPLATE).photo_slot
+        assert slot is not None
+        assert after[0]["bbox"] == original_layers[0]["bbox"] == slot.bbox.model_dump()
+        assert mapping(after[0]["props"])["fit"] == slot.fit
+        assert any(layer["role"] == "decoration" for layer in after[1:])
     direction = next(call for call in model.calls if call.call.prompt_ref.startswith(f"{V1}@"))
     user = next(msg.content for msg in direction.messages if msg.role == "user")
     assert str(data["constraint_text"]) in user

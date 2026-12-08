@@ -37,6 +37,39 @@ class Bbox(BaseModel):
     h: Annotated[int, Field(ge=1, le=1350)]
 
 
+class Point(BaseModel):
+    """
+    A polygon vertex in fractions of its layer bounding box.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    x: Annotated[float, Field(ge=0.0, le=1.0)]
+    y: Annotated[float, Field(ge=0.0, le=1.0)]
+
+
+class Decoration(BaseModel):
+    """
+    An ordered brand-colour shape above the background and template photo and below text. Its bbox must be inside the artboard.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bbox: Bbox
+    points: Annotated[
+        list[Point] | None,
+        Field(
+            description="Convex polygon vertices in drawing order, in fractions of the bbox. Omit for a rectangle.",
+            max_length=32,
+            min_length=3,
+        ),
+    ] = None
+    colour_role: Literal["background", "text", "accent", "neutral"]
+    opacity: Annotated[float | None, Field(description="Defaults to 1.", ge=0.0, le=1.0)] = None
+
+
 class TextSlot(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -52,6 +85,17 @@ class TextSlot(BaseModel):
     line_height: Annotated[float, Field(ge=0.9, le=2.0)]
     align: Literal["left", "center", "right"]
     valign: Literal["top", "middle", "bottom"]
+    weight: Annotated[int | None, Field(ge=1, le=1000)] = None
+    italic: bool | None = None
+    case: Literal["none", "upper"] | None = None
+    letter_spacing: Annotated[float | None, Field(ge=-20.0, le=100.0)] = None
+    colour_role: Literal["background", "text", "accent", "neutral"] | None = None
+    backing_colour_role: Annotated[
+        Literal["background", "text", "accent", "neutral"] | None,
+        Field(
+            description="An optional solid chip fitted around the rendered text inside the slot bbox."
+        ),
+    ] = None
 
 
 class LogoZone(BaseModel):
@@ -157,3 +201,10 @@ class PosterTemplate(BaseModel):
         ),
     ]
     max_total_words: Annotated[int, Field(ge=1, le=40)]
+    decorations: Annotated[
+        list[Decoration] | None,
+        Field(
+            description="Shapes in back-to-front drawing order, after any legacy panel or scrim.",
+            max_length=24,
+        ),
+    ] = None

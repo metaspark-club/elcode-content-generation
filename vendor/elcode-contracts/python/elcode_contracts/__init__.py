@@ -296,16 +296,19 @@ from .models import (
     PosterTemplateBbox,
     PosterTemplateCanvas,
     PosterTemplateCutoutSlot,
+    ColourRole,
+    PosterTemplateDecoration,
     Anchor,
     PosterTemplateLogoZone,
     PosterTemplateMargins,
-    ColourRole,
     PosterTemplatePanel,
     PosterTemplatePhotoSlot,
     Mode,
     PosterTemplateScrim,
     Role7,
     FontRole,
+    Case,
+    BackingColourRole,
     PosterTemplateTextSlot,
     BackgroundMode1,
     PreferredBackgroundMode,
@@ -420,7 +423,7 @@ from .models import (
     ContentRegenerateBackgroundOutput,
 )
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 #: Model per schema name (the schema's file name without .json).
 SCHEMA_MODELS: dict[str, Any] = {
@@ -672,6 +675,7 @@ SCHEMA_MODELS: dict[str, Any] = {
     "poster-template-bbox": models.PosterTemplateBbox,
     "poster-template-canvas": models.PosterTemplateCanvas,
     "poster-template-cutout-slot": models.PosterTemplateCutoutSlot,
+    "poster-template-decoration": models.PosterTemplateDecoration,
     "poster-template-logo-zone": models.PosterTemplateLogoZone,
     "poster-template-margins": models.PosterTemplateMargins,
     "poster-template-panel": models.PosterTemplatePanel,
@@ -1001,16 +1005,19 @@ __all__ = [
     "PosterTemplateBbox",
     "PosterTemplateCanvas",
     "PosterTemplateCutoutSlot",
+    "ColourRole",
+    "PosterTemplateDecoration",
     "Anchor",
     "PosterTemplateLogoZone",
     "PosterTemplateMargins",
-    "ColourRole",
     "PosterTemplatePanel",
     "PosterTemplatePhotoSlot",
     "Mode",
     "PosterTemplateScrim",
     "Role7",
     "FontRole",
+    "Case",
+    "BackingColourRole",
     "PosterTemplateTextSlot",
     "BackgroundMode1",
     "PreferredBackgroundMode",

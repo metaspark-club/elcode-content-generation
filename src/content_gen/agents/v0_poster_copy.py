@@ -17,6 +17,7 @@ from content_gen.contracts.generated.internal.v0_poster_copy_output_schema impor
     V0PosterCopyPlannerModelOutput as V0ModelOutput,
 )
 from content_gen.pipelines.visuals.design import VISUAL_RESULT_SCHEMA
+from content_gen.pipelines.visuals.text_layout import copy_geometry
 from content_gen.ports.model import ModelPort
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.assemble import PromptParts, assemble
@@ -61,10 +62,9 @@ def _slot_lines(template: PosterTemplate) -> str:
     present = {slot.role for slot in template.text_slots}
     for slot in template.text_slots:
         requirement = "required" if slot.required else "optional"
-        unit = "line" if slot.max_lines == 1 else "lines"
-        lines.append(
-            f"{slot.role} ({requirement}): max {slot.max_chars} chars, {slot.max_lines} {unit}"
-        )
+        _, max_lines = copy_geometry(slot)
+        unit = "line" if max_lines == 1 else "lines"
+        lines.append(f"{slot.role} ({requirement}): max {slot.max_chars} chars, {max_lines} {unit}")
     missing = [role for role in ("headline", "subhead", "cta", "tag") if role not in present]
     if missing:
         lines.append("not available: " + ", ".join(missing))

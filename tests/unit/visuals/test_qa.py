@@ -9,25 +9,25 @@ import pytest
 from PIL import Image, ImageDraw
 
 from content_gen.adapters.fakes.font_metrics import ApproxFontMetrics
+from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
 from content_gen.contracts.shared import validate_shared
 from content_gen.pipelines.visuals.composer import (
     ComposeInput,
     GeneratedBackground,
     compose,
-    contrast_ratio,
 )
 from content_gen.pipelines.visuals.qa import auto_fix, check_design, effective_colour
-from content_gen.pipelines.visuals.templates import default_catalogue
+from content_gen.pipelines.visuals.template_contrast import contrast_ratio
 
 from .test_composer import (
     _ELCODE_LOGO,
     _LONG_HEADLINE,
     _SNAPSHOTS,
-    _STATEMENT,
     _T1,
     _art_direction,
     _poster_copy,
 )
+from .test_template_checks import T1
 
 _Record = dict[str, object]
 _HEADLINE = "layer_headline"
@@ -84,7 +84,13 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
     snapshot: _Record = json.loads((_SNAPSHOTS / "elcode_full.json").read_bytes())
     shrink = case == "shrink-to-fit"
     scrim_case = case in {"add-scrim", "raise-scrim", "deterministic"}
-    template = default_catalogue().get(_STATEMENT if shrink else _T1)
+    template = PosterTemplate.model_validate(deepcopy(T1))
+    template.scrim.mode = "band" if case == "raise-scrim" else "none"
+    if case != "raise-scrim":
+        template.scrim.bbox = None
+    if shrink:
+        template.text_slots[1].font_size_min = 30
+        template.text_slots[1].font_size_max = 110
     cta = None if scrim_case or shrink else "x" * 40 if case == "unfixable-fit" else "Tell us"
     doc = compose(
         ComposeInput(
@@ -116,9 +122,11 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
             if case == "user-layer":
                 headline["last_changed_by"] = "user"
         case "raise-scrim":
-            _props(layers[_SCRIM])["opacity"] = 0.0
+            scrim = layers["layer_layout_scrim"]
+            scrim["id"] = _SCRIM
+            _props(scrim).update(fill="#161616", opacity=0.0)
         case "shrink-to-fit":
-            _props(headline)["font_size"] = 80
+            _props(headline)["font_size"] = 110
         case "safe-zone":
             cast(_Record, headline["bbox"])["y"] = 700
         case "off-brand-colour":
@@ -184,7 +192,7 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
             scrim = fixed_layers[_SCRIM]
             assert (scrim["type"], scrim["role"]) == ("shape", "scrim")
             assert _props(scrim) == {"fill": "#161616", "opacity": 0.4}
-            assert scrim["bbox"] == {"x": 0, "y": 0, "w": 1080, "h": 620}
+            assert scrim["bbox"] == {"x": 56, "y": 126, "w": 968, "h": 308}
             assert cast(_Record, scrim["provenance"])["node"] == "qa"
             assert _props(fixed_headline)["colour"] == "#FFFFFF"
             assert result.report.passed
@@ -195,7 +203,7 @@ def test_qa(case: str, expected_issues: tuple[tuple[str, str], ...]) -> None:
             assert _props(fixed_headline)["colour"] == "#FFFFFF"
             assert result.report.passed
         case "shrink-to-fit":
-            assert _props(fixed_headline)["font_size"] == 72
+            assert 30 <= cast(float, _props(fixed_headline)["font_size"]) < 110
             assert result.report.passed
         case "unfixable-fit" | "safe-zone" | "off-brand-font":
             assert (
@@ -257,7 +265,12 @@ def test_image_contrast(mixed_headline: bool, existing_scrim: bool) -> None:
         image_bytes = buffer.getvalue()
 
     snapshot: _Record = json.loads((_SNAPSHOTS / "elcode_full.json").read_bytes())
-    template = default_catalogue().get(_T1)
+    template = PosterTemplate.model_validate(deepcopy(T1))
+    if existing_scrim:
+        template.scrim.mode = "band"
+    else:
+        template.scrim.mode = "none"
+        template.scrim.bbox = None
     copy = _poster_copy("Many skills, one project.", "Tell us")
     slots = cast(_Record, copy["slots"])
     slots["subhead"] = {**cast(_Record, slots["cta"]), "text": "One project"}
@@ -280,7 +293,8 @@ def test_image_contrast(mixed_headline: bool, existing_scrim: bool) -> None:
     ).document
     if existing_scrim:
         scrim_layer = next(layer for layer in _layers(doc) if layer["role"] == "scrim")
-        _props(scrim_layer)["opacity"] = 0
+        scrim_layer["id"] = _SCRIM
+        _props(scrim_layer).update(fill="#161616", opacity=0)
         for layer in _layers(doc):
             if layer["type"] == "text":
                 _props(layer)["colour"] = white

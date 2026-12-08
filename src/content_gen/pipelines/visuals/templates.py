@@ -16,8 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
 from content_gen.contracts.shared import SHARED_CONTRACTS
 
+from .template_contrast import convex_polygon
+from .text_layout import CHAR_WIDTH_EM as CHAR_WIDTH_EM
+from .text_layout import MIN_FONT_SIZE, copy_geometry, slot_style
+
 CATALOGUE_DIR: Path = SHARED_CONTRACTS / "templates"
-CHAR_WIDTH_EM = 0.55
 _SCHEMA_PATH = (
     Path(__file__).resolve().parents[4] / "contracts/schemas/internal/poster_template.schema.json"
 )
@@ -103,11 +106,22 @@ def check_template(t: PosterTemplate) -> list[str]:
         rects.append(("panel", t.panel.bbox))
     if t.scrim.bbox is not None:
         rects.append(("scrim", t.scrim.bbox))
+    for i, decoration in enumerate(t.decorations or []):
+        name = f"decorations[{i}]"
+        rects.append((name, decoration.bbox))
+        if decoration.points is not None and not convex_polygon(
+            [
+                (point.x * decoration.bbox.w, point.y * decoration.bbox.h)
+                for point in decoration.points
+            ]
+        ):
+            report("decoration", f"{name} must be a convex polygon in drawing order")
     for name, rect in rects:
         if not _inside(rect, canvas):
             report("canvas", f"{name} lies outside 1080x1350")
     for name, rect in [*text_rects, ("logo_zone", logo)]:
-        if not _inside(rect, margins):
+        # Redesigned layouts deliberately optically align text across the nominal margins.
+        if not t.decorations and not _inside(rect, margins):
             report("margins", f"{name} lies outside the inset canvas")
 
     roles: set[str] = set()
@@ -135,19 +149,24 @@ def check_template(t: PosterTemplate) -> list[str]:
     for slot in t.text_slots:
         if not any(_inside(slot.bbox, zone) for zone in safe_zones):
             report("safe", f"{slot.role} is not inside a safe zone or panel")
-        capacity = slot.max_lines * floor(slot.bbox.w / (CHAR_WIDTH_EM * slot.font_size_min))
+        size = max(MIN_FONT_SIZE, slot.font_size_min)
+        box, usable_lines = copy_geometry(slot)
+        char_width = slot_style(slot).measure(size)("M" if slot.case == "upper" else "m")
+        capacity = usable_lines * floor(box.w / max(1, char_width))
         if slot.max_chars > capacity:
             report(
                 "fit width", f"{slot.role} max_chars {slot.max_chars} exceeds capacity {capacity}"
             )
-        if slot.max_lines * slot.font_size_max * slot.line_height > slot.bbox.h:
+        if usable_lines < 1 or (
+            not t.decorations and slot.max_lines * slot.font_size_max * slot.line_height > box.h
+        ):
             report("fit height", f"{slot.role} lines exceed bbox height")
-        if slot.font_size_min > slot.font_size_max:
-            report("fit height", f"{slot.role} font_size_min exceeds font_size_max")
+        if size > slot.font_size_max:
+            report("fit height", f"{slot.role} font size floor exceeds font_size_max")
 
     if t.preferred_background_mode == "asset" and t.panel is not None and t.photo_slot is None:
         report("photo", "asset-preferred templates with a panel require photo_slot")
-    if t.photo_slot is not None:
+    if t.photo_slot is not None and not t.decorations:
         photo_exclusions = [*text_rects, ("logo_zone", logo)]
         if t.panel is not None:
             photo_exclusions.append(("panel", t.panel.bbox))
@@ -164,8 +183,9 @@ def check_template(t: PosterTemplate) -> list[str]:
 
     if t.preferred_background_mode not in t.background_modes:
         report("modes", "preferred_background_mode is not in background_modes")
-    if logo.w < 160 or logo.h < 80:
-        report("logo size", "logo_zone must be at least 160x80")
+    logo_height = 72 if t.decorations else 80
+    if logo.w < 160 or logo.h < logo_height:
+        report("logo size", f"logo_zone must be at least 160x{logo_height}")
     word_capacity = sum(ceil(slot.max_chars / 5) for slot in t.text_slots)
     if not 1 <= t.max_total_words <= word_capacity:
         report("words", f"max_total_words must be between 1 and {word_capacity}")

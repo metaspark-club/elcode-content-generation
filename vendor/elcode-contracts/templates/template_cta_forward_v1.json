@@ -1,42 +1,302 @@
 {
   "template_id": "template_cta_forward_v1",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "name": "CTA forward",
-  "description": "Keep the top headline and lower-third action calm, with the subject in the open middle and clear of the bottom-right logo.",
-  "canvas": {"w": 1080, "h": 1350, "format": "instagram_static_4_5"},
-  "margins": {"top": 80, "right": 80, "bottom": 80, "left": 80},
-  "background_modes": ["generate", "asset"],
+  "description": "Keep the message on a clipped upper-right block and give the call to action its own oversized accent ribbon below the open photo.",
+  "canvas": {
+    "w": 1080,
+    "h": 1350,
+    "format": "instagram_static_4_5"
+  },
+  "margins": {
+    "top": 80,
+    "right": 80,
+    "bottom": 80,
+    "left": 80
+  },
+  "background_modes": [
+    "generate",
+    "asset"
+  ],
   "preferred_background_mode": "generate",
   "text_slots": [
     {
-      "role": "headline", "required": true,
-      "bbox": {"x": 80, "y": 150, "w": 920, "h": 260},
-      "max_chars": 38, "max_lines": 2, "font_role": "headline",
-      "font_size_min": 64, "font_size_max": 96, "line_height": 1.1,
-      "align": "left", "valign": "top"
+      "role": "tag",
+      "required": false,
+      "bbox": {
+        "x": 624,
+        "y": 77,
+        "w": 376,
+        "h": 68
+      },
+      "max_chars": 20,
+      "max_lines": 1,
+      "font_role": "body",
+      "font_size_min": 24,
+      "font_size_max": 30,
+      "line_height": 1.15,
+      "align": "right",
+      "valign": "middle",
+      "weight": 800,
+      "case": "upper",
+      "letter_spacing": 2,
+      "colour_role": "text",
+      "backing_colour_role": "accent"
     },
     {
-      "role": "subhead", "required": false,
-      "bbox": {"x": 80, "y": 430, "w": 920, "h": 140},
-      "max_chars": 70, "max_lines": 2, "font_role": "body",
-      "font_size_min": 32, "font_size_max": 40, "line_height": 1.25,
-      "align": "left", "valign": "top"
+      "role": "headline",
+      "required": true,
+      "bbox": {
+        "x": 126,
+        "y": 161,
+        "w": 874,
+        "h": 305
+      },
+      "max_chars": 72,
+      "max_lines": 3,
+      "font_role": "headline",
+      "font_size_min": 52,
+      "font_size_max": 176,
+      "line_height": 0.98,
+      "align": "right",
+      "valign": "middle",
+      "weight": 900,
+      "case": "upper",
+      "letter_spacing": -1,
+      "colour_role": "text"
     },
     {
-      "role": "cta", "required": true,
-      "bbox": {"x": 140, "y": 930, "w": 800, "h": 180},
-      "max_chars": 32, "max_lines": 2, "font_role": "body",
-      "font_size_min": 48, "font_size_max": 64, "line_height": 1.25,
-      "align": "center", "valign": "middle"
+      "role": "subhead",
+      "required": false,
+      "bbox": {
+        "x": 210,
+        "y": 477,
+        "w": 786,
+        "h": 102
+      },
+      "max_chars": 100,
+      "max_lines": 2,
+      "font_role": "body",
+      "font_size_min": 25,
+      "font_size_max": 40,
+      "line_height": 1.2,
+      "align": "right",
+      "valign": "middle",
+      "weight": 500,
+      "colour_role": "text"
+    },
+    {
+      "role": "cta",
+      "required": true,
+      "bbox": {
+        "x": 154,
+        "y": 938,
+        "w": 772,
+        "h": 206
+      },
+      "max_chars": 48,
+      "max_lines": 3,
+      "font_role": "body",
+      "font_size_min": 34,
+      "font_size_max": 78,
+      "line_height": 1.1,
+      "align": "center",
+      "valign": "middle",
+      "weight": 800,
+      "case": "upper",
+      "letter_spacing": 1,
+      "colour_role": "background",
+      "italic": true
     }
   ],
-  "logo_zone": {"anchor": "bottom_end", "bbox": {"x": 800, "y": 1170, "w": 200, "h": 100}},
+  "logo_zone": {
+    "anchor": "top_start",
+    "bbox": {
+      "x": 80,
+      "y": 76,
+      "w": 200,
+      "h": 72
+    }
+  },
   "photo_slot": null,
   "panel": null,
-  "scrim": {"mode": "none", "bbox": null, "colour_role": "background", "opacity": 0},
+  "scrim": {
+    "mode": "none",
+    "bbox": null,
+    "colour_role": "background",
+    "opacity": 0
+  },
   "text_safe_zones": [
-    {"x": 80, "y": 150, "w": 920, "h": 420},
-    {"x": 140, "y": 930, "w": 800, "h": 180}
+    {
+      "x": 624,
+      "y": 77,
+      "w": 376,
+      "h": 68
+    },
+    {
+      "x": 126,
+      "y": 161,
+      "w": 874,
+      "h": 305
+    },
+    {
+      "x": 210,
+      "y": 477,
+      "w": 786,
+      "h": 102
+    },
+    {
+      "x": 154,
+      "y": 938,
+      "w": 772,
+      "h": 206
+    }
   ],
-  "max_total_words": 16
+  "max_total_words": 40,
+  "decorations": [
+    {
+      "bbox": {
+        "x": 145,
+        "y": 624,
+        "w": 935,
+        "h": 30
+      },
+      "colour_role": "neutral",
+      "points": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0.006417,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "w": 1080,
+        "h": 630
+      },
+      "colour_role": "background",
+      "points": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 0.139815,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 48,
+        "y": 1198,
+        "w": 930,
+        "h": 40
+      },
+      "colour_role": "neutral",
+      "points": [
+        {
+          "x": 0.019355,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.998925,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 960,
+        "y": 896,
+        "w": 120,
+        "h": 342
+      },
+      "colour_role": "neutral",
+      "points": [
+        {
+          "x": 0.9,
+          "y": 0.035088
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.141667,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 0.97076
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 0,
+        "y": 871,
+        "w": 1080,
+        "h": 337
+      },
+      "colour_role": "accent",
+      "points": [
+        {
+          "x": 0.1,
+          "y": 0
+        },
+        {
+          "x": 1,
+          "y": 0
+        },
+        {
+          "x": 0.9,
+          "y": 1
+        },
+        {
+          "x": 0,
+          "y": 1
+        }
+      ]
+    },
+    {
+      "bbox": {
+        "x": 892,
+        "y": 904,
+        "w": 108,
+        "h": 8
+      },
+      "colour_role": "background"
+    }
+  ]
 }

@@ -33,8 +33,8 @@ def test_catalogue_order_and_version() -> None:
     assert len(catalogue.templates) == 7
 
 
-@pytest.mark.parametrize(("template_id", "modes", "has_photo_panel"), TEMPLATES)
-def test_template_contract(template_id: str, modes: list[str], *, has_photo_panel: bool) -> None:
+@pytest.mark.parametrize(("template_id", "modes", "has_photo"), TEMPLATES)
+def test_template_contract(template_id: str, modes: list[str], *, has_photo: bool) -> None:
     """#69 / #18, #26, #27: schema, geometry, modes and separate photo/panel layers."""
     template = load_catalogue().get(template_id)
     assert check_template(template) == []
@@ -47,8 +47,11 @@ def test_template_contract(template_id: str, modes: list[str], *, has_photo_pane
     Draft202012Validator(schema).validate(raw)
     assert template.background_modes == modes
     assert template.preferred_background_mode == modes[0]
-    assert (template.photo_slot is not None) == has_photo_panel
-    assert (template.panel is not None) == has_photo_panel
+    assert (template.photo_slot is not None) == has_photo
+    assert template.panel is None
+    assert (template.version, bool(template.decorations)) == (
+        ("1.0.0", False) if template.cutout_slot is not None else ("2.0.0", True)
+    )
     if template_id == "template_cutout_hero_v1":
         assert template.cutout_slot is not None
         assert template.cutout_slot.fit == "contain"
