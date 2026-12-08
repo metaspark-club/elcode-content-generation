@@ -234,7 +234,13 @@ def test_rewrite_caption_field(row: Row) -> None:
             ) -> ModelResponse:
                 response = await super().chat(call, messages, json_schema)
                 if call.prompt_ref.partition("@")[0] == C6 and all(
-                    text in messages[1].content for text in (MONTHLY + FEE, ANNUAL + FEE)
+                    text in messages[1].content
+                    for text in (
+                        wrap_untrusted("document", MONTHLY + FEE, attrs={"id": "original"}),
+                        "Sentence 1: " + wrap_untrusted("document", ANNUAL, attrs={"id": "A1"}),
+                        "Sentence 2: "
+                        + wrap_untrusted("document", FEE.strip(), attrs={"id": "A1"}),
+                    )
                 ):
                     return replace(response, content=audit("changed-price-scope", expected).content)
                 return response
@@ -298,7 +304,7 @@ def test_rewrite_caption_field(row: Row) -> None:
             (audit_call,) = [
                 call for call in model.calls if call.call.prompt_ref.startswith(f"{C6}@")
             ]
-            assert audit_call.call.prompt_ref == f"{C6}@1.2.0"
+            assert audit_call.call.prompt_ref == f"{C6}@1.7.0"
             audited = audit_call.messages[-1].content
             original = wrap_untrusted("document", str(inp["caption"]), attrs={"id": "original"})
             assert f"<original_caption>\n{original}\n</original_caption>" in audited
@@ -326,8 +332,16 @@ def test_rewrite_caption_field(row: Row) -> None:
         if row.name in ("happy-hook", "happy-layer-headline", "claim-retry"):
             audited = user_messages(model, C6)[-1]
             for i, text in enumerate(texts, 1):
-                post = text if layer else text + BODY
-                assert wrap_untrusted("document", post, attrs={"id": f"A{i}"}) in audited
+                assert (
+                    "Sentence 1: " + wrap_untrusted("document", text, attrs={"id": f"A{i}"})
+                    in audited
+                )
+                if not layer:
+                    assert (
+                        "Sentence 2: "
+                        + wrap_untrusted("document", BODY.strip(), attrs={"id": f"A{i}"})
+                        in audited
+                    )
         if row.name == "lint-retry":
             section = re.search(
                 r"<revision_instructions>(.*?)</revision_instructions>", rewrites[1], re.S

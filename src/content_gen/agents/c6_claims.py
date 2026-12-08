@@ -7,7 +7,7 @@ from typing import cast
 
 from jsonschema import Draft202012Validator
 
-from content_gen.agents.c4_checks import BriefPrice
+from content_gen.agents.c4_checks import BriefPrice, sentence_ranges
 from content_gen.agents.c6_checks import (
     CaptionAudit,
     DetectedSpan,
@@ -77,9 +77,13 @@ def _task(
             for c in candidate.claims_used
             if c.fact_id in aliases
         ]
-        document = wrap_untrusted("document", candidate.caption, attrs={"id": angle})
+        sentences = "\n".join(
+            f"Sentence {number}: "
+            + wrap_untrusted("document", candidate.caption[start:end], attrs={"id": angle})
+            for number, (start, end) in enumerate(sentence_ranges(candidate.caption), 1)
+        )
         candidates.append(
-            f"{neutralize(angle)} | {document} | claims_used: "
+            f"{neutralize(angle)}\n{sentences}\nclaims_used: "
             + wrap_untrusted("note", json.dumps(citations, ensure_ascii=False))
         )
         detections.extend(
@@ -210,7 +214,7 @@ async def audit_claims(
     projection: CaptionSet | None = None,
 ) -> C6Result:
     prompt = prompts.resolve(
-        "caption.claim_auditor@1.5.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.6.0" if original is None else "caption.claim_auditor@1.7.0"
     )
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)

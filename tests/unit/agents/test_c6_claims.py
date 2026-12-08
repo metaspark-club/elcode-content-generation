@@ -472,11 +472,44 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.5.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.6.0" if original is None else "caption.claim_auditor@1.7.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims
     assert field_citations(text, text, claims, 0, len(text)) == [ClaimUse(_FACT, expected)]
+
+
+def test_numbered_sentences_keep_distinct_claim_verdicts() -> None:
+    """Hosted C6 regression: quote each sentence of a training-group claim separately."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    next(f for f in snapshot["fact_ledger"] if f["fact_id"] == _FACT)["statement"] = (
+        "Fourteen. That is how many training groups we run."
+    )
+    first = "Fourteen."
+    second = "That is the cap on our training groups."
+    subject = candidate("A1", f"{first}\n\n{second}")
+    supported = claim(first, "number", "supported", "F-002")
+    unsupported = claim(second, "other", "unsupported")
+    captions, reply = audit_sample(subject, [supported, unsupported])
+    model = FakeLLM({"caption.claim_auditor": [reply]})
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=model,
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert result.attempts == 1
+    assert result.passed == {"A1": False, "A2": True, "A3": True}
+    assert result.audits[0]["claims"] == [{**supported, "fact_id": _FACT}, unsupported]
+    assert (
+        f'Sentence 1: <untrusted_document id="A1">\n{first}\n</untrusted_document>\n'
+        f'Sentence 2: <untrusted_document id="A1">\n{second}\n</untrusted_document>'
+    ) in model.calls[0].messages[-1].content
 
 
 @pytest.mark.parametrize(
@@ -486,6 +519,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
         ("partial", ". Setup is ", False, False, True),
         ("partial", ". Setup is ", False, True, True),
         ("supported", " and ", False, False, False),
+        ("supported", ". Setup is ", False, False, False),
         ("belief_ok", " and ", False, False, False),
         ("unsupported", " and ", True, False, False),
     ],

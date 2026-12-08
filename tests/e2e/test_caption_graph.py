@@ -10,6 +10,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from content_gen.adapters.fakes import FakeLLM, HashEmbedder
+from content_gen.agents.c4_checks import sentence_ranges
 from content_gen.contracts.boundary import contract_registry
 from content_gen.operations.provenance import InMemoryProvenanceSink
 from content_gen.operations.runner import OperationCancelled, StageContext
@@ -23,6 +24,7 @@ from content_gen.pipelines.captions import (
 from content_gen.ports.model import ChatMessage, ModelCall, ModelResponse
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.registry import PromptRegistry
+from content_gen.prompts.untrusted import wrap_untrusted
 from tests.e2e.test_operations_api import request_fixture
 
 from .caption_scripts import (
@@ -315,6 +317,9 @@ def test_caption_graph(row: Scenario, registries: tuple[PromptRegistry, ModelReg
             if call.call.prompt_ref.startswith("caption.claim_auditor@")
         )
         user = next(message.content for message in reaudit_call.messages if message.role == "user")
-        assert candidates["A2"] in user
+        caption = candidates["A2"]
+        for number, (start, end) in enumerate(sentence_ranges(caption), 1):
+            document = wrap_untrusted("document", caption[start:end], attrs={"id": "A2"})
+            assert f"Sentence {number}: {document}" in user
         assert UNSUPPORTED not in user
         assert any(warning.startswith("removed unsupported claim") for warning in result.warnings)

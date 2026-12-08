@@ -7,7 +7,13 @@ from typing import Literal
 from jsonschema import Draft202012Validator
 
 from content_gen.agents.v1_checks import brand_visual
-from content_gen.agents.v4_checks import alt_text_errors, fallback_alt_text
+from content_gen.agents.v4_checks import (
+    alt_text_errors,
+    compose_alt_text,
+    description_errors,
+    description_limit,
+    fallback_alt_text,
+)
 from content_gen.contracts.boundary import contract_registry
 from content_gen.contracts.generated.internal.v4_alt_text_output_schema import (
     V4AltTextWriterModelOutput,
@@ -58,7 +64,9 @@ class V4Result:
 
 class V4Error(Exception):
     def __init__(
-        self, code: Literal["unsupported_language", "invalid_request"], message: str
+        self,
+        code: Literal["unsupported_language", "invalid_request", "invalid_output"],
+        message: str,
     ) -> None:
         self.code = code
         self.message = message
@@ -122,11 +130,12 @@ async def write_alt_text(
     if inp.language != "en":
         raise V4Error("unsupported_language", "Poster alt text requires English.")
     slots = _poster_slots(inp.poster_copy)
+    headline = slots["headline"]
     draft = inp.art_direction.get("alt_text_draft")
     if not isinstance(draft, str) or not draft.strip():
         raise V4Error("invalid_request", "Art direction requires an alt text draft.")
 
-    prompt = prompts.resolve("visual.alt_text_writer@1.0.0")
+    prompt = prompts.resolve("visual.alt_text_writer@1.1.0")
     task = (
         prompt.user_template.rstrip()
         .removesuffix("\nReturn JSON only.")
@@ -134,6 +143,7 @@ async def write_alt_text(
             poster_text=neutralize("\n".join(f"{role}: {text}" for role, text in slots.items())),
             layers=neutralize(_layers(inp.document, snapshot)),
             visual_draft=neutralize(draft),
+            description_limit=description_limit(headline),
         )
     )
     context = compile_context(
@@ -147,7 +157,10 @@ async def write_alt_text(
     brand_names = brand_visual(snapshot).brand_names
 
     def check(value: dict[str, object]) -> list[str]:
-        alt = V4AltTextWriterModelOutput.model_validate(value).root.alt_text
+        description = V4AltTextWriterModelOutput.model_validate(value).root.alt_text
+        if errors := description_errors(description, poster_text, draft):
+            return errors
+        alt = compose_alt_text(headline, description)
         return alt_text_errors(alt, poster_text, draft, brand_names)
 
     call = models.resolve_call(prompt)
@@ -162,11 +175,12 @@ async def write_alt_text(
             semantic=check,
         )
     except StructuredOutputError as exc:
-        alt = fallback_alt_text(slots["headline"], draft)
-        assert not alt_text_errors(alt, poster_text, draft, brand_names), "Invalid V4 fallback"
+        alt = fallback_alt_text(headline, draft)
+        if alt_text_errors(alt, poster_text, draft, brand_names):
+            raise V4Error("invalid_output", "Invalid V4 fallback") from exc
         proposal = V4Result(alt, True, (_WARNING,), exc.attempts)
     else:
-        alt = V4AltTextWriterModelOutput.model_validate(result.value).root.alt_text
-        proposal = V4Result(alt, False, (), result.attempts)
+        description = V4AltTextWriterModelOutput.model_validate(result.value).root.alt_text
+        proposal = V4Result(compose_alt_text(headline, description), False, (), result.attempts)
     _CONTRACT.validate({"alt_text": proposal.alt_text})
     return proposal
