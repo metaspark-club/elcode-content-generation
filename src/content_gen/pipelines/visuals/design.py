@@ -4,14 +4,24 @@ import json
 import re
 from collections.abc import Mapping
 from hashlib import sha256
+from typing import cast
 
 from content_gen.agents.v2_checks import cutout_photo, cutout_photo_rejection
 from content_gen.contracts import ContractViolation
+from content_gen.contracts.generated.internal.poster_template_schema import Bbox
 from content_gen.contracts.shared import validate_shared
 from content_gen.operations.snapshot import image_asset_conflicts
 from content_gen.prompts.blocks.core import mapping, records, sequence
 
 VISUAL_RESULT_SCHEMA = "schemas/operations/generate_visual_draft.result.schema.json"
+
+
+def design_box(value: object) -> Bbox:
+    """Read a validated design bbox, which may extend past the template artboard."""
+    box = mapping(value)
+    return Bbox.model_construct(
+        x=cast(int, box["x"]), y=cast(int, box["y"]), w=cast(int, box["w"]), h=cast(int, box["h"])
+    )
 
 
 def font_weights(token: Mapping[str, object]) -> list[object]:

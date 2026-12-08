@@ -3,7 +3,6 @@
 import re
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
-from math import floor
 
 from content_gen.agents.c4_checks import price_tokens
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate, TextSlot
@@ -13,7 +12,13 @@ from content_gen.contracts.generated.internal.v0_poster_copy_output_schema impor
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
     V0PosterCopyPlannerModelOutput as V0ModelOutput,
 )
-from content_gen.pipelines.visuals.templates import CHAR_WIDTH_EM
+from content_gen.pipelines.visuals.text_layout import (
+    MIN_FONT_SIZE,
+    copy_geometry,
+    fits,
+    slot_style,
+    wrap,
+)
 from content_gen.prompts.blocks.core import mapping
 
 _OFFER_VOCAB = (
@@ -34,7 +39,8 @@ _NUMBER = re.compile(rf"(?:{_CURRENCY}\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|{_CURRENCY}
 _ROLE = r"(?:headline|subhead|cta|tag)"
 _SLOT_FIT_ERROR = re.compile(
     rf"(?P<role>{_ROLE}): (?:[1-9][0-9]{{0,2}} chars exceed max_chars [1-9][0-9]{{0,2}}"
-    r"|[1-9][0-9]{0,2} wrapped lines exceed max_lines [1-6])"
+    r"|[1-9][0-9]{0,2} wrapped lines exceed max_lines [1-6]"
+    r"|text cannot fit at the template minimum font size)"
 )
 _SLOT_WORDS = rf"{_ROLE}: (?:0|[1-9][0-9]{{0,2}})"
 _POSTER_WORD_ERROR = re.compile(
@@ -67,23 +73,6 @@ def _collapse(text: str) -> str:
 
 def source_span_matches(span: str, caption: str) -> bool:
     return bool((collapsed := _collapse(span)) and collapsed in _collapse(caption))
-
-
-def _lines(text: str, width: int) -> int:
-    count = 0
-    for paragraph in text.split("\n"):
-        count += 1
-        used = 0
-        for word in paragraph.split():
-            if used and used + 1 + len(word) <= width:
-                used += 1 + len(word)
-            else:
-                if used:
-                    count += 1
-                extra, end = divmod(len(word) - 1, width)
-                count += extra
-                used = end + 1
-    return count
 
 
 def novel_words(text: str, caption: str) -> list[str]:
@@ -160,9 +149,14 @@ def slot_errors(
             errors.append(f"{role}: filled slot must contain nonblank text")
         if (chars := len(text)) > limit.max_chars:
             errors.append(f"{role}: {chars} chars exceed max_chars {limit.max_chars}")
-        width = floor(limit.bbox.w / (CHAR_WIDTH_EM * limit.font_size_min))
-        if (lines := _lines(text, width)) > limit.max_lines:
-            errors.append(f"{role}: {lines} wrapped lines exceed max_lines {limit.max_lines}")
+        size = max(MIN_FONT_SIZE, limit.font_size_min)
+        box, max_lines = copy_geometry(limit)
+        measure = slot_style(limit).measure(size)
+        lines = wrap(text, box.w, measure)
+        if len(lines) > max_lines:
+            errors.append(f"{role}: {len(lines)} wrapped lines exceed max_lines {max_lines}")
+        elif not fits(lines, box, measure, max_lines, size * limit.line_height):
+            errors.append(f"{role}: text cannot fit at the template minimum font size")
         if not source_span_matches(slot.source_span, caption):
             errors.append(f"{role}: source_span must be a verbatim substring of the caption")
         numbers, offers = introduced_numbers_and_offers(text, caption)

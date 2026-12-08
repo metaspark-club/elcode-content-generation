@@ -4,7 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from content_gen.contracts.generated.internal.poster_template_schema import Bbox, PosterTemplate
+from content_gen.contracts.generated.internal.poster_template_schema import (
+    Bbox,
+    Decoration,
+    Point,
+    PosterTemplate,
+)
 from content_gen.pipelines.visuals.templates import check_template
 
 T1 = {
@@ -95,6 +100,8 @@ T1 = {
     [
         ("valid", None),
         ("outside-canvas", "canvas"),
+        ("decoration-outside", "canvas"),
+        ("concave-decoration", "decoration"),
         ("in-margin", "margins"),
         ("dup-role", "roles"),
         ("no-headline", "roles"),
@@ -121,6 +128,20 @@ def test_template_checks(case: str, rule: str | None) -> None:
     match case:
         case "outside-canvas":
             headline.bbox.x = 900
+        case "decoration-outside":
+            template.decorations = [
+                Decoration(bbox=Bbox(x=900, y=0, w=200, h=100), colour_role="accent")
+            ]
+        case "concave-decoration":
+            template.decorations = [
+                Decoration(
+                    bbox=Bbox(x=0, y=0, w=200, h=100),
+                    colour_role="accent",
+                    points=[
+                        Point(x=x, y=y) for x, y in [(0, 0), (1, 0), (0.5, 0.5), (1, 1), (0, 1)]
+                    ],
+                )
+            ]
         case "in-margin":
             cta.bbox.x = 40
         case "dup-role":

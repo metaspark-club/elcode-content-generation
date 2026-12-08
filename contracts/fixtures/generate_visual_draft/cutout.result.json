@@ -95,6 +95,46 @@
           }
         },
         {
+          "id": "layer_layout_scrim",
+          "type": "shape",
+          "role": "scrim",
+          "bbox": {
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 620
+          },
+          "props": {
+            "kind": "rect",
+            "fill": "#D9D9D9",
+            "opacity": 0.35,
+            "gradient": {
+              "angle": 90,
+              "stops": [
+                {
+                  "offset": 0,
+                  "colour": "#D9D9D9",
+                  "opacity": 1
+                },
+                {
+                  "offset": 1,
+                  "colour": "#D9D9D9",
+                  "opacity": 0
+                }
+              ]
+            }
+          },
+          "last_changed_by": "system",
+          "provenance": {
+            "node": "compose",
+            "model": "deterministic",
+            "seed": null,
+            "prompt": null,
+            "bundle_version": 2
+          },
+          "name": "Layout scrim"
+        },
+        {
           "id": "layer_headline",
           "type": "text",
           "role": "headline",
@@ -105,12 +145,15 @@
             "h": 260
           },
           "props": {
-            "text": "Need different skills for one project?",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 70,
+            "text": "Need different skills for one project?",
+            "font_size": 78.77,
             "colour": "#161616",
             "align": "left",
+            "line_height": 1.1,
+            "valign": "top",
+            "autofit": true,
             "opacity": 1
           },
           "last_changed_by": "ai",
@@ -133,12 +176,15 @@
             "h": 100
           },
           "props": {
-            "text": "Tell us",
             "font_family": "Inter",
             "font_weight": 600,
-            "font_size": 32,
+            "text": "Tell us",
+            "font_size": 44.0,
             "colour": "#161616",
             "align": "left",
+            "line_height": 1.25,
+            "valign": "middle",
+            "autofit": true,
             "opacity": 1
           },
           "last_changed_by": "ai",
@@ -165,7 +211,7 @@
             "fit": "contain",
             "opacity": 1
           },
-          "last_changed_by": "ai",
+          "last_changed_by": "system",
           "provenance": {
             "node": "compose",
             "model": "deterministic",
@@ -212,7 +258,9 @@
     ],
     "alt_text": "Cards linked by orange thread under the headline: Need different skills for one project?",
     "background_fallback_used": false,
-    "background_candidates": ["asset_gen_52ec7243de3d053cfeb0"],
+    "background_candidates": [
+      "asset_gen_52ec7243de3d053cfeb0"
+    ],
     "generated_assets": [
       {
         "asset_id": "asset_gen_52ec7243de3d053cfeb0",

@@ -58,6 +58,7 @@ class Row:
 ROWS = (
     Row("param-set-remember", patch={"font_size": 64}),
     Row("param-step", BIGGER, STEP, {"font_size": 67}),
+    Row("headline-with-decorations", BIGGER, STEP, {"font_size": 67}),  # P4.1: target only text.
     Row(
         "scrim",
         "The text is hard to read, darken the overlay",
@@ -125,6 +126,20 @@ def make_request(row: Row) -> dict[str, object]:
         data.update(comment=row.comment, remember_ticked=False)
     if row.name == "scrim":
         layers.append(SCRIM)
+    elif row.name == "headline-with-decorations":
+        layers.append(
+            {
+                **SCRIM,
+                "layer_id": "layer_layout_decoration_1",
+                "role": "decoration",
+                "props": {
+                    "kind": "polygon",
+                    "fill": "#161616",
+                    "opacity": 1,
+                    "points": [{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 1}],
+                },
+            }
+        )
     elif row.name == "caption-gate":
         pins = records(request["depends_on"])
         request["depends_on"] = [pin for pin in pins if pin["record_type"] != "design_revision"]

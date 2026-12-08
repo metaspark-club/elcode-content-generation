@@ -110,7 +110,15 @@
       "items": { "$ref": "#/$defs/bbox" },
       "minItems": 1
     },
-    "max_total_words": { "type": "integer", "minimum": 1, "maximum": 40 }
+    "max_total_words": { "type": "integer", "minimum": 1, "maximum": 40 },
+    "decorations": {
+      "description": "Shapes in back-to-front drawing order, after any legacy panel or scrim.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/decoration"
+      },
+      "maxItems": 24
+    }
   },
   "required": [
     "template_id",
@@ -142,6 +150,64 @@
       "required": ["x", "y", "w", "h"],
       "additionalProperties": false
     },
+    "point": {
+      "description": "A polygon vertex in fractions of its layer bounding box.",
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "decoration": {
+      "description": "An ordered brand-colour shape above the background and template photo and below text. Its bbox must be inside the artboard.",
+      "type": "object",
+      "properties": {
+        "bbox": {
+          "$ref": "#/$defs/bbox"
+        },
+        "points": {
+          "description": "Convex polygon vertices in drawing order, in fractions of the bbox. Omit for a rectangle.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 3,
+          "maxItems": 32
+        },
+        "colour_role": {
+          "enum": [
+            "background",
+            "text",
+            "accent",
+            "neutral"
+          ]
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Defaults to 1."
+        }
+      },
+      "required": [
+        "bbox",
+        "colour_role"
+      ],
+      "additionalProperties": false
+    },
     "text_slot": {
       "type": "object",
       "properties": {
@@ -155,7 +221,43 @@
         "font_size_max": { "type": "integer", "minimum": 12, "maximum": 200 },
         "line_height": { "type": "number", "minimum": 0.9, "maximum": 2 },
         "align": { "enum": ["left", "center", "right"] },
-        "valign": { "enum": ["top", "middle", "bottom"] }
+        "valign": { "enum": ["top", "middle", "bottom"] },
+        "weight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "italic": {
+          "type": "boolean"
+        },
+        "case": {
+          "enum": [
+            "none",
+            "upper"
+          ]
+        },
+        "letter_spacing": {
+          "type": "number",
+          "minimum": -20,
+          "maximum": 100
+        },
+        "colour_role": {
+          "enum": [
+            "background",
+            "text",
+            "accent",
+            "neutral"
+          ]
+        },
+        "backing_colour_role": {
+          "description": "An optional solid chip fitted around the rendered text inside the slot bbox.",
+          "enum": [
+            "background",
+            "text",
+            "accent",
+            "neutral"
+          ]
+        }
       },
       "required": [
         "role",

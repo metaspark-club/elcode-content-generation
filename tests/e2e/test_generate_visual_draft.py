@@ -9,8 +9,10 @@ import pytest
 from PIL import Image, ImageDraw
 
 from content_gen.adapters.fakes import ApproxFontMetrics, FakeLLM, FakeVisionLLM, Reply
-from content_gen.pipelines.visuals.composer import contrast_ratio
+from content_gen.contracts import ContractViolation
 from content_gen.pipelines.visuals.qa import check_design
+from content_gen.pipelines.visuals.result_checks import validate_visual_result
+from content_gen.pipelines.visuals.template_contrast import contrast_ratio
 from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.ports.asset_locator import NoAssetLocator
 from content_gen.ports.image import MatteImageRequest, SegmentImageRequest, SubjectBox
@@ -469,7 +471,11 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             mapping(layer["props"]) for layer in layers if layer["role"] == "headline"
         )
         assert headline_props["text"] == headline
-        assert contrast_ratio(str(headline_props["colour"]), "#061329") >= 4.5
+        plate = next(layer for layer in layers if layer["id"] == "layer_layout_decoration_2")
+        assert (
+            contrast_ratio(str(headline_props["colour"]), str(mapping(plate["props"])["fill"]))
+            >= 4.5
+        )
         assert first_delivery is not None
         assert (
             check_design(
@@ -482,6 +488,16 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             ).issues
             == ()
         )
+        damaged_layers = [layer for layer in layers if layer != plate]
+        damaged_output = {**output, "design_document": {**document, "layers": damaged_layers}}
+        with pytest.raises(ContractViolation, match="Decorations must match the template"):
+            validate_visual_result(
+                str(request["operation_type"]),
+                data,
+                damaged_output,
+                snapshot,
+                str(result["operation_id"]),
+            )
     if row.bloom:
         assert result["brand_id"] == snapshot["brand_id"]
         assert str(load_snapshot("elcode_full")["brand_id"]) not in json.dumps(result)

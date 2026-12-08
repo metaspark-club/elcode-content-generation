@@ -36,6 +36,11 @@ from content_gen.pipelines.visuals.templates import (
 )
 from content_gen.prompts.blocks.core import mapping, records, strings
 
+from .composer import decoration_paint, layout_palette, overlay_paint
+from .design import design_box
+from .template_contrast import text_treatment
+from .text_layout import MIN_FONT_SIZE, text_box
+
 
 def _reject(path: str, message: str) -> Never:
     raise ContractViolation("operation-result", [(f"$.output.{path}", message)])
@@ -116,6 +121,167 @@ def _validate_library_layers(
                 _reject("design_document.layers", "Mask must belong to the selected image")
         if "font_asset_id" in props and props["font_asset_id"] not in fonts:
             _reject("design_document.layers", "Font must come from the snapshot")
+
+
+def _validate_layout(
+    layers: list[Mapping[str, object]], template: PosterTemplate, snapshot: Mapping[str, object]
+) -> None:
+    path = "design_document.layers"
+    by_id = {layer["id"]: layer for layer in layers}
+    background = layers[0]
+    photos = [layer for layer in layers if layer["role"] == "photo"]
+    logos = [layer for layer in layers if layer["role"] == "logo"]
+    if (
+        len(logos) != 1
+        or logos[0]["bbox"] != template.logo_zone.bbox.model_dump()
+        or mapping(logos[0]["props"]).get("fit") != "contain"
+    ):
+        _reject(path, "Logo must use the template logo zone")
+    base = {"x": 0, "y": 0, "w": template.canvas.w, "h": template.canvas.h}
+    background_fit = "cover"
+    photo_slot = template.photo_slot
+    if photo_slot is not None and background["type"] == "image" and not photos:
+        base, background_fit = photo_slot.bbox.model_dump(), photo_slot.fit
+    if background["bbox"] != base or (
+        background["type"] == "image" and mapping(background["props"]).get("fit") != background_fit
+    ):
+        _reject(path, "Background must use the canvas or the template photo slot")
+    if photos and (
+        photo_slot is None
+        or len(photos) != 1
+        or photos[0]["bbox"] != photo_slot.bbox.model_dump()
+        or mapping(photos[0]["props"]).get("fit") != photo_slot.fit
+    ):
+        _reject(path, "Photo must use the template photo slot")
+
+    palette = layout_palette(mapping(snapshot.get("fields")))
+    default_background = (
+        str(mapping(background["props"])["fill"]) if background["type"] == "shape" else "#FFFFFF"
+    )
+    index = 1 + len(photos) + sum(layer["role"] == "cutout" for layer in layers)
+    overlay = overlay_paint(template, palette, default_background)
+    if overlay is not None:
+        box, overlay_props = overlay
+        if index >= len(layers) or any(
+            layers[index].get(key) != value
+            for key, value in {
+                "id": "layer_layout_scrim",
+                "role": "scrim",
+                "type": "shape",
+                "bbox": box.model_dump(),
+                "props": overlay_props,
+            }.items()
+        ):
+            _reject(path, "Scrim or panel must match the template overlay")
+        index += 1
+    decorations = decoration_paint(template, palette, default_background)
+    decoration_ids = {identifier for identifier, _, _ in decorations}
+    for identifier, box, decoration_props in decorations:
+        if (
+            index >= len(layers)
+            or any(
+                layers[index].get(key) != value
+                for key, value in {
+                    "id": identifier,
+                    "role": "decoration",
+                    "type": "shape",
+                    "bbox": box.model_dump(),
+                    "props": decoration_props,
+                }.items()
+            )
+            or any(layers[index].get(key) for key in ("hidden", "rotation", "shadow"))
+        ):
+            _reject(path, "Decorations must match the template in drawing order")
+        index += 1
+    if photos and layers[1] != photos[0]:
+        _reject(path, "Photo must sit immediately above the background")
+
+    texts = {layer["role"]: layer for layer in layers if layer["type"] == "text"}
+    for slot in template.text_slots:
+        if (layer := texts.get(slot.role)) is None:
+            continue
+        props = mapping(layer["props"])
+        size = props.get("font_size")
+        text_index = layers.index(layer)
+        if (
+            layer["id"] != f"layer_{slot.role}"
+            or text_index < index
+            or any(layer.get(key) for key in ("hidden", "rotation"))
+            or props["opacity"] != 1
+            or not isinstance(size, int | float)
+            or not max(MIN_FONT_SIZE, slot.font_size_min) <= size <= slot.font_size_max
+            or any(
+                props.get(key) != value
+                for key, value in {
+                    "align": slot.align,
+                    "valign": slot.valign,
+                    "line_height": slot.line_height,
+                    "autofit": True,
+                    "italic": slot.italic,
+                    "text_case": slot.case,
+                    "letter_spacing": slot.letter_spacing,
+                }.items()
+            )
+            or (slot.weight is not None and props.get("font_weight") != slot.weight)
+        ):
+            _reject(path, "Text must use the template slot typography")
+        backing_id = f"layer_layout_backing_{slot.role}"
+        backing = by_id.get(backing_id)
+        backing_index = text_index if backing is None else layers.index(backing)
+        expected_backing = None
+        if slot.colour_role or slot.backing_colour_role:
+            colour, expected_backing = text_treatment(
+                slot,
+                layers[:backing_index],
+                palette,
+                default_background,
+            )
+            if props["colour"] != colour or (backing is None) != (expected_backing is None):
+                _reject(path, "Text colour and backing must follow the template contrast treatment")
+        if layer["bbox"] != text_box(slot.bbox, backed=expected_backing is not None).model_dump():
+            _reject(path, "Text must use the template slot bounds")
+        if backing is not None:
+            accent_id = f"{backing_id}_accent"
+            accent = by_id.get(accent_id)
+            accent_fill = palette.get(slot.backing_colour_role or "")
+            expect_accent = bool(accent_fill and accent_fill != expected_backing)
+            backing_box = design_box(backing["bbox"])
+            if (
+                expected_backing is None
+                or backing_index < index
+                or text_index - backing_index != 1 + int(expect_accent)
+                or not (
+                    slot.bbox.x <= backing_box.x
+                    and backing_box.x + backing_box.w
+                    <= slot.bbox.x + slot.bbox.w + int(slot.align == "center")
+                    and slot.bbox.y <= backing_box.y
+                    and backing_box.y + backing_box.h <= slot.bbox.y + slot.bbox.h
+                )
+                or not _is_backing(backing, expected_backing)
+            ):
+                _reject(path, "Text backing must sit directly behind its text")
+            decoration_ids.add(backing_id)
+            if expect_accent:
+                if (
+                    accent is None
+                    or accent_fill is None
+                    or layers[backing_index + 1] != accent
+                    or not _is_backing(accent, accent_fill)
+                    or accent["bbox"] != {**mapping(backing["bbox"]), "w": 6}
+                ):
+                    _reject(path, "Text backing accent must sit on the backing's left edge")
+                decoration_ids.add(accent_id)
+    if {layer["id"] for layer in layers if layer["role"] == "decoration"} != decoration_ids:
+        _reject(path, "Unexpected decoration in the composed layout")
+
+
+def _is_backing(layer: Mapping[str, object], fill: str) -> bool:
+    return (
+        layer["role"] == "decoration"
+        and layer["type"] == "shape"
+        and not any(layer.get(key) for key in ("hidden", "rotation", "shadow"))
+        and layer["props"] == {"kind": "rect", "fill": fill, "opacity": 1}
+    )
 
 
 def _validate_cutout(
@@ -284,10 +450,20 @@ def validate_visual_result(
             _reject("design_document.layers", "Design asset is outside the snapshot scope")
         if fallback and layers[0] != records(submitted["layers"])[0]:
             _reject("design_document.layers", "Fallback must retain the submitted background")
+        if not fallback:
+            template_id = str(mapping(submitted["canvas"])["template"])
+            template = default_catalogue().templates.get(template_id)
+            if template is not None and (slot := template.photo_slot) is not None:
+                slot_box = slot.bbox.model_dump()
+                if expected[0]["bbox"] == slot_box and (
+                    layers[0]["bbox"] != slot_box or mapping(layers[0]["props"])["fit"] != slot.fit
+                ):
+                    _reject("design_document.layers", "Regeneration must preserve the photo slot")
         return
 
     template = _validate_poster(mapping(output["poster_copy"]), document, data, snapshot)
     _validate_cutout(layers, template, snapshot, mask)
+    _validate_layout(layers, template, snapshot)
     mode = data["background_mode"]
     mentioned: set[str] = set()
     passing_seeds: dict[object, int] = {}

@@ -44,6 +44,7 @@ class _State(TypedDict, total=False):
     cutout: CutoutResult
     background: BackgroundResult
     document: dict[str, object]
+    compose_warnings: tuple[str, ...]
     qa: QaFixResult
     result: VisualResult
 
@@ -200,8 +201,9 @@ class _VisualDraft:
                 state.get("cutout", CutoutResult()).layer,
             ),
             self.run.snapshot,
+            metrics=self.run.deps.metrics,
         )
-        return {"document": result.document}
+        return {"document": result.document, "compose_warnings": result.warnings}
 
     async def qa(self, state: _State) -> _State:
         await self.run.stage("qa")
@@ -257,6 +259,7 @@ class _VisualDraft:
                     *state["assets"].warnings,
                     *((cutout.warning,) if cutout.warning else ()),
                     *bg.warnings,
+                    *state["compose_warnings"],
                     *fixed.warnings,
                     *alt.warnings,
                 ),

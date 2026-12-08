@@ -1,0 +1,22 @@
+{
+  "role": "headline",
+  "required": true,
+  "bbox": {
+    "x": 112,
+    "y": 819,
+    "w": 860,
+    "h": 254
+  },
+  "max_chars": 72,
+  "max_lines": 3,
+  "font_role": "headline",
+  "font_size_min": 52,
+  "font_size_max": 148,
+  "line_height": 1.02,
+  "align": "left",
+  "valign": "middle",
+  "weight": 900,
+  "case": "upper",
+  "letter_spacing": -1,
+  "colour_role": "text"
+}
