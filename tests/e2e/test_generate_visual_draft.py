@@ -1,6 +1,8 @@
 """#78: exercise V0-V4 through the visual draft HTTP operation with fake ports."""
 
+import asyncio
 import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
 from typing import Literal, cast
@@ -15,7 +17,14 @@ from content_gen.pipelines.visuals.result_checks import validate_visual_result
 from content_gen.pipelines.visuals.template_contrast import contrast_ratio
 from content_gen.pipelines.visuals.templates import default_catalogue
 from content_gen.ports.asset_locator import NoAssetLocator
-from content_gen.ports.image import MatteImageRequest, SegmentImageRequest, SubjectBox
+from content_gen.ports.image import (
+    GenerateImageRequest,
+    MatteImageRequest,
+    SegmentImageRequest,
+    SubjectBox,
+    UpscaleImageRequest,
+)
+from content_gen.ports.model import ChatMessage, ImageInput, ModelCall, ModelResponse
 from content_gen.ports.registry import ModelRegistry
 from content_gen.prompts.blocks.core import mapping, records, strings
 from content_gen.prompts.registry import PromptRegistry
@@ -272,7 +281,57 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     elif row.cutout_case == "outside_slot":
         subject_box = {"x": 0.01, "y": 0.01, "w": 0.03, "h": 0.03}
 
-    model = FakeLLM(
+    # Port barriers prove the ranked case overlaps independent sends without timing sleeps.
+    selector_started, previews_started = asyncio.Event(), asyncio.Event()
+    vision_started, upscales_started = asyncio.Event(), asyncio.Event()
+
+    class OverlappingSelector(FakeLLM):
+        async def chat(
+            self,
+            call: ModelCall,
+            messages: Sequence[ChatMessage],
+            json_schema: Mapping[str, object] | None,
+        ) -> ModelResponse:
+            if call.agent == "V2":
+                selector_started.set()
+                await asyncio.wait_for(previews_started.wait(), 2)
+            return await super().chat(call, messages, json_schema)
+
+    class OverlappingVision(FakeVisionLLM):
+        async def chat(
+            self,
+            call: ModelCall,
+            messages: Sequence[ChatMessage],
+            images: Sequence[ImageInput],
+            json_schema: Mapping[str, object] | None,
+        ) -> ModelResponse:
+            reply = await super().chat(call, messages, images, json_schema)
+            if call.agent == "V3":
+                count = len(self.calls)
+                if count == 4:
+                    vision_started.set()
+                if count == 1:
+                    await asyncio.wait_for(vision_started.wait(), 2)
+            return reply
+
+    class OverlappingWorker(VisualWorker):
+        async def generate(self, req: GenerateImageRequest) -> str:
+            job = await super().generate(req)
+            previews_started.set()
+            await asyncio.wait_for(selector_started.wait(), 2)
+            return job
+
+        async def upscale(self, req: UpscaleImageRequest) -> str:
+            job = await super().upscale(req)
+            count = sum(isinstance(request, UpscaleImageRequest) for request in self.requests)
+            if count == 3:
+                upscales_started.set()
+            if count == 1:
+                await asyncio.wait_for(upscales_started.wait(), 2)
+            return job
+
+    overlapping = row.name == "three-ranked-candidates"
+    model = (OverlappingSelector if overlapping else FakeLLM)(
         {}
         if row.template == NOPE
         else {
@@ -304,7 +363,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     if row.template != NOPE and not row.cancel:
         description = "Folded linen" if row.bloom else "Folded paper modules"
         vision_script[V4] = [Reply.json({"alt_text": f'{description} with the text "{headline}"'})]
-    vision = FakeVisionLLM(vision_script)
+    vision = (OverlappingVision if overlapping else FakeVisionLLM)(vision_script)
     first_delivery = None
     if row.name == "happy-generate":
         # MI-080: only the delivered PNG has the dark headline region.
@@ -312,7 +371,7 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
             ImageDraw.Draw(image).rectangle((0, 0, 1079, 450), fill="#061329")
             image.save(buffer, format="PNG")
             first_delivery = buffer.getvalue()
-    worker = VisualWorker(
+    worker = (OverlappingWorker if overlapping else VisualWorker)(
         reject_rounds=row.reject_rounds,
         fail=row.fail,
         segment_fail=row.cutout_case == "worker_down",
@@ -361,6 +420,8 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
     assert len(scores) == row.score_count
     assert len(assets) == row.asset_count
     assert [entry["asset_id"] for entry in scores] == [a["asset_id"] for a in assets[: len(scores)]]
+    if overlapping:
+        assert tuple(mapping(entry["score"])["overall"] for entry in scores) == row.candidate_scores
     assert mapping(result["provenance"])["seeds"] == list(dict.fromkeys(a["seed"] for a in assets))
     assert_generated_assets(assets, worker)
     candidates = strings(output["background_candidates"])

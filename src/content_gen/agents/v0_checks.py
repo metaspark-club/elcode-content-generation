@@ -4,7 +4,7 @@ import re
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 
-from content_gen.agents.c4_checks import price_tokens
+from content_gen.agents.c4_checks import offer_terms, price_tokens
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate, TextSlot
 from content_gen.contracts.generated.internal.v0_poster_copy_output_schema import (
     Slot1,
@@ -21,19 +21,13 @@ from content_gen.pipelines.visuals.text_layout import (
 )
 from content_gen.prompts.blocks.core import mapping
 
-_OFFER_VOCAB = (
-    "free discount off sale deal save guarantee guaranteed best cheapest fastest only new win "
-    "prize limited exclusive certified award #1"
-)
 _STOPWORD_VOCAB = (
     "a an the at by for from in into of on to with and as but if or so than that this these "
     "those i me my we us our you your he him his she her it its they them their"
 )
-OFFER_TERMS = frozenset(_OFFER_VOCAB.split())
 STOPWORDS = frozenset(_STOPWORD_VOCAB.split())
 _RISKS = ("none", "low", "medium")
 _WORD = re.compile(r"[^\W_]+")
-_OFFER = re.compile(r"#\d+\b|[^\W_]+")
 _CURRENCY = r"(?:[$€£]|EGP)"
 _NUMBER = re.compile(rf"(?:{_CURRENCY}\s*)?\d+(?:[.,]\d+)*(?:\s*(?:%|{_CURRENCY}))?", re.I)
 _ROLE = r"(?:headline|subhead|cta|tag)"
@@ -107,15 +101,11 @@ def _numbers_and_prices(text: str) -> dict[tuple[str, str | Decimal], str]:
     return values
 
 
-def _offers(text: str) -> frozenset[str]:
-    return OFFER_TERMS.intersection(_OFFER.findall(text.casefold()))
-
-
 def introduced_numbers_and_offers(text: str, caption: str) -> tuple[list[str], list[str]]:
     """Return amounts and offer terms absent from the approved caption."""
     numbers = _numbers_and_prices(caption)
     introduced = [number for key, number in _numbers_and_prices(text).items() if key not in numbers]
-    return introduced, sorted(_offers(text) - _offers(caption))
+    return introduced, sorted(offer_terms(text) - offer_terms(caption))
 
 
 def poster_word_cap(template: PosterTemplate, snapshot: Mapping[str, object]) -> int:

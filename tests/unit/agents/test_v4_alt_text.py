@@ -24,6 +24,9 @@ _HEADLINE = "Many skills, one project."
 _CTA = "Tell us"
 _DRAFT = "Folded paper modules on a grey table."
 _VALID = "Folded paper modules on a grey table with the headline Many skills, one project."
+_WITH_HEADLINE = 'Folded paper modules on a grey table. Text: "Many skills, one project."'
+_HEADLINE_ONLY = 'Poster with the text "Many skills, one project."'
+_LONG_DESCRIPTION = _DRAFT + " A lime logo appears at the top beside a stack of papers and a cup."
 _IMAGE = ImageInput("background", "elcode/chosen.png")
 
 
@@ -31,10 +34,11 @@ _IMAGE = ImageInput("background", "elcode/chosen.png")
     ("case", "script"),
     [
         ("happy", (_VALID,)),
-        ("repair-headline", (_DRAFT, _VALID)),
-        ("new-number", (f"{_VALID} 50% off.",) * 2),
+        ("add-headline", (_DRAFT,)),
+        ("fit-headline", (_LONG_DESCRIPTION,)),
+        ("new-number", (f"{_LONG_DESCRIPTION} 50% off.",) * 2),
         ("bad-opener", (f"Image of folded paper. {_HEADLINE}",) * 2),
-        ("too-long", (_VALID.ljust(140, "x"), _VALID)),
+        ("too-long", (_VALID.ljust(140, "x"), _DRAFT)),
         ("no-image", (_VALID,)),
         ("non-english", ()),
         ("no-headline", ()),
@@ -95,13 +99,16 @@ def test_write_alt_text(case: str, script: tuple[str, ...]) -> None:
     vision.assert_exhausted()
     assert result.attempts == len(script)
     if case in {"new-number", "bad-opener"}:
-        from content_gen.agents.v4_checks import fallback_alt_text
-
         assert result.fallback_used
-        assert result.alt_text == fallback_alt_text(_HEADLINE, _DRAFT)
+        assert result.alt_text == _WITH_HEADLINE
         assert "Alt text was written from the poster text; please review it." in result.warnings
     else:
-        assert result.alt_text == _VALID
+        expected = {
+            "add-headline": _WITH_HEADLINE,
+            "fit-headline": _HEADLINE_ONLY,
+            "too-long": _WITH_HEADLINE,
+        }
+        assert result.alt_text == expected.get(case, _VALID)
         assert not result.fallback_used
         if case == "happy":
             call = vision.calls[0]

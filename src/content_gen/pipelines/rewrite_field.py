@@ -241,6 +241,7 @@ async def _checked_rewrite(
                 models=deps.models,
                 original=inp.caption if audited_posts != posts else None,
                 projection=audited_posts,
+                approved_cta_id=cta_id,
             ),
         )
 

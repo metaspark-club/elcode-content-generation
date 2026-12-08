@@ -117,7 +117,9 @@ def _schema_diagnostic(error: ValidationError) -> ValidationDiagnostic:
 
 
 def _validate(
-    raw: str, validator: Draft202012Validator
+    raw: str,
+    validator: Draft202012Validator,
+    normalize: Callable[[dict[str, object]], None] | None,
 ) -> tuple[dict[str, object] | None, list[ValidationDiagnostic]]:
     try:
         parsed: object = json.loads(raw, parse_constant=_reject_constant, parse_float=_parse_float)
@@ -131,6 +133,8 @@ def _validate(
         return None, [ValidationDiagnostic("json:object", "$", "$: Expected a JSON object")]
     # json.loads guarantees string object keys; values remain untrusted until validation.
     value = cast(dict[str, object], parsed)
+    if normalize is not None:
+        normalize(value)
     return value, [_schema_diagnostic(error) for error in islice(validator.iter_errors(value), 10)]
 
 
@@ -141,6 +145,7 @@ async def call_structured(
     schema: Mapping[str, object],
     *,
     guided: bool,
+    normalize: Callable[[dict[str, object]], None] | None = None,
     semantic: Callable[[dict[str, object]], Sequence[str | ValidationDiagnostic]] | None = None,
     safe_semantic_error: Callable[[str], bool] | None = None,
     safe_semantic_codes: Collection[str] = (),
@@ -153,6 +158,7 @@ async def call_structured(
 
     An agent may allowlist code-authored diagnostics by message or code for the
     repair instruction. Diagnostic codes and paths must exclude model text.
+    Optional normalization runs before the same schema and semantic checks.
     """
     validator = _validator(schema)
     original_messages = tuple(messages)
@@ -163,7 +169,7 @@ async def call_structured(
     for attempt in (1, 2):
         response = await model.chat(call, request_messages, json_schema=schema if guided else None)
         responses.append(response)
-        value, schema_errors = _validate(response.content, validator)
+        value, schema_errors = _validate(response.content, validator, normalize)
         errors = [error.message for error in schema_errors]
         prompt_errors = errors
         detail = schema_errors[0].report_detail() if schema_errors else "semantic:validation@$"

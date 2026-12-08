@@ -80,7 +80,7 @@ async def _parallel[A, B](first: Awaitable[A], second: Awaitable[B]) -> tuple[A,
     finally:
         # On error, settle both tasks (including provenance) before leaving the node.
         for task in (left, right):
-            if not task.done():
+            if not task.done() and not (isinstance(task, asyncio.Task) and task.cancelling()):
                 task.cancel()
         await asyncio.gather(left, right, return_exceptions=True)
 
@@ -302,6 +302,7 @@ class _CaptionGraph:
                 prompts=self.deps.prompts,
                 models=self.deps.models,
                 prices=state["prices"],
+                approved_cta_id=cast(str | None, state["plan"].brief["cta_id"]),
             ),
         )
 

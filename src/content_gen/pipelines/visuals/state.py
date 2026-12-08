@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol, Self, cast
 
 from content_gen.operations.models import ErrorCode
@@ -145,17 +145,16 @@ class VisualRun:
     deps: VisualGraphDeps
     ctx: StageContext
     stages: tuple[str, ...]
-    _current_stage: str | None = None
     _done: int = 0
+    _stage_lock: asyncio.Lock = field(default_factory=asyncio.Lock, init=False)
 
     async def stage(self, name: str) -> None:
-        self._done = max(self._done, self.stages.index(name) + 1)
-        self._current_stage = name
-        await self.checkpoint()
+        async with self._stage_lock:
+            self._done = max(self._done, self.stages.index(name) + 1)
+            await self.ctx.stage(name, self._done, len(self.stages))
 
     async def checkpoint(self) -> None:
-        if self._current_stage is not None:
-            await self.ctx.stage(self._current_stage, self._done, len(self.stages))
+        await self.ctx.checkpoint()
 
     async def image_job(self, request: ImageRequest) -> tuple[ImageOutput, ...]:
         return (

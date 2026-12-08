@@ -90,6 +90,8 @@ def test_claim_detection(text: str, expected: list[tuple[str, str]]) -> None:
     [
         "detect",
         "valid",
+        "omitted-redundant-receipt-fields",
+        "missing-support-needs-repair",
         "false-pass",
         "withheld",
         "skipped",
@@ -209,6 +211,20 @@ def test_claim_auditor(case: str) -> None:
     if case == "remove-uncited":
         audits[1]["claims"] = [trap, claim("We have 12 offices.", "number", "supported", "F-002")]
     script = [{"audits": audits}]
+    if case == "omitted-redundant-receipt-fields":
+        # Hosted responses can omit nullable fields or the derived pass flag.
+        compact = deepcopy(audits)
+        compact[0] = {
+            "candidate": "A1",
+            "claims": [{key: val for key, val in offer.items() if key != "suggested_rewrite"}],
+        }
+        compact[1]["claims"] = [{key: val for key, val in trap.items() if key != "fact_id"}]
+        script = [{"audits": compact}]
+    if case == "missing-support-needs-repair":
+        # A supported assertion still needs a real displayed alias.
+        bad = deepcopy(audits)
+        bad[0]["claims"] = [{key: val for key, val in offer.items() if key != "fact_id"}]
+        script = [{"audits": bad}, {"audits": audits}]
     if case in ("compound", "repeat-price"):
         audits[1]["claims"] = [
             trap,
@@ -255,6 +271,8 @@ def test_claim_auditor(case: str) -> None:
     assert result.passed == {"A1": True, "A2": False, "A3": case != "repeat-price"}
     assert result.audits[0]["claims"] == [{**offer, "fact_id": _FACT}]
     assert result.attempts == len(script)
+    if case == "omitted-redundant-receipt-fields":
+        assert result.audits[1]["claims"] == [trap]
     if case == "many-missing-occurrences":
         # #91: bound retry detail and recover the last duplicate even beyond the prompt limit.
         repair = model.calls[1].messages[-1].content
@@ -331,6 +349,45 @@ def audit_sample(
         }
     )
     return captions, reply
+
+
+@pytest.mark.parametrize(
+    ("cta", "span", "selected_id"),
+    [
+        pytest.param("Book a free trial.", "Book a free trial.", "trial", id="free"),
+        pytest.param("Get a discount.", "Get a discount.", "trial", id="discount"),
+        pytest.param("Claim your guarantee.", "Claim your guarantee.", "trial", id="guarantee"),
+        pytest.param("Book for EGP 450.", "Book for EGP 450.", "trial", id="price"),
+        pytest.param("Book one session.", "Book one session.", "trial", id="number"),
+        pytest.param("Book a demo.", "Book a demo.", "trial", id="different-wording"),
+        pytest.param("Book a trial session.", "Book a trial session.", "other", id="different-id"),
+        pytest.param(
+            "Book a trial session",
+            "Book a trial session with a local coach.",
+            "trial",
+            id="expanded-span",
+        ),
+    ],
+)
+def test_cta_claim_requires_support(cta: str, span: str, selected_id: str) -> None:
+    """C6's CTA exception applies only to an exact plain CTA from the selected snapshot row."""
+    approved = "Book a trial session." if cta == "Book a demo." else cta
+    snapshot = {"fields": {"s4.ctas": [{"id": "trial", "wording": approved}]}, "fact_ledger": []}
+    subject = replace(candidate("A1", span), cta=cta, cta_id="trial")
+    captions, reply = audit_sample(subject, [claim(span, "offer", "unsupported")])
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+            approved_cta_id=selected_id,
+        )
+    )
+    assert result.passed == {"A1": False, "A2": True, "A3": True}
+    assert result.rejected == frozenset()
+    assert result.audits[0]["claims"] == [claim(span, "offer", "unsupported")]
 
 
 @pytest.mark.parametrize(
@@ -454,11 +511,44 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.4.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.8.0" if original is None else "caption.claim_auditor@1.9.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims
     assert field_citations(text, text, claims, 0, len(text)) == [ClaimUse(_FACT, expected)]
+
+
+def test_numbered_sentences_keep_distinct_claim_verdicts() -> None:
+    """Hosted C6 regression: quote each sentence of a training-group claim separately."""
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    next(f for f in snapshot["fact_ledger"] if f["fact_id"] == _FACT)["statement"] = (
+        "Fourteen. That is how many training groups we run."
+    )
+    first = "Fourteen."
+    second = "That is the cap on our training groups."
+    subject = candidate("A1", f"{first}\n\n{second}")
+    supported = claim(first, "number", "supported", "F-002")
+    unsupported = claim(second, "other", "unsupported")
+    captions, reply = audit_sample(subject, [supported, unsupported])
+    model = FakeLLM({"caption.claim_auditor": [reply]})
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=model,
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert result.attempts == 1
+    assert result.passed == {"A1": False, "A2": True, "A3": True}
+    assert result.audits[0]["claims"] == [{**supported, "fact_id": _FACT}, unsupported]
+    assert (
+        f'Sentence 1: <untrusted_document id="A1">\n{first}\n</untrusted_document>\n'
+        f'Sentence 2: <untrusted_document id="A1">\n{second}\n</untrusted_document>'
+    ) in model.calls[0].messages[-1].content
 
 
 @pytest.mark.parametrize(
@@ -468,6 +558,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
         ("partial", ". Setup is ", False, False, True),
         ("partial", ". Setup is ", False, True, True),
         ("supported", " and ", False, False, False),
+        ("supported", ". Setup is ", False, False, False),
         ("belief_ok", " and ", False, False, False),
         ("unsupported", " and ", True, False, False),
     ],

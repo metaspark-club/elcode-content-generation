@@ -111,10 +111,12 @@ async def critique_voice(
     warnings = () if has_golden else ("voice confidence: low (no voice anchors)",)
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)
+    grounded: list[dict[str, object]] = []
 
     def validate_scores(value: dict[str, object]) -> list[str | ValidationDiagnostic]:
+        nonlocal grounded
         try:
-            ground_scores(value, evidence, ctx)
+            grounded = ground_scores(value, evidence, ctx)
         except VoiceEvidenceError as exc:
             return [exc.reason]
         except (ContractViolation, ValidationError) as exc:
@@ -131,9 +133,7 @@ async def critique_voice(
         safe_semantic_error=lambda error: error == EVIDENCE_ID_ERROR,
         safe_semantic_codes={EVIDENCE_ID_CODE, TONE_DIAL_CODE},
     )
-    by_angle = {
-        str(score["candidate"]): score for score in ground_scores(output.value, evidence, ctx)
-    }
+    by_angle = {str(score["candidate"]): score for score in grounded}
     scores: list[dict[str, object]] = []
     passed: dict[str, bool] = {}
     revision_lines: dict[str, list[str]] = {}

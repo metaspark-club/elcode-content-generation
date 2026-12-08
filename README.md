@@ -53,8 +53,8 @@ Set `CONTENT_GEN_PIPELINE_BACKEND=live` and
 `CONTENT_GEN_IMAGE_CONFIG=config/image.sovereign.toml` to use real image generation.
 The staging profiles are `config/models.staging.toml` and `config/image.staging.toml`.
 With both image settings unset, the service uses the fake image worker.
-Caption jobs stop after `CONTENT_GEN_CAPTION_TIMEOUT_S` seconds (default 90).
-Hosted models can need about 240.
+Caption jobs stop after `CONTENT_GEN_CAPTION_TIMEOUT_S` seconds (default 360).
+Hosted models can need over 240.
 
 Start the service with `uv run uvicorn --factory content_gen.main:create_app`,
 or uncomment the live environment settings in `docker-compose.yml` and run
