@@ -133,10 +133,6 @@ def create_app(
     if settings.pipeline_backend == "live" and pipelines is None and executor_factory is None:
         if settings.models_config is None:
             raise RuntimeError("Set CONTENT_GEN_MODELS_CONFIG to enable the live backend")
-        if settings.image_config is not None and settings.image_worker_config is not None:
-            raise RuntimeError(
-                "Set either CONTENT_GEN_IMAGE_CONFIG or CONTENT_GEN_IMAGE_WORKER_CONFIG"
-            )
         if settings.image_worker_config is not None:
             if settings.objects_backend == "local" and not settings.objects_dir.is_dir():
                 raise RuntimeError("CONTENT_GEN_OBJECTS_DIR must be an existing shared directory")

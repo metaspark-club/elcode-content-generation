@@ -2,8 +2,10 @@
 
 import asyncio
 import os
+from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from tempfile import NamedTemporaryFile
+from urllib.parse import quote
 
 from content_gen.ports.object_store import ObjectStorePort, ObjectWriterPort
 
@@ -63,3 +65,31 @@ class LocalObjectStore:
 
 _reader: type[ObjectStorePort] = LocalObjectStore
 _writer: type[ObjectWriterPort] = LocalObjectStore
+
+
+def _encode_key_part(part: str) -> str:
+    encoded = quote(part, safe="")
+    if not encoded:
+        return "%"
+    if encoded.endswith("."):
+        encoded = encoded[:-1] + "%2E"
+    if PureWindowsPath(encoded).is_reserved():
+        encoded = f"%{ord(encoded[0]):02X}{encoded[1:]}"
+    return encoded
+
+
+@dataclass(frozen=True)
+class EncodedLocalObjectStore:
+    """Share raw receipt keys across processes on Windows and POSIX."""
+
+    store: LocalObjectStore
+
+    @staticmethod
+    def _encode(key: str) -> str:
+        return "/".join(_encode_key_part(part) for part in key.split("/"))
+
+    async def get(self, key: str) -> bytes:
+        return await self.store.get(self._encode(key))
+
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
+        await self.store.put(self._encode(key), data, content_type)

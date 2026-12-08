@@ -1,0 +1,1 @@
+"""BiRefNet subject cutout worker."""

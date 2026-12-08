@@ -10,11 +10,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.adapters.real.local_object_store import EncodedLocalObjectStore, LocalObjectStore
 from content_gen.evals.gates import GATES, evaluate_gate
 from content_gen.evals.scorers import ScoreRow
 from content_gen.ports.model import ImageInput
-from content_gen.wiring import _EncodedObjectStore
 
 _GATE = "v3_baked_text"
 _AssetId = Annotated[str, Field(pattern=r"^asset_gen_[0-9a-f]{20}$")]
@@ -62,7 +61,7 @@ class BackgroundExport:
     def __init__(self, directory: Path, workdir: Path, *, objects_dir: Path | None = None) -> None:
         self._root = directory.resolve()
         self._root.mkdir(parents=True, exist_ok=False)
-        self._store = _EncodedObjectStore(LocalObjectStore(objects_dir or workdir / "objects"))
+        self._store = EncodedLocalObjectStore(LocalObjectStore(objects_dir or workdir / "objects"))
         self._assets: list[_Asset] = []
 
     def capture(self, case_id: str, image: ImageInput) -> None:

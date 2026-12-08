@@ -38,7 +38,8 @@ async def custom_pipeline(record: OperationRecord, ctx: StageContext) -> Termina
         "live-missing-key",
         "live-closes-on-shutdown",
         "live-worker",
-        "live-worker-conflict",
+        "live-worker-and-hosted",
+        "live-worker-and-hosted-missing-key",
         "live-worker-missing-store",
         "live-worker-missing-key",
         "live-worker-invalid-config",
@@ -113,8 +114,10 @@ timeout_s = 10.0
             monkeypatch.setenv("CONTENT_GEN_OBJECTS_DIR", str(shared))
         if scenario != "live-worker-missing-key":
             monkeypatch.setenv("IMAGE_WORKER_API_KEY", "offline-worker-key")
-        if scenario == "live-worker-conflict":
+        if scenario.startswith("live-worker-and-hosted"):
             monkeypatch.setenv("CONTENT_GEN_IMAGE_CONFIG", str(IMAGE_CONFIG))
+            if scenario == "live-worker-and-hosted":
+                monkeypatch.setenv("SOVEREIGN_API_KEY", PROVIDER_KEY)
 
     settings = Settings(
         service_secret=SecretStr(SERVICE_SECRET),
@@ -138,7 +141,7 @@ timeout_s = 10.0
         assert PROVIDER_KEY not in str(error.value)
         return
     worker_errors = {
-        "live-worker-conflict": (RuntimeError, "Set either CONTENT_GEN_IMAGE_CONFIG or"),
+        "live-worker-and-hosted-missing-key": (ModelRegistryError, "SOVEREIGN_API_KEY"),
         "live-worker-missing-store": (RuntimeError, "CONTENT_GEN_OBJECTS_DIR"),
         "live-worker-missing-key": (ModelRegistryError, "IMAGE_WORKER_API_KEY"),
         "live-worker-invalid-config": (RuntimeError, "CONTENT_GEN_IMAGE_WORKER_CONFIG"),
@@ -163,7 +166,7 @@ timeout_s = 10.0
 
         monkeypatch.setattr(LivePipelines, "aclose", record_close)
     worker_closed: list[HttpImageWorker] = []
-    if scenario == "live-worker":
+    if scenario in {"live-worker", "live-worker-and-hosted"}:
         close_worker = HttpImageWorker.aclose
 
         async def record_worker_close(worker: HttpImageWorker) -> None:
@@ -186,7 +189,11 @@ timeout_s = 10.0
         elif overrides is not None:
             assert runner._pipelines["content.clarify"] is custom_pipeline
         else:
-            live = scenario in {"live-wires-all-operations", "live-worker"}
+            live = scenario in {
+                "live-wires-all-operations",
+                "live-worker",
+                "live-worker-and-hosted",
+            }
             for pipeline in runner._pipelines.values():
                 assert (pipeline is _stub_pipeline) == (not live)
             response = client.get("/readyz")
@@ -205,7 +212,9 @@ timeout_s = 10.0
                 }
                 if live
                 else {},
-                "image_model": "flux-2-dev" if scenario == "live-wires-all-operations" else None,
+                "image_model": "flux-2-dev"
+                if scenario in {"live-wires-all-operations", "live-worker-and-hosted"}
+                else None,
             }
             for private in (
                 PROVIDER_KEY,
@@ -219,5 +228,5 @@ timeout_s = 10.0
 
     if scenario == "live-closes-on-shutdown":
         assert len(closed) == 1
-    if scenario == "live-worker":
+    if scenario in {"live-worker", "live-worker-and-hosted"}:
         assert len(worker_closed) == 1

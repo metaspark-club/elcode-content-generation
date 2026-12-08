@@ -12,7 +12,7 @@ import pytest
 
 from content_gen.adapters.fakes import HashEmbedder
 from content_gen.adapters.fakes.image import FakeImageWorker
-from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.adapters.real.local_object_store import EncodedLocalObjectStore, LocalObjectStore
 from content_gen.contracts.shared import CONTENT_OPERATIONS
 from content_gen.evals import cli
 from content_gen.evals.cli import main
@@ -24,7 +24,6 @@ from content_gen.prompts.blocks.core import mapping, strings
 from content_gen.wiring import (
     ImageModelConfig,
     ImageWorkerConfig,
-    _EncodedObjectStore,
     build_live_pipelines,
 )
 
@@ -284,7 +283,7 @@ def visual(workdir: Path, *, parity: bool) -> None:
     objects = workdir / "shared-objects"
     objects.mkdir()
     worker = FakeImageWorker()
-    store = _EncodedObjectStore(LocalObjectStore(objects))
+    store = EncodedLocalObjectStore(LocalObjectStore(objects))
 
     async def send(request: httpx.Request) -> httpx.Response:
         if request.url.host == "worker.test":
