@@ -12,6 +12,8 @@ py -3.12 -m venv workers/cutout/.venv
 $cutoutPython = "workers/cutout/.venv/Scripts/python.exe"
 & $cutoutPython -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
 & $cutoutPython -m pip install -r workers/cutout/requirements.txt
+# The worker shares the service's storage code; vendored contracts come first.
+& $cutoutPython -m pip install ./vendor/elcode-contracts -e .
 New-Item -ItemType Directory -Force var/objects | Out-Null
 $env:PYTHONPATH = "src"
 $env:CUTOUT_MODEL_DIR = "C:/models/birefnet"
@@ -26,6 +28,7 @@ python3.12 -m venv workers/cutout/.venv
 cutout_python=workers/cutout/.venv/bin/python
 "$cutout_python" -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
 "$cutout_python" -m pip install -r workers/cutout/requirements.txt
+"$cutout_python" -m pip install ./vendor/elcode-contracts -e .
 mkdir -p var/objects
 export PYTHONPATH=src CUTOUT_MODEL_DIR=/opt/models/birefnet CONTENT_GEN_OBJECTS_DIR=var/objects
 "$cutout_python" -m uvicorn workers.cutout.app:create_app --factory --port 8002 --workers 1
