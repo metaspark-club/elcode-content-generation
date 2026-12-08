@@ -55,6 +55,7 @@ async def _terminal(worker: SovereignImageClient, job_id: str) -> ImageJob:
         "request-id-conflict",
         "provider-429",
         "cancel-running-job",
+        "overlapping-seeds",
         "upscale-local",
         "segment-unavailable",  # #95: no provider call is made.
     ],
@@ -65,7 +66,15 @@ def test_sovereign_image_scenario(
     """#90 / #161: job lifecycle, provider wire format, durable outputs and safe errors."""
 
     async def run() -> None:
-        store = LocalObjectStore(tmp_path)
+        first_stored = asyncio.Event()
+
+        class ObservableStore(LocalObjectStore):
+            async def put(self, key: str, data: bytes, content_type: str) -> None:
+                await super().put(key, data, content_type)
+                if key == "images/11.png":
+                    first_stored.set()
+
+        store = ObservableStore(tmp_path)
         image_buffer = BytesIO()
         with Image.new("RGB", (100, 100), "red") as image:
             image.paste("blue", (10, 0, 90, 100))
@@ -77,7 +86,7 @@ def test_sovereign_image_scenario(
         requests: list[httpx.Request] = []
         second_started = asyncio.Event()
         release_second = asyncio.Event()
-        seed_supported = scenario == "seed-sent-only-when-supported"
+        seed_supported = scenario in {"seed-sent-only-when-supported", "overlapping-seeds"}
 
         async def handler(request: httpx.Request) -> httpx.Response:
             requests.append(request)
@@ -88,6 +97,11 @@ def test_sovereign_image_scenario(
             if scenario == "cancel-running-job" and len(requests) == 2:
                 second_started.set()
                 await release_second.wait()
+            if scenario == "overlapping-seeds":
+                if json.loads(request.content)["seed"] == 11:
+                    await asyncio.wait_for(second_started.wait(), 2)
+                else:
+                    second_started.set()
             item = (
                 {"url": _DOWNLOAD_URL}
                 if scenario == "url-response"
@@ -110,6 +124,7 @@ def test_sovereign_image_scenario(
                 reader=store,
                 timeout_s=5,
                 client=client,
+                parallel_seeds=scenario in {"overlapping-seeds", "cancel-running-job"},
             )
             try:
                 if scenario == "segment-unavailable":
@@ -151,6 +166,7 @@ def test_sovereign_image_scenario(
                 if scenario == "cancel-running-job":
                     async with asyncio.timeout(5):
                         await second_started.wait()
+                        await first_stored.wait()
                     assert (await worker.job(job_id)).status == "running"
                     await worker.cancel(job_id)
                     release_second.set()

@@ -7,6 +7,7 @@ from typing import cast
 from content_gen.agents.v1_art_director import ArtDirectionInput, V1Result, direct_art
 from content_gen.agents.v3_checks import rank_passing
 from content_gen.agents.v3_vision_critic import CritiqueInput, SeedVerdict, critique_backgrounds
+from content_gen.operations.concurrency import gather_ordered
 from content_gen.ports.image import (
     GenerateImageRequest,
     ImageOutput,
@@ -121,60 +122,85 @@ async def _judge(
     return result.verdicts[0]
 
 
-async def generate_background(
-    run: VisualRun, inp: ArtDirectionInput, direction: V1Result
-) -> BackgroundResult:
+async def generate_previews(
+    run: VisualRun, direction: V1Result, round_no: int
+) -> tuple[ImageOutput, ...]:
+    await run.stage("image_generation")
     prefix = generated_prefix(run.brand_id, run.operation_id)
+    suffix = f"bg{round_no}"
+    request_id = f"{run.operation_id}:{suffix}"
+    seed_key = run.ctx.image_seed_key
+    plan = mapping(direction.output["background"])
+    try:
+        return await run.image_job(
+            GenerateImageRequest(
+                request_id=request_id,
+                prompt=str(plan["prompt"]),
+                seeds=derive_seeds(
+                    request_id if seed_key is None else f"{seed_key}:{suffix}",
+                    cast(int, plan["seeds"]),
+                ),
+                palette_hint=_palette(direction),
+                output_prefix=f"{prefix}/{suffix}",
+            ),
+        )
+    except IMAGE_JOB_FAILURES:
+        return ()
+
+
+async def _upscale(run: VisualRun, rank: int, verdict: SeedVerdict) -> ImageOutput | None:
+    prefix = f"{generated_prefix(run.brand_id, run.operation_id)}/final"
+    try:
+        (image,) = await run.image_job(
+            UpscaleImageRequest(
+                request_id=f"{run.operation_id}:upscale" + (f":{rank}" if rank > 1 else ""),
+                source_key=verdict.s3_key,
+                output_prefix=f"{prefix}/{rank}" if rank > 1 else prefix,
+            ),
+        )
+    except IMAGE_JOB_FAILURES:
+        return None
+    # Upscaling introduces no new generation seed (workers may report 0).
+    return replace(image, seed=verdict.seed)
+
+
+async def generate_background(
+    run: VisualRun,
+    inp: ArtDirectionInput,
+    direction: V1Result,
+    *,
+    initial_previews: tuple[ImageOutput, ...] | None = None,
+) -> BackgroundResult:
     scored: list[tuple[ImageOutput, SeedVerdict]] = []
     for round_no in range(2):
-        await run.stage("image_generation")
-        suffix = f"bg{round_no}"
-        request_id = f"{run.operation_id}:{suffix}"
-        seed_key = run.ctx.image_seed_key
-        plan = mapping(direction.output["background"])
-        try:
-            outputs = await run.image_job(
-                GenerateImageRequest(
-                    request_id=request_id,
-                    prompt=str(plan["prompt"]),
-                    seeds=derive_seeds(
-                        request_id if seed_key is None else f"{seed_key}:{suffix}",
-                        cast(int, plan["seeds"]),
-                    ),
-                    palette_hint=_palette(direction),
-                    output_prefix=f"{prefix}/{suffix}",
-                ),
-            )
-        except IMAGE_JOB_FAILURES:
+        outputs = (
+            initial_previews
+            if round_no == 0 and initial_previews is not None
+            else await generate_previews(run, direction, round_no)
+        )
+        if not outputs:
             break
 
         await run.stage("vision_critic")
-        verdicts = []
-        for image in outputs:
-            verdict = await _judge(run, direction, image, inp.language)
-            scored.append((image, verdict))
-            verdicts.append(verdict)
+        # V1 permits at most four seeds. Each gets a separate checkpoint and repair scope.
+        verdicts = await gather_ordered(
+            *(_judge(run, direction, image, inp.language) for image in outputs)
+        )
+        scored.extend(zip(outputs, verdicts, strict=True))
         ranked = rank_passing(verdicts)
         if ranked:
             await run.stage("image_generation")
-            delivered = []
-            for rank, verdict in enumerate(ranked, start=1):
-                suffix = "" if rank == 1 else f":{rank}"
-                final_prefix = f"{prefix}/final" if rank == 1 else f"{prefix}/final/{rank}"
-                try:
-                    (image,) = await run.image_job(
-                        UpscaleImageRequest(
-                            request_id=f"{run.operation_id}:upscale{suffix}",
-                            source_key=verdict.s3_key,
-                            output_prefix=final_prefix,
-                        ),
-                    )
-                except IMAGE_JOB_FAILURES:
-                    continue
-                # Upscaling introduces no new generation seed (workers may report 0).
-                delivered.append(replace(image, seed=verdict.seed))
-                if len(delivered) == 3:
-                    break
+            upscaled = await gather_ordered(
+                *(_upscale(run, rank, verdict) for rank, verdict in enumerate(ranked[:3], 1))
+            )
+            delivered = [image for image in upscaled if image is not None]
+            # Spend the fourth job only if one of the top three failed, as before.
+            if (
+                len(ranked) == 4
+                and len(delivered) < 3
+                and (reserve := await _upscale(run, 4, ranked[3])) is not None
+            ):
+                delivered.append(reserve)
             if not delivered:
                 break
             final = delivered[0]
@@ -218,11 +244,16 @@ async def generate_background(
 
 
 async def choose_background(
-    run: VisualRun, inp: ArtDirectionInput, direction: V1Result, hero: str | None
+    run: VisualRun,
+    inp: ArtDirectionInput,
+    direction: V1Result,
+    hero: str | None,
+    *,
+    initial_previews: tuple[ImageOutput, ...] | None = None,
 ) -> BackgroundResult:
     mode: BackgroundMode = inp.background_mode
     if mode == "generate":
-        result = await generate_background(run, inp, direction)
+        result = await generate_background(run, inp, direction, initial_previews=initial_previews)
         if not result.fallback_used:
             return result
         kind = "photo" if hero else "colour"

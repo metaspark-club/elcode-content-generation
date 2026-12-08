@@ -198,6 +198,8 @@ def build_live_pipelines(
             reader=store,
             writer=store,
             client=client,
+            # The comparison transport meters each seed before dispatching the next.
+            parallel_seeds=client is None,
         )
     model_deps = ModelDeps(model=model, prompts=prompts, models=registry)
     visual_deps = VisualGraphDeps(

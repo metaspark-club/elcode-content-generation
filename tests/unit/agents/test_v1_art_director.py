@@ -100,7 +100,10 @@ def _reply(kind: str, template: str) -> Reply:
         palette=("#d9d9d9", "#f26a1b", "#00FF00") if kind == "foreign" else ("#d9d9d9", "#f26a1b"),
         subject_box={"x": 0.08, "y": 0.12, "w": 0.8, "h": 0.18} if kind == "overlap" else None,
     )
-    return Reply.json(out.model_dump(mode="json"))
+    payload = out.model_dump(mode="json")
+    if kind == "missing-composition-note":
+        del payload["background"]["composition_note"]
+    return Reply.json(payload)
 
 
 def _slot(text: str) -> dict[str, object]:
@@ -142,6 +145,7 @@ class Row:
         Row("injection"),
         Row("feedback-none"),
         Row("repair-names-colour", ("unnamed-grey", "good")),  # #178
+        Row("repair-missing-composition-note", ("missing-composition-note", "good")),
     ],
     ids=lambda row: row.name,
 )
@@ -247,3 +251,9 @@ def test_direct_art(row: Row) -> None:
         elif row.name == "repair-names-colour":
             repair = model.calls[1].messages[-1].content
             assert 'named colour: precede (#D9D9D9) with its colour name "Grey"' in repair
+        elif row.name == "repair-missing-composition-note":
+            # V1's raw schema requires this field. The locked prompt now requests it explicitly.
+            assert result.prompt_ref == "visual.art_director@1.2.0"
+            assert "Include background.composition_note" in user
+            repair = model.calls[1].messages[-1].content
+            assert "$.background: missing required property 'composition_note'" in repair

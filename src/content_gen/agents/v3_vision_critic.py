@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import batched
 from typing import Literal, cast
 
 from pydantic import ValidationError
@@ -15,6 +16,7 @@ from content_gen.contracts.generated.internal.v3_vision_critic_output_schema imp
 from content_gen.contracts.generated.operations.generate_visual_draft_result_schema import (
     V1ArtDirection,
 )
+from content_gen.operations.concurrency import gather_ordered
 from content_gen.pipelines.visuals.design import VISUAL_RESULT_SCHEMA
 from content_gen.pipelines.visuals.signals import (
     BAKED_TEXT_MIN_CHARS,
@@ -158,8 +160,8 @@ async def critique_backgrounds(
     prompt = prompts.resolve("visual.vision_critic@1.0.0")
     call = models.resolve_call(prompt)
     render = RenderInput(snapshot, Selection())
-    verdicts = []
-    for output in inp.outputs:
+
+    async def judge(output: ImageOutput) -> SeedVerdict:
         key = output.s3_key
         try:
             png = await store.get(key)
@@ -195,7 +197,11 @@ async def critique_backgrounds(
             score = apply_auto_fails(result.value, signals, brand)
             judged_by = "vlm"
         validate_payload(VISUAL_RESULT_SCHEMA, score, definition="v3_vision_score")
-        verdicts.append(SeedVerdict(output.seed, key, signals, score, judged_by))
+        return SeedVerdict(output.seed, key, signals, score, judged_by)
+
+    verdicts = []
+    for batch in batched(inp.outputs, 4):
+        verdicts.extend(await gather_ordered(*(judge(output) for output in batch)))
     best = pick_best(verdicts)
     advice = None
     if best is None:

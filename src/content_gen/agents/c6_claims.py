@@ -120,6 +120,7 @@ def _recover_after_repair(
     if contains_hidden_chars(parsed):
         return None
     value = cast(dict[str, object], parsed)
+    _normalize_receipts(value)
     rows = records(value["audits"])
     validator = Draft202012Validator(_MODEL_SCHEMA)
     if validator.is_valid(value):
@@ -173,6 +174,30 @@ def _recover_after_repair(
     }, rejected_angles
 
 
+def _normalize_receipts(value: dict[str, object]) -> None:
+    for audit in records(value.get("audits")):
+        if not isinstance(audit, dict) or not isinstance(audit.get("claims"), list):
+            continue
+        claims = records(audit["claims"])
+        # The final receipt independently derives pass from the vetted claims.
+        audit.setdefault(
+            "pass", all(claim.get("verdict") in ("supported", "belief_ok") for claim in claims)
+        )
+        for claim in claims:
+            if not isinstance(claim, dict):
+                continue
+            if claim.get("fix") == "keep":
+                claim.setdefault("suggested_rewrite", None)
+            verdict = claim.get("verdict")
+            if claim.get("type") == "price" and verdict == "supported":
+                if "fact_id" in claim and claim["fact_id"] is None:
+                    del claim["fact_id"]
+            elif verdict in ("unsupported", "partial", "belief_ok"):
+                claim.setdefault("fact_id", None)
+                if claim.get("type") == "price" and claim.get("price_index") is None:
+                    claim.pop("price_index", None)
+
+
 async def audit_claims(
     captions: CaptionSet,
     snapshot: Mapping[str, object],
@@ -185,7 +210,7 @@ async def audit_claims(
     projection: CaptionSet | None = None,
 ) -> C6Result:
     prompt = prompts.resolve(
-        "caption.claim_auditor@1.4.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.5.0" if original is None else "caption.claim_auditor@1.2.0"
     )
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)
@@ -234,6 +259,7 @@ async def audit_claims(
             messages,
             _MODEL_SCHEMA,
             guided=models.endpoint(call.model_alias).supports_guided_json,
+            normalize=_normalize_receipts,
             semantic=semantic,
             safe_semantic_error=safe_audit_error,
         )

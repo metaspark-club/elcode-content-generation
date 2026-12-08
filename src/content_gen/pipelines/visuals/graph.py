@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import replace
 from itertools import pairwise
-from typing import Literal, TypedDict, cast
+from typing import TypedDict, cast
 
 from langgraph.graph import END, START, StateGraph
 
@@ -13,9 +13,11 @@ from content_gen.agents.v2_asset_selector import AssetSelectionInput, V2Result, 
 from content_gen.agents.v2_checks import selected_photos_in_scope
 from content_gen.agents.v4_alt_text import AltTextInput, write_alt_text
 from content_gen.contracts.generated.internal.poster_template_schema import PosterTemplate
+from content_gen.operations.concurrency import gather_ordered
+from content_gen.ports.image import ImageOutput
 from content_gen.prompts.blocks.core import eligible, mapping, records, strings
 
-from .background import BackgroundResult, art_direction, choose_background
+from .background import BackgroundResult, art_direction, choose_background, generate_previews
 from .composer import ComposeInput, compose
 from .image_jobs import asset_receipt
 from .qa import QaFixResult, auto_fix
@@ -42,6 +44,7 @@ class _State(TypedDict, total=False):
     direction: V1Result
     assets: V2Result
     cutout: CutoutResult
+    initial_previews: tuple[ImageOutput, ...]
     background: BackgroundResult
     document: dict[str, object]
     compose_warnings: tuple[str, ...]
@@ -138,8 +141,7 @@ class _VisualDraft:
         )
         return {"direction_input": inp, "direction": await art_direction(self.run, inp)}
 
-    async def select(self, state: _State) -> _State:
-        await self.run.stage("asset_selector")
+    async def _prepare_assets(self, state: _State) -> _State:
         req, deps = self.request, self.run.deps
         inp = AssetSelectionInput(
             req.caption,
@@ -155,10 +157,23 @@ class _VisualDraft:
                 inp, self.run.snapshot, model=model, prompts=deps.prompts, models=deps.models
             ),
         )
+        direction = state["direction"]
+        if mapping(direction.output["cutout"])["needed"]:
+            return {"assets": result, "cutout": await prepare_cutout(self.run, direction, result)}
         return {"assets": result}
 
-    async def subject(self, state: _State) -> _State:
-        return {"cutout": await prepare_cutout(self.run, state["direction"], state["assets"])}
+    async def prepare(self, state: _State) -> _State:
+        await self.run.stage("asset_selector")
+        if self.request.background_mode != "generate":
+            return await self._prepare_assets(state)
+
+        async def previews() -> _State:
+            return {"initial_previews": await generate_previews(self.run, state["direction"], 0)}
+
+        # The preview request uses only V1's plan. Asset selection and the cut-out
+        # still settle before QA and any V1 retry with existing-cutout feedback.
+        assets, initial = await gather_ordered(self._prepare_assets(state), previews())
+        return {**assets, **initial}
 
     async def background(self, state: _State) -> _State:
         inp, direction = state["direction_input"], state["direction"]
@@ -180,7 +195,9 @@ class _VisualDraft:
             inp = replace(inp, existing_cutout=ExistingCutout(slot.bbox, cutout.layer.alt))
             if hero == cutout.layer.asset_id:
                 hero = None
-        result = await choose_background(self.run, inp, direction, hero)
+        result = await choose_background(
+            self.run, inp, direction, hero, initial_previews=state.get("initial_previews")
+        )
         return {"background": result}
 
     async def compose(self, state: _State) -> _State:
@@ -269,12 +286,6 @@ class _VisualDraft:
         }
 
 
-def _subject_route(state: _State) -> Literal["subject_cutout", "background"]:
-    return (
-        "subject_cutout" if mapping(state["direction"].output["cutout"])["needed"] else "background"
-    )
-
-
 async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> VisualResult:
     template = _template(request)
     if violation := draft_scope_violation(request, run.snapshot):
@@ -283,11 +294,8 @@ async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> Visua
     graph: StateGraph[_State, None, _State, _State] = StateGraph(_State)
     graph.add_node("poster_copy_planner", nodes.poster_copy)
     graph.add_node("art_director", nodes.direct)
-    graph.add_node("asset_selector", nodes.select)
-    graph.add_node("subject_cutout", nodes.subject)
+    graph.add_node("asset_selector", nodes.prepare)
     graph.add_node("background", nodes.background)
-    graph.add_conditional_edges("asset_selector", _subject_route)
-    graph.add_edge("subject_cutout", "background")
     graph.add_node("compose", nodes.compose)
     graph.add_node("qa", nodes.qa)
     graph.add_node("alt_text_writer", nodes.alt_text)
@@ -296,15 +304,13 @@ async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> Visua
         "poster_copy_planner",
         "art_director",
         "asset_selector",
-    )
-    compose_path = (
         "background",
         "compose",
         "qa",
         "alt_text_writer",
         END,
     )
-    for start, end in (*pairwise(path), *pairwise(compose_path)):
+    for start, end in pairwise(path):
         graph.add_edge(start, end)
     final = await graph.compile().ainvoke({})
     return cast(VisualResult, final["result"])

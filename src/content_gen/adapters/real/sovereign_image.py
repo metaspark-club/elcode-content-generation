@@ -21,6 +21,7 @@ from PIL import __version__ as pillow_version
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from content_gen.adapters.real.local_object_store import LocalObjectStore
+from content_gen.operations.concurrency import gather_ordered
 from content_gen.ports.image import (
     GenerateImageRequest,
     ImageIdempotencyConflict,
@@ -171,6 +172,7 @@ class SovereignImageClient:
         reader: ObjectStorePort,
         timeout_s: float = 120.0,
         client: httpx.AsyncClient | None = None,
+        parallel_seeds: bool = False,
     ) -> None:
         self._generation_url = f"{base_url.rstrip('/')}/images/generations"
         self._authorization = f"Bearer {api_key}"
@@ -180,6 +182,7 @@ class SovereignImageClient:
         self._supports_references = supports_references
         self._writer = writer
         self._reader = reader
+        self._parallel_seeds = parallel_seeds
         self._timeout = httpx.Timeout(timeout_s)
         self._owns_client = client is None
         self._client = client if client is not None else httpx.AsyncClient()
@@ -256,10 +259,19 @@ class SovereignImageClient:
             if isinstance(req, GenerateImageRequest):
                 if req.reference_image_keys and not self._supports_references:
                     raise _ImageJobError("Reference images are unsupported")
-                generated = [
-                    await self._generate_one(req.prompt, seed, req.output_prefix)
-                    for seed in req.seeds
-                ]
+                # Duplicate seeds share an object key and must preserve write order.
+                if self._parallel_seeds and len(set(req.seeds)) == len(req.seeds):
+                    generated = await gather_ordered(
+                        *(
+                            self._generate_one(req.prompt, seed, req.output_prefix)
+                            for seed in req.seeds
+                        )
+                    )
+                else:
+                    generated = [
+                        await self._generate_one(req.prompt, seed, req.output_prefix)
+                        for seed in req.seeds
+                    ]
                 outputs = tuple(generated)
             else:
                 outputs = (await self._upscale(req),)

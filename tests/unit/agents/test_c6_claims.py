@@ -90,6 +90,8 @@ def test_claim_detection(text: str, expected: list[tuple[str, str]]) -> None:
     [
         "detect",
         "valid",
+        "omitted-redundant-receipt-fields",
+        "missing-support-needs-repair",
         "false-pass",
         "withheld",
         "skipped",
@@ -209,6 +211,20 @@ def test_claim_auditor(case: str) -> None:
     if case == "remove-uncited":
         audits[1]["claims"] = [trap, claim("We have 12 offices.", "number", "supported", "F-002")]
     script = [{"audits": audits}]
+    if case == "omitted-redundant-receipt-fields":
+        # Hosted responses can omit nullable fields or the derived pass flag.
+        compact = deepcopy(audits)
+        compact[0] = {
+            "candidate": "A1",
+            "claims": [{key: val for key, val in offer.items() if key != "suggested_rewrite"}],
+        }
+        compact[1]["claims"] = [{key: val for key, val in trap.items() if key != "fact_id"}]
+        script = [{"audits": compact}]
+    if case == "missing-support-needs-repair":
+        # A supported assertion still needs a real displayed alias.
+        bad = deepcopy(audits)
+        bad[0]["claims"] = [{key: val for key, val in offer.items() if key != "fact_id"}]
+        script = [{"audits": bad}, {"audits": audits}]
     if case in ("compound", "repeat-price"):
         audits[1]["claims"] = [
             trap,
@@ -255,6 +271,8 @@ def test_claim_auditor(case: str) -> None:
     assert result.passed == {"A1": True, "A2": False, "A3": case != "repeat-price"}
     assert result.audits[0]["claims"] == [{**offer, "fact_id": _FACT}]
     assert result.attempts == len(script)
+    if case == "omitted-redundant-receipt-fields":
+        assert result.audits[1]["claims"] == [trap]
     if case == "many-missing-occurrences":
         # #91: bound retry detail and recover the last duplicate even beyond the prompt limit.
         repair = model.calls[1].messages[-1].content
@@ -454,7 +472,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.4.0" if original is None else "caption.claim_auditor@1.2.0"
+        "caption.claim_auditor@1.5.0" if original is None else "caption.claim_auditor@1.2.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims

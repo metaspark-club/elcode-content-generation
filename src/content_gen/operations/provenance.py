@@ -101,7 +101,7 @@ class ProvenanceRecorder:
         self._active_call: ContextVar[UUID | None] = ContextVar("logical_call", default=None)
         self._pending: dict[UUID, list[LlmCallRecord]] = {}
         self._unwritten: dict[UUID, list[LlmCallRecord]] = {}
-        self._calls: list[LlmCallRecord | _ImageNode] = []
+        self._calls: list[LlmCallRecord | _ImageNode | None] = []
 
     @asynccontextmanager
     async def logical_call(self) -> AsyncIterator[None]:
@@ -109,13 +109,16 @@ class ProvenanceRecorder:
         call_id = uuid4()
         token = self._active_call.set(call_id)
         self._pending[call_id] = []
+        # Reserve a slot before any I/O so completion order does not reorder the receipt.
+        index = len(self._calls)
+        self._calls.append(None)
         try:
             yield
         finally:
             self._active_call.reset(token)
             pending = self._pending.pop(call_id)
             if pending:
-                self._calls.append(pending[-1])
+                self._calls[index] = pending[-1]
                 self._unwritten[call_id] = pending
                 for row in pending:
                     logger.info(
@@ -187,7 +190,7 @@ class ProvenanceRecorder:
         output: Mapping[str, object] | None = None,
     ) -> dict[str, object]:
         supplied = supplied or {}
-        calls = self._calls
+        calls = [call for call in self._calls if call is not None]
         last = calls[-1] if calls else None
         assets = records(mapping(output).get("generated_assets"))
         image_seeds = list(

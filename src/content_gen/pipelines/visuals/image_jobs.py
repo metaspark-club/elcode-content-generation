@@ -148,38 +148,35 @@ async def run_image_job(
     else:
         job_id = await port.matte(submit)
         node = "image.matte"
-    while True:
-        try:
+    try:
+        while True:
             await check_cancelled()
-        except OperationCancelled:
-            if cancel_on_departure:
-                with suppress(ImageWorkerError):
-                    await port.cancel(job_id)
-            raise
-        job = await port.job(job_id)
-        if job.status == "succeeded":
-            _validate_outputs(job_id, submit, job.outputs)
-            provenance = tuple(
-                ImageProvenance(
-                    node=node,
-                    model=output.model,
-                    model_version=output.model_version,
-                    seed=output.seed,
-                    steps=output.steps,
-                    s3_key=output.s3_key,
+            job = await port.job(job_id)
+            if job.status == "succeeded":
+                _validate_outputs(job_id, submit, job.outputs)
+                provenance = tuple(
+                    ImageProvenance(
+                        node=node,
+                        model=output.model,
+                        model_version=output.model_version,
+                        seed=output.seed,
+                        steps=output.steps,
+                        s3_key=output.s3_key,
+                    )
+                    for output in job.outputs
                 )
-                for output in job.outputs
-            )
-            for record in provenance:
-                logger.info("image_output", extra={"job_id": job_id, **asdict(record)})
-            return ImageJobResult(job_id, job.outputs, provenance)
-        if job.status == "failed":
-            raise ImageJobFailed(job_id, job.error or "failed")
-        if job.status == "cancelled":
-            raise ImageJobFailed(job_id, "cancelled")
-        if clock() - start >= timeout_s:
-            if cancel_on_departure:
-                with suppress(ImageWorkerError):
-                    await port.cancel(job_id)
-            raise ImageJobTimeout(job_id)
-        await sleep(poll_interval_s)
+                for record in provenance:
+                    logger.info("image_output", extra={"job_id": job_id, **asdict(record)})
+                return ImageJobResult(job_id, job.outputs, provenance)
+            if job.status == "failed":
+                raise ImageJobFailed(job_id, job.error or "failed")
+            if job.status == "cancelled":
+                raise ImageJobFailed(job_id, "cancelled")
+            if clock() - start >= timeout_s:
+                raise ImageJobTimeout(job_id)
+            await sleep(poll_interval_s)
+    except (OperationCancelled, ImageJobTimeout, asyncio.CancelledError):
+        if cancel_on_departure:
+            with suppress(ImageWorkerError):
+                await port.cancel(job_id)
+        raise

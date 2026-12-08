@@ -73,6 +73,7 @@ class ScriptedWorker:
         "cancel-before-submit",
         "cancel-mid-poll",
         "cancel-error-suppressed",
+        "cancel-task-mid-poll",
         "wrong-seeds",
         "wrong-prefix",
         "upscale-wrong-size",
@@ -128,6 +129,7 @@ def test_image_job_scenarios(row: str) -> None:
 
         checks = 0
         sleeps: list[float] = []
+        polling = asyncio.Event()
         now = 0.0
 
         async def check_cancelled() -> None:
@@ -140,6 +142,9 @@ def test_image_job_scenarios(row: str) -> None:
 
         async def sleep(delay: float) -> None:
             nonlocal now
+            if row == "cancel-task-mid-poll":
+                polling.set()
+                await asyncio.Future[None]()
             sleeps.append(delay)
             now += 1.0
 
@@ -165,7 +170,15 @@ def test_image_job_scenarios(row: str) -> None:
             else:
                 assert (result.outputs[0].width, result.outputs[0].height) == (1080, 1350)
 
-        if row.startswith("cancel-"):
+        if row == "cancel-task-mid-poll":
+            # A sibling failure or operation deadline cancels a polling task directly.
+            task = asyncio.create_task(invoke())
+            await asyncio.wait_for(polling.wait(), 2)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert (await fake.job("fake-image-1")).status == "cancelled"
+        elif row.startswith("cancel-"):
             with pytest.raises(OperationCancelled):
                 await invoke()
             if row == "cancel-before-submit":
