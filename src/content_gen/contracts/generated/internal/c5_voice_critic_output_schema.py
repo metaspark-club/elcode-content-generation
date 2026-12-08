@@ -19,6 +19,5 @@ class C5VoiceCriticModelOutput(BaseModel):
         extra="forbid",
     )
     scores: Annotated[
-        list[generate_captions_result_schema.VoiceScore],
-        Field(max_length=3, min_length=1),
+        list[generate_captions_result_schema.VoiceScore], Field(max_length=3, min_length=1)
     ]

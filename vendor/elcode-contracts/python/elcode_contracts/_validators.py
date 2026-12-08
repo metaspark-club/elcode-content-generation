@@ -3,11 +3,27 @@
 
 from collections.abc import Hashable
 
-from pydantic import RootModel, ValidationInfo
+from pydantic import BaseModel, RootModel, ValidationInfo
 
 
-def require_unique_items[T: Hashable | RootModel](items: list[T], _info: ValidationInfo) -> list[T]:
-    keys = {item.root if isinstance(item, RootModel) else item for item in items}
+def require_non_null[T](value: T | None, _info: ValidationInfo) -> T:
+    if value is None:
+        raise ValueError("value must not be null")
+    return value
+
+
+def require_unique_items[T: Hashable | BaseModel](
+    items: list[T] | None, info: ValidationInfo
+) -> list[T]:
+    items = require_non_null(items, info)
+    keys = set()
+    for item in items:
+        if isinstance(item, RootModel):
+            keys.add(item.root)
+        elif isinstance(item, BaseModel):
+            keys.add(item.model_dump_json())
+        else:
+            keys.add(item)
     if len(keys) != len(items):
         raise ValueError("items must be unique")
     return items

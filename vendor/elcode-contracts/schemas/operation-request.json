@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "operation-request.json",
-  "x-schema-version": 2,
+  "x-schema-version": 3,
   "title": "OperationRequest",
   "description": "Body of POST /v1/operations, sent by the API worker to the AI service.",
   "type": "object",

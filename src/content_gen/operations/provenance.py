@@ -85,7 +85,7 @@ class InMemoryProvenanceSink:
 @dataclass(frozen=True, slots=True)
 class _ImageNode:
     node: str
-    prompt_ref: str
+    prompt_ref: str | None
     model_name: str
 
 
@@ -171,13 +171,16 @@ class ProvenanceRecorder:
         failures = result_or_error.attempts - int(succeeded)
         pending[:] = [replace(row, schema_failures=failures) for row in pending]
 
-    def record_image(self, node: str, prompt_ref: str, model: str, seed: int) -> None:
+    def record_image(self, node: str, prompt_ref: str | None, model: str, seed: int) -> None:
         """Append an image node to the result, never to the LLM-call sink."""
         if type(seed) is not int or seed < 0:
             raise InvalidModelSeedError("Image seed must be a nonnegative integer")
         if (
             not re.fullmatch(r"\S+", node)
-            or not re.fullmatch(r"\S+@\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", prompt_ref)
+            or (
+                prompt_ref is not None
+                and not re.fullmatch(r"\S+@\d+\.\d+\.\d+(?:[-+][\w.+-]+)?", prompt_ref)
+            )
             or not model
         ):
             raise ValueError("Invalid image node provenance")
@@ -193,6 +196,8 @@ class ProvenanceRecorder:
         calls = [call for call in self._calls if call is not None]
         last = calls[-1] if calls else None
         assets = records(mapping(output).get("generated_assets"))
+        if mask := mapping(mapping(output).get("mask_asset")):
+            assets.append(mask)
         image_seeds = list(
             dict.fromkeys(
                 seed for asset in assets if isinstance(seed := asset.get("seed"), (int, float))

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from io import BytesIO
@@ -16,7 +17,7 @@ from content_gen.pipelines.visuals.qa import check_design
 from content_gen.pipelines.visuals.result_checks import validate_visual_result
 from content_gen.pipelines.visuals.template_contrast import contrast_ratio
 from content_gen.pipelines.visuals.templates import default_catalogue
-from content_gen.ports.asset_locator import NoAssetLocator
+from content_gen.ports.asset_locator import AssetLocatorPort, NoAssetLocator
 from content_gen.ports.image import (
     GenerateImageRequest,
     MatteImageRequest,
@@ -41,6 +42,7 @@ from .visual_scripts import (
     MASK,
     NOPE,
     PHOTO,
+    PHOTO_KEY,
     PHOTO_TEMPLATE,
     SUBJECT_BOX,
     TEMPLATE,
@@ -60,6 +62,7 @@ from .visual_scripts import (
     fixture_request,
     locate_test_photo,
     poster_reply,
+    store_test_photo,
 )
 
 registries = shared_registries
@@ -133,6 +136,13 @@ ROWS = (
         asset_count=5,
         cutout_case="generated",
     ),
+    Row(  # MI-081: request-scoped sources unlock the cut-out template and share its cache.
+        "cutout-request-photo-source",
+        template=CUTOUT_TEMPLATE,
+        score_count=2,
+        asset_count=5,
+        cutout_case="request_source",
+    ),
     Row(
         "cutout-cached-mask",
         template=CUTOUT_TEMPLATE,
@@ -201,7 +211,9 @@ ROWS = (
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row.name)
-def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, ModelRegistry]) -> None:
+def test_generate_visual_draft(
+    row: Row, registries: tuple[PromptRegistry, ModelRegistry], caplog: pytest.LogCaptureFixture
+) -> None:
     """#78: test the actual operation result and visible side effects at fake ports."""
     request = fixture_request(
         "generate_visual_draft", "cutout" if row.cutout_case else "happy_path"
@@ -228,12 +240,23 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         )
     cutout_photo = PHOTO
     photo: dict[str, object] = {}
+    remove_request = None
     if row.cutout_case:
         data["background_mode"] = row.mode
         photo = cast(
             dict[str, object], records(mapping(snapshot["retrieval_candidates"])["photos"])[0]
         )
-        if row.cutout_case in {"cached", "foreign_mask"}:
+        if row.cutout_case == "request_source":
+            remove_request = fixture_request("remove_background")
+            photo["source_revision_id"] = mapping(remove_request["input"])["source_revision_id"]
+            data.update(
+                template_preference=None,
+                photo_sources=[
+                    {"asset_id": PHOTO, "s3_key": PHOTO_KEY},
+                    {"asset_id": "asset_other_photo", "s3_key": "other/private/source.png"},
+                ],
+            )
+        elif row.cutout_case in {"cached", "foreign_mask"}:
             photo["mask_asset_id"] = MASK
             if row.cutout_case == "foreign_mask":
                 photos = cast(
@@ -378,17 +401,22 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
         upscale_fail=row.upscale_fail,
         first_delivery=first_delivery,
     )
-    locator = (
-        locate_test_photo(worker, str(snapshot["brand_id"]))
-        if row.cutout_case not in {None, "cached", "no_key"}
-        else NoAssetLocator()
-    )
-    result = VisualHarness(model, vision, worker, locator).submit(
-        request,
-        registries,
-        cancel=row.cancel,
-        expected_progress=("alt_text_writer", 100) if row.name == "happy-generate" else None,
-    )
+    locator: AssetLocatorPort = NoAssetLocator()
+    if row.cutout_case == "request_source":
+        store_test_photo(worker)
+    elif row.cutout_case not in {None, "cached", "no_key"}:
+        locator = locate_test_photo(worker, str(snapshot["brand_id"]))
+    service_logger = logging.getLogger("content_gen")
+    service_logger.addHandler(caplog.handler)
+    try:
+        result = VisualHarness(model, vision, worker, locator).submit(
+            request,
+            registries,
+            cancel=row.cancel,
+            expected_progress=("alt_text_writer", 100) if row.name == "happy-generate" else None,
+        )
+    finally:
+        service_logger.removeHandler(caplog.handler)
 
     if row.cancel:
         assert_error(result, "cancelled", status="cancelled")
@@ -485,7 +513,11 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                 assert isinstance(matte, MatteImageRequest)
                 assert segment.box == SubjectBox(0, 0, 1, 1)
                 # #95: the fixture photo revision has a stable key across layouts and posts.
-                digest = "f77c106a95f0aeb7402c322ff76bb75be34b53d58188a840ef574e90c46cfe13"
+                digest = (
+                    "e98871a87904a8abdc2f424c2393fc30ee9895cd60f37513923ce79839024025"
+                    if remove_request is not None
+                    else "f77c106a95f0aeb7402c322ff76bb75be34b53d58188a840ef574e90c46cfe13"
+                )
                 prefix = f"generated/{snapshot['brand_id']}/cutouts/{digest}"
                 assert segment.request_id == f"{digest}:segment"
                 assert matte.request_id == f"{digest}:matte"
@@ -499,6 +531,28 @@ def test_generate_visual_draft(row: Row, registries: tuple[PromptRegistry, Model
                     assert image.size == (80, 100)
                     assert image.getpixel((40, 50)) == 255
                     assert image.getpixel((0, 0)) == 255
+                if remove_request is not None:
+                    assert mapping(document["canvas"])["template"] == CUTOUT_TEMPLATE
+                    assert any(
+                        record.getMessage() == "Ignored out-of-scope photo sources"
+                        and getattr(record, "dropped_count", None) == 1
+                        for record in caplog.records
+                    )
+                    logged = repr([vars(record) for record in caplog.records])
+                    assert PHOTO_KEY not in logged
+                    assert "other/private/source.png" not in logged
+                    assert str(mask["s3_key"]) not in logged
+                    removed = VisualHarness(FakeLLM({}), FakeVisionLLM({}), worker).submit(
+                        remove_request, registries, expected_progress=("subject_cutout", 100)
+                    )
+                    assert removed["output"] == {"mask_asset": mask, "warnings": []}
+                    removal_provenance = mapping(removed["provenance"])
+                    assert removal_provenance["seeds"] == [0]
+                    assert removal_provenance["prompt_version"] is None
+                    assert [call["node"] for call in records(removal_provenance["calls"])] == [
+                        "image_segment",
+                        "image_matte",
+                    ]
     if row.fallback_warning:
         assert row.fallback_warning in cast(list[str], output["warnings"])
     if row.fallback_warning or row.mode != "generate":

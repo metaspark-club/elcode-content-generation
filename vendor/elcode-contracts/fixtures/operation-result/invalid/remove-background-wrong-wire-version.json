@@ -1,0 +1,26 @@
+{
+  "schema_version": 3,
+  "operation_id": "op_elcode_remove_background",
+  "request_id": "3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f0a1b2c",
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "operation_type": "content.remove_background",
+  "snapshot_id": "00000000-0000-4000-8000-000000000012",
+  "input_hash": "sha256:a49e3c53286b4bb69743ec2a8aeaa7efeb552e4c05a6de3a21f08f7fa5151a2b",
+  "output": {
+    "mask_asset": {
+      "asset_id": "asset_gen_9aa5fcd09e6af1240bb7",
+      "s3_key": "generated/elcode/op_elcode_remove_background/mask.png",
+      "seed": 0,
+      "model": "fixture-mask",
+      "model_version": "fixture-mask-1",
+      "width": 1080,
+      "height": 1350
+    },
+    "warnings": []
+  },
+  "provenance": {
+    "prompt_version": null,
+    "model": "fixture-mask",
+    "pipeline_version": "fixture-0.6.0"
+  }
+}

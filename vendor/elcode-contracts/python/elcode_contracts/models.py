@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum, StrEnum
 from typing import Any, Literal
 
-from elcode_contracts._validators import require_unique_items
+from elcode_contracts._validators import require_non_null, require_unique_items
 from pydantic import (
     AwareDatetime,
     BaseModel,
@@ -590,6 +590,14 @@ class ContentGenerateCaptionsVoiceScoreDimensions(BaseModel):
     )
 
 
+class ContentGenerateVisualDraftInputPhotoSource(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    asset_id: ContentAssetId
+    s3_key: StrictStr = Field(..., min_length=1)
+
+
 class BackgroundMode(Enum):
     generate = "generate"
     asset = "asset"
@@ -952,6 +960,25 @@ class ContentPrice(BaseModel):
     """
     ISO 4217 currency code.
     """
+
+
+class ContentRemoveBackgroundInput(BaseModel):
+    """
+    Remove the background from a pinned photo. Semantic rule: The request's depends_on must contain a source_revision pin for the photo whose record_id equals source_revision_id. The s3_key is the object-storage key of that photo revision in the shared bucket and is used only to read the photo.
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    asset_id: ContentAssetId
+    s3_key: StrictStr = Field(..., min_length=1)
+    source_revision_id: ContentId
+    language: ContentLanguage | None = None
+
+    @field_validator("language", mode="after")
+    @classmethod
+    def require_non_null_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return require_non_null(v, info)
 
 
 class FieldRole(Enum):
@@ -2835,6 +2862,7 @@ class OperationType(StrEnum):
     content_clarify = "content.clarify"
     content_generate_visual_draft = "content.generate_visual_draft"
     content_regenerate_background = "content.regenerate_background"
+    content_remove_background = "content.remove_background"
     content_interpret_feedback = "content.interpret_feedback"
     ingestion_parse_document = "ingestion.parse_document"
     ingestion_screen_passages = "ingestion.screen_passages"
@@ -3728,6 +3756,14 @@ class ContentInterpretFeedbackOutput(BaseModel):
     """
     Whether prompt injection was suspected in untrusted input.
     """
+
+
+class ContentRemoveBackgroundOutput(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    mask_asset: ContentGeneratedAsset
+    warnings: list[ContentWarning]
 
 
 class ContentRewriteCaptionFieldOption(BaseModel):
@@ -4940,8 +4976,17 @@ class ContentGenerateVisualDraftInput(BaseModel):
     template_preference: ContentId | None
     background_mode: BackgroundMode
     selected_asset_ids: list[ContentAssetId]
+    photo_sources: list[ContentGenerateVisualDraftInputPhotoSource] | None = None
+    """
+    Semantic rules: Every asset_id identifies a photo in the snapshot's retrieval candidates. Each s3_key is the object-storage key of that photo revision in the shared bucket. Services use the key only to read the photo.
+    """
     language: ContentLanguage
     snapshot: ContextSnapshot
+
+    @field_validator("photo_sources", mode="after")
+    @classmethod
+    def require_unique_items_validator(cls, v: Any, info: ValidationInfo) -> Any:
+        return require_unique_items(v, info)
 
 
 class ContentInterpretFeedbackInputDesignSummaryItem(BaseModel):

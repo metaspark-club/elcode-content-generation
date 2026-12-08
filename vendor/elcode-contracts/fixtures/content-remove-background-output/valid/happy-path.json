@@ -1,0 +1,12 @@
+{
+  "mask_asset": {
+    "asset_id": "asset_gen_9aa5fcd09e6af1240bb7",
+    "s3_key": "generated/elcode/op_elcode_remove_background/mask.png",
+    "seed": 0,
+    "model": "fixture-mask",
+    "model_version": "fixture-mask-1",
+    "width": 1080,
+    "height": 1350
+  },
+  "warnings": []
+}

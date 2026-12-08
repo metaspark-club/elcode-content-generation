@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "operation_id": "op_elcode_remove_background",
+  "request_id": "3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f0a1b2c",
+  "brand_id": "517eeabd-3929-5086-8666-566a17e00e67",
+  "operation_type": "content.remove_background",
+  "snapshot_id": "8c67eac2-b4fc-5ea3-b455-86259640d7d4",
+  "input_hash": "sha256:1062215f5f6b8855e4f8bced6d66722d324f004d9275915d898193e1ed0ed593",
+  "output": {
+    "mask_asset": {
+      "asset_id": "asset_gen_7abdee6bb479f69d19e8",
+      "s3_key": "generated/517eeabd-3929-5086-8666-566a17e00e67/cutouts/e98871a87904a8abdc2f424c2393fc30ee9895cd60f37513923ce79839024025/matte/alpha.png",
+      "seed": 0,
+      "model": "fixture-mask",
+      "model_version": "fixture-mask-1",
+      "width": 80,
+      "height": 100
+    },
+    "warnings": []
+  },
+  "provenance": {
+    "prompt_version": null,
+    "model": "fixture-mask",
+    "pipeline_version": "stub-0"
+  }
+}

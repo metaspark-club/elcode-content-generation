@@ -47,6 +47,7 @@ class VisualGraphDeps:
     image_timeout_s: float = 120.0
     poll_interval_s: float = 1.0
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    cutout_enabled: bool = True
 
 
 @dataclass(frozen=True)

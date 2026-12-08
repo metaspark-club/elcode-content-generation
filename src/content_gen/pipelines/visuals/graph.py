@@ -22,7 +22,7 @@ from .composer import ComposeInput, compose
 from .image_jobs import asset_receipt
 from .qa import QaFixResult, auto_fix
 from .state import VisualDraftRequest, VisualInputError, VisualOutputError, VisualResult, VisualRun
-from .subject import CutoutResult, prepare_cutout
+from .subject import CutoutResult, has_available_cutout, prepare_cutout
 from .templates import TemplateNotFound, default_catalogue, supports_background_mode
 
 DRAFT_STAGES = (
@@ -52,7 +52,7 @@ class _State(TypedDict, total=False):
     result: VisualResult
 
 
-def _template(request: VisualDraftRequest) -> PosterTemplate:
+def _template(request: VisualDraftRequest, *, cutout_available: bool = False) -> PosterTemplate:
     catalogue = default_catalogue()
     mode = request.background_mode
     if request.template_preference is not None:
@@ -66,6 +66,9 @@ def _template(request: VisualDraftRequest) -> PosterTemplate:
     supported = [t for t in catalogue.templates.values() if supports_background_mode(t, mode)]
     if not supported:
         raise VisualInputError("No template supports the requested background mode")
+    cutout = next((t for t in supported if t.cutout_slot is not None), None)
+    if cutout_available and cutout is not None:
+        return cutout
     return next((t for t in supported if t.preferred_background_mode == mode), supported[0])
 
 
@@ -287,9 +290,14 @@ class _VisualDraft:
 
 
 async def run_visual_draft(request: VisualDraftRequest, run: VisualRun) -> VisualResult:
-    template = _template(request)
     if violation := draft_scope_violation(request, run.snapshot):
         raise VisualInputError(violation[1])
+    cutout_available = (
+        request.template_preference is None
+        and request.background_mode == "generate"
+        and await has_available_cutout(run)
+    )
+    template = _template(request, cutout_available=cutout_available)
     nodes = _VisualDraft(request, run, template)
     graph: StateGraph[_State, None, _State, _State] = StateGraph(_State)
     graph.add_node("poster_copy_planner", nodes.poster_copy)

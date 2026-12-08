@@ -66,6 +66,7 @@ from .models import (
     ContentGenerateCaptionsVoiceScoreDimensionsToneDials,
     ContentGenerateCaptionsVoiceScoreDimensionsVocabularyAndStyle,
     ContentGenerateCaptionsVoiceScoreDimensions,
+    ContentGenerateVisualDraftInputPhotoSource,
     BackgroundMode,
     MeaningRisk,
     ContentGenerateVisualDraftPosterSlot,
@@ -104,6 +105,7 @@ from .models import (
     ContentNeedsInputItem,
     ContentPlatform,
     ContentPrice,
+    ContentRemoveBackgroundInput,
     FieldRole,
     FieldRole1,
     ContentRewriteCaptionFieldLintFindingsItem,
@@ -350,6 +352,7 @@ from .models import (
     ContentGenerateVisualDraftPosterCopySlots,
     ContentGenerateVisualDraftPosterCopy,
     ContentInterpretFeedbackOutput,
+    ContentRemoveBackgroundOutput,
     ContentRewriteCaptionFieldOption,
     ContentRewriteCaptionFieldOutput,
     ContextSnapshotFactConditional,
@@ -423,7 +426,7 @@ from .models import (
     ContentRegenerateBackgroundOutput,
 )
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 #: Model per schema name (the schema's file name without .json).
 SCHEMA_MODELS: dict[str, Any] = {
@@ -483,6 +486,7 @@ SCHEMA_MODELS: dict[str, Any] = {
     "content-generate-captions-voice-score-dimensions": models.ContentGenerateCaptionsVoiceScoreDimensions,
     "content-generate-captions-voice-score": models.ContentGenerateCaptionsVoiceScore,
     "content-generate-visual-draft-input-approved-caption": models.ContentGenerateVisualDraftInputApprovedCaption,
+    "content-generate-visual-draft-input-photo-source": models.ContentGenerateVisualDraftInputPhotoSource,
     "content-generate-visual-draft-input": models.ContentGenerateVisualDraftInput,
     "content-generate-visual-draft-output-vision-scores-item": models.ContentGenerateVisualDraftOutputVisionScoresItem,
     "content-generate-visual-draft-output": models.ContentGenerateVisualDraftOutput,
@@ -514,6 +518,8 @@ SCHEMA_MODELS: dict[str, Any] = {
     "content-price": models.ContentPrice,
     "content-regenerate-background-input": models.ContentRegenerateBackgroundInput,
     "content-regenerate-background-output": models.ContentRegenerateBackgroundOutput,
+    "content-remove-background-input": models.ContentRemoveBackgroundInput,
+    "content-remove-background-output": models.ContentRemoveBackgroundOutput,
     "content-rewrite-caption-field-input-caption": models.ContentRewriteCaptionFieldInputCaption,
     "content-rewrite-caption-field-input-layer": models.ContentRewriteCaptionFieldInputLayer,
     "content-rewrite-caption-field-input": models.ContentRewriteCaptionFieldInput,
@@ -700,6 +706,7 @@ OPERATION_MODELS: dict[str, tuple[Any, Any]] = {
     "content.clarify": (models.ContentClarifyInput, models.ContentClarifyOutput),
     "content.generate_visual_draft": (models.ContentGenerateVisualDraftInput, models.ContentGenerateVisualDraftOutput),
     "content.regenerate_background": (models.ContentRegenerateBackgroundInput, models.ContentRegenerateBackgroundOutput),
+    "content.remove_background": (models.ContentRemoveBackgroundInput, models.ContentRemoveBackgroundOutput),
     "content.interpret_feedback": (models.ContentInterpretFeedbackInput, models.ContentInterpretFeedbackOutput),
     "ingestion.parse_document": (models.IngestionParseDocumentInput, models.IngestionParseDocumentOutput),
     "ingestion.screen_passages": (models.IngestionScreenPassagesInput, models.IngestionScreenPassagesOutput),
@@ -775,6 +782,7 @@ __all__ = [
     "ContentGenerateCaptionsVoiceScoreDimensionsToneDials",
     "ContentGenerateCaptionsVoiceScoreDimensionsVocabularyAndStyle",
     "ContentGenerateCaptionsVoiceScoreDimensions",
+    "ContentGenerateVisualDraftInputPhotoSource",
     "BackgroundMode",
     "MeaningRisk",
     "ContentGenerateVisualDraftPosterSlot",
@@ -813,6 +821,7 @@ __all__ = [
     "ContentNeedsInputItem",
     "ContentPlatform",
     "ContentPrice",
+    "ContentRemoveBackgroundInput",
     "FieldRole",
     "FieldRole1",
     "ContentRewriteCaptionFieldLintFindingsItem",
@@ -1059,6 +1068,7 @@ __all__ = [
     "ContentGenerateVisualDraftPosterCopySlots",
     "ContentGenerateVisualDraftPosterCopy",
     "ContentInterpretFeedbackOutput",
+    "ContentRemoveBackgroundOutput",
     "ContentRewriteCaptionFieldOption",
     "ContentRewriteCaptionFieldOutput",
     "ContextSnapshotFactConditional",

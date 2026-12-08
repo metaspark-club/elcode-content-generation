@@ -33,12 +33,18 @@ class TerminalOutcome:
 
 
 def operation_error(
-    code: ErrorCode, message: str, details: dict[str, object] | None = None
+    code: ErrorCode,
+    message: str,
+    details: dict[str, object] | None = None,
+    *,
+    retryable: bool | None = None,
 ) -> dict[str, object]:
     error: dict[str, object] = {
         "code": code.value,
         "message": message[:2000] or code.value,
-        "retryable": code in (ErrorCode.UNAVAILABLE, ErrorCode.INTERNAL),
+        "retryable": code in (ErrorCode.UNAVAILABLE, ErrorCode.INTERNAL)
+        if retryable is None
+        else retryable,
     }
     if details is not None:
         error["details"] = details
@@ -46,9 +52,15 @@ def operation_error(
 
 
 def failed(
-    code: ErrorCode, message: str, details: dict[str, object] | None = None
+    code: ErrorCode,
+    message: str,
+    details: dict[str, object] | None = None,
+    *,
+    retryable: bool | None = None,
 ) -> TerminalOutcome:
-    return TerminalOutcome("failed", error=operation_error(code, message, details))
+    return TerminalOutcome(
+        "failed", error=operation_error(code, message, details, retryable=retryable)
+    )
 
 
 def utc_now() -> datetime:

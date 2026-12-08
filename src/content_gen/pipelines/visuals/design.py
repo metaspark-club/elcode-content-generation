@@ -37,6 +37,11 @@ def cutout_prefix(brand_id: str) -> str:
     return generated_prefix(brand_id, "cutouts")
 
 
+def cutout_cache_id(brand_id: str, photo_id: str, source_revision_id: str) -> str:
+    identity = (brand_id, photo_id, source_revision_id)
+    return sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
+
+
 def is_cutout_mask_key(key: str, brand_prefix: str) -> bool:
     prefix = brand_prefix + "/"
     if not key.startswith(prefix):

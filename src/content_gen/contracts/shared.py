@@ -20,6 +20,7 @@ ContentOperation = Literal[
     "content.clarify",
     "content.generate_visual_draft",
     "content.regenerate_background",
+    "content.remove_background",
     "content.interpret_feedback",
 ]
 CONTENT_OPERATIONS: frozenset[str] = frozenset(get_args(ContentOperation))

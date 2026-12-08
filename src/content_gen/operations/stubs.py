@@ -9,7 +9,7 @@ from content_gen.operations.caption_result import caption_audit_receipts
 from content_gen.operations.models import ErrorCode, OperationRecord, TerminalOutcome, failed
 from content_gen.operations.provenance import InMemoryProvenanceSink, ProvenanceRecorder
 from content_gen.pipelines.visuals.design import asset_id, cutout_prefix, is_cutout_mask_key
-from content_gen.prompts.blocks.core import records
+from content_gen.prompts.blocks.core import mapping, records
 
 FIXTURES = Path(__file__).resolve().parents[3] / "contracts" / "fixtures"
 
@@ -56,12 +56,16 @@ def run_stub(record: OperationRecord) -> TerminalOutcome:
     name = record.operation_type.removeprefix("content.")
     directory = FIXTURES / name
     pins = _pins(record.request.get("depends_on"))
+    data = mapping(record.request["input"])
+    if name == "generate_visual_draft":
+        # Storage lookups do not affect fixture matching.
+        data = {key: value for key, value in data.items() if key != "photo_sources"}
     matched = None
     for path in sorted(directory.glob("*.request.json")):
         request = json.loads(path.read_text(encoding="utf-8"))
         if (
             record.brand_id != request["brand_id"]
-            or record.request["input"] != request["input"]
+            or data != request["input"]
             or pins != _pins(request["depends_on"])
         ):
             continue

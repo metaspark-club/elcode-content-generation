@@ -1,0 +1,20 @@
+{
+  "schema_version": 3,
+  "request_id": "3f2b8c1e-5d4a-4b6f-9a1c-2e7d8f0a1b2c",
+  "brand_id": "00000000-0000-4000-8000-000000000001",
+  "operation_type": "content.remove_background",
+  "snapshot_id": "00000000-0000-4000-8000-000000000012",
+  "input_hash": "sha256:a49e3c53286b4bb69743ec2a8aeaa7efeb552e4c05a6de3a21f08f7fa5151a2b",
+  "depends_on": [
+    {
+      "record_type": "source_revision",
+      "record_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "revision": 1
+    }
+  ],
+  "input": {
+    "asset_id": "asset_elcode_team_photo",
+    "s3_key": "sources/elcode/7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d/team-photo.png",
+    "source_revision_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+  }
+}

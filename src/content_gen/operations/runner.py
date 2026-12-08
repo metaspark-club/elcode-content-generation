@@ -44,6 +44,7 @@ DEFAULT_TIMEOUTS: Mapping[str, float] = MappingProxyType(
         "content.clarify": 30.0,
         "content.generate_visual_draft": 300.0,
         "content.regenerate_background": 300.0,
+        "content.remove_background": 300.0,
         "content.interpret_feedback": 30.0,
     }
 )
