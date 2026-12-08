@@ -20,6 +20,7 @@ class C8FieldRewriterModelOutput(BaseModel):
         extra="forbid",
     )
     options: Annotated[
-        list[rewrite_caption_field_result_schema.Option], Field(max_length=3, min_length=3)
+        list[rewrite_caption_field_result_schema.Option],
+        Field(max_length=3, min_length=3),
     ]
     warnings: list[defs_schema.Warning]
