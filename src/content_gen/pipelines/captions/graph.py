@@ -302,6 +302,7 @@ class _CaptionGraph:
                 prompts=self.deps.prompts,
                 models=self.deps.models,
                 prices=state["prices"],
+                approved_cta_id=cast(str | None, state["plan"].brief["cta_id"]),
             ),
         )
 

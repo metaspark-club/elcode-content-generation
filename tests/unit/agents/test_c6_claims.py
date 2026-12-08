@@ -352,6 +352,45 @@ def audit_sample(
 
 
 @pytest.mark.parametrize(
+    ("cta", "span", "selected_id"),
+    [
+        pytest.param("Book a free trial.", "Book a free trial.", "trial", id="free"),
+        pytest.param("Get a discount.", "Get a discount.", "trial", id="discount"),
+        pytest.param("Claim your guarantee.", "Claim your guarantee.", "trial", id="guarantee"),
+        pytest.param("Book for EGP 450.", "Book for EGP 450.", "trial", id="price"),
+        pytest.param("Book one session.", "Book one session.", "trial", id="number"),
+        pytest.param("Book a demo.", "Book a demo.", "trial", id="different-wording"),
+        pytest.param("Book a trial session.", "Book a trial session.", "other", id="different-id"),
+        pytest.param(
+            "Book a trial session",
+            "Book a trial session with a local coach.",
+            "trial",
+            id="expanded-span",
+        ),
+    ],
+)
+def test_cta_claim_requires_support(cta: str, span: str, selected_id: str) -> None:
+    """C6's CTA exception applies only to an exact plain CTA from the selected snapshot row."""
+    approved = "Book a trial session." if cta == "Book a demo." else cta
+    snapshot = {"fields": {"s4.ctas": [{"id": "trial", "wording": approved}]}, "fact_ledger": []}
+    subject = replace(candidate("A1", span), cta=cta, cta_id="trial")
+    captions, reply = audit_sample(subject, [claim(span, "offer", "unsupported")])
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+            approved_cta_id=selected_id,
+        )
+    )
+    assert result.passed == {"A1": False, "A2": True, "A3": True}
+    assert result.rejected == frozenset()
+    assert result.audits[0]["claims"] == [claim(span, "offer", "unsupported")]
+
+
+@pytest.mark.parametrize(
     ("text", "spans", "passes"),
     [
         (
@@ -472,7 +511,7 @@ def test_claim_alignment(text: str, span: str, original: str | None, expected: s
     assert_displayable(subject, audit)
     assert result.attempts == 1
     assert model.calls[0].call.prompt_ref == (
-        "caption.claim_auditor@1.6.0" if original is None else "caption.claim_auditor@1.7.0"
+        "caption.claim_auditor@1.8.0" if original is None else "caption.claim_auditor@1.9.0"
     )
     claims = [{**row, "span": expected, "fact_id": _FACT}]
     assert audit["claims"] == claims

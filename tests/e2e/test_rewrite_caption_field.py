@@ -90,6 +90,8 @@ def audit(kind: str, texts: tuple[str, ...] = TEXTS, body_claim: bool = False) -
     }
     if kind == "changed-price-scope":
         unsupported.update(span=ANNUAL, type="other", suggested_rewrite=MONTHLY)
+    if kind == "approved-cta":
+        unsupported.update(span=texts[0], type="offer", suggested_rewrite=None)
     supported = {
         "span": texts[2],
         "type": "offer",
@@ -136,6 +138,8 @@ def user_messages(model: FakeLLM, prompt_id: str) -> list[str]:
         Row("changed-price-scope", ("good", "good"), ("pass", "pass"), "invalid_output"),
         # #159: the member count must resolve to its audited CTA occurrence.
         Row("cta-count-matches-price"),
+        # C6 hosted-model regression also applies when a rewrite preserves an inherited price.
+        Row("approved-cta", audits=("approved-cta",)),
         Row("copied-body-price", ("new-price", "new-price"), (), "invalid_output"),
         Row("happy-layer-headline"),
         Row("over-max-chars", ("long", "good")),
@@ -199,6 +203,12 @@ def test_rewrite_caption_field(row: Row) -> None:
         next(f for f in ledger if f["fact_id"] == "fact_elcode_005")["statement"] = (
             "Our group has 450 members."
         )
+    if row.name == "approved-cta":
+        current = "Book a trial session."
+        fields = cast(dict[str, object], snapshot["fields"])
+        cast(list[dict[str, object]], fields["s4.ctas"])[0]["wording"] = current
+        inp.update(field_role="cta", current_text=current, caption="Entry is EGP 450. " + current)
+        expected = ("Book a trial session!", "Get involved.", TEXTS[2])
     pin_snapshot(request, snapshot)
     script = {
         C8: [draft(kind, expected) for kind in row.drafts],
@@ -299,12 +309,12 @@ def test_rewrite_caption_field(row: Row) -> None:
         assert records(records(output["audits"])[2]["claims"])[0]["fact_id"] == fact_id
         if row.name == "second-brand":
             assert "elcode" not in json.dumps(output).casefold()
-        if row.name == "body-price-kept":
+        if row.name in ("body-price-kept", "approved-cta"):
             # #159: the recorded version owns the full captions and original sent to C6.
             (audit_call,) = [
                 call for call in model.calls if call.call.prompt_ref.startswith(f"{C6}@")
             ]
-            assert audit_call.call.prompt_ref == f"{C6}@1.7.0"
+            assert audit_call.call.prompt_ref == f"{C6}@1.9.0"
             audited = audit_call.messages[-1].content
             original = wrap_untrusted("document", str(inp["caption"]), attrs={"id": "original"})
             assert f"<original_caption>\n{original}\n</original_caption>" in audited
@@ -313,6 +323,12 @@ def test_rewrite_caption_field(row: Row) -> None:
                 for receipt in records(output["audits"])
                 for claim in records(receipt["claims"])
             )
+            if row.name == "approved-cta":
+                assert records(output["audits"])[0] == {
+                    "candidate": "1",
+                    "claims": [],
+                    "pass": True,
+                }
         if body_claim:
             for receipt in records(output["audits"]):
                 assert any(

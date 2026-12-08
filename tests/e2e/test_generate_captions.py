@@ -52,6 +52,7 @@ WITHHELD_SPONSOR = "The starter course has an unpublished sponsor"
 REVISED_OPENING = "Start by asking what problem the work should solve."
 BELIEF = "Software should fit the way people work."
 TEAM_FACT = "ElCode assembles and coordinates a multidisciplinary team for a client."
+TRIAL_CTA = "Book a trial session."
 
 
 @dataclass(frozen=True)
@@ -71,6 +72,9 @@ class Row:
 
 ROWS = (
     Row("happy-button", button=True),  # #66: snapshot reference, brief pins, identity echo.
+    # C6 hosted-model regression: an approved invitation must survive a false offer verdict.
+    Row("approved-cta-audit", button=True),
+    Row("approved-cta-audit-recovery", button=True, invalid_audits=("A2",)),
     Row("happy-open"),  # Doc 12 C0: open requests use the intent parser.
     # #128 / doc 12 C3: wording omitted by C1 must still reach the writer as untrusted data.
     Row("raw-request-reaches-writer", request_text=RAW_REQUEST),
@@ -241,6 +245,7 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     )
     request["request_id"] = str(uuid4())
 
+    cta_regression = row.name.startswith("approved-cta-audit")
     brand = None
     selection: dict[str, str] = {}
     if row.button:
@@ -262,6 +267,11 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
             if row.name == "brief-price-withheld-item":
                 cast(list[dict[str, object]], brief["prices"])[0]["item"] = WITHHELD_SPONSOR
         brand = replace(ELCODE, selection=selection, cta_alias="CTA4")
+        if cta_regression:
+            fields = cast(dict[str, object], snapshot["fields"])
+            ctas = cast(list[dict[str, object]], fields["s4.ctas"])
+            next(cta for cta in ctas if cta["id"] == selection["cta_id"])["wording"] = TRIAL_CTA
+            brand = replace(brand, copy=tuple(replace(copy, cta=TRIAL_CTA) for copy in brand.copy))
     else:
         data = {"language": row.language, "user_request": row.request_text}
         request["input"] = data
@@ -294,7 +304,7 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
     original_caption = None
     if row.name.startswith("citation-"):
         original_caption = _script_citations(script, row.name)
-    if row.invalid_audits:
+    if row.invalid_audits or cta_regression:
         auditor = json.loads(script["caption.claim_auditor"][0].content)
         draft = json.loads(script["caption.copywriter"][0].content)
         for candidate, audit in zip(draft["candidates"], auditor["audits"], strict=True):
@@ -309,7 +319,19 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
                         "suggested_rewrite": None,
                     }
                 ]
-        script["caption.claim_auditor"] = [Reply.json(auditor)] * 2
+            if cta_regression:
+                audit["claims"].append(
+                    {
+                        "span": "  BOOK A TRIAL SESSION!  ",
+                        "type": "offer",
+                        "verdict": "unsupported",
+                        "fact_id": None,
+                        "fix": "remove",
+                        "suggested_rewrite": None,
+                    }
+                )
+                audit["pass"] = False
+        script["caption.claim_auditor"] = [Reply.json(auditor)] * (2 if row.invalid_audits else 1)
     if row.name.startswith("lint-repair-"):
         drafts = script["caption.copywriter"]
         original_a1 = json.loads(drafts[0].content)["candidates"][0]
@@ -409,6 +431,17 @@ def test_generate_captions(row: Row, registries: tuple[PromptRegistry, ModelRegi
 
     candidates = cast(list[dict[str, object]], output["candidates"])
     captions = [str(item["caption"]) for item in candidates]
+    if cta_regression:
+        assert len(candidates) == (2 if row.invalid_audits else 3)
+        assert all(
+            item["cta"] == TRIAL_CTA and TRIAL_CTA in str(item["caption"]) for item in candidates
+        )
+        for audit in cast(list[dict[str, object]], output["audits"]):
+            assert audit["pass"] is True
+            assert all(
+                "trial session" not in str(claim["span"]).casefold()
+                for claim in cast(list[dict[str, object]], audit["claims"])
+            )
     if row.invalid_audits:
         assert {candidate["angle_id"] for candidate in candidates} == {"A1", "A3"}
         audits = cast(list[dict[str, object]], output["audits"])

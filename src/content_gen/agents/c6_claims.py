@@ -12,6 +12,7 @@ from content_gen.agents.c6_checks import (
     CaptionAudit,
     DetectedSpan,
     align_claim_spans,
+    approved_plain_cta,
     assert_displayable,
     audit_detections,
     audit_errors,
@@ -67,6 +68,7 @@ def _task(
     aliases: Mapping[str, str],
     price_block: str,
     original: str | None,
+    approved_ctas: Mapping[str, str],
 ) -> str:
     candidates: list[str] = []
     detections: list[str] = []
@@ -82,10 +84,12 @@ def _task(
             + wrap_untrusted("document", candidate.caption[start:end], attrs={"id": angle})
             for number, (start, end) in enumerate(sentence_ranges(candidate.caption), 1)
         )
-        candidates.append(
-            f"{neutralize(angle)}\n{sentences}\nclaims_used: "
-            + wrap_untrusted("note", json.dumps(citations, ensure_ascii=False))
+        candidate_block = f"{neutralize(angle)}\n{sentences}\nclaims_used: " + wrap_untrusted(
+            "note", json.dumps(citations, ensure_ascii=False)
         )
+        if cta := approved_ctas.get(angle):
+            candidate_block += "\napproved_cta: " + wrap_untrusted("note", cta)
+        candidates.append(candidate_block)
         detections.extend(
             f"{neutralize(angle)}: #{index} ({s.type}) offsets {s.start}-{s.end} "
             + wrap_untrusted("document", s.span)
@@ -113,6 +117,7 @@ def _recover_after_repair(
     detected: Mapping[str, tuple[DetectedSpan, ...]],
     aliases: Mapping[str, str],
     prices: Sequence[BriefPrice],
+    approved_ctas: Mapping[str, str],
 ) -> tuple[dict[str, Mapping[str, object]], frozenset[str]] | None:
     """Keep usable audits and mark angles that must be excluded after model repair."""
     try:
@@ -135,7 +140,7 @@ def _recover_after_repair(
             audit: dict[str, object] = {
                 "audits": [row for row in rows if row["candidate"] == angle]
             }
-            align_claim_spans(audit, single)
+            align_claim_spans(audit, single, approved_ctas)
             if audit_errors(
                 audit,
                 single,
@@ -168,7 +173,7 @@ def _recover_after_repair(
     rejected_angles = frozenset(price_rejections)
     if not rejected_angles or not validator.is_valid(value):
         return None
-    align_claim_spans(value, candidates)
+    align_claim_spans(value, candidates, approved_ctas)
     if audit_errors(value, candidates, detected, aliases, prices, rejected_angles):
         return None
     return {
@@ -212,9 +217,10 @@ async def audit_claims(
     prices: Sequence[BriefPrice] = (),
     original: str | None = None,
     projection: CaptionSet | None = None,
+    approved_cta_id: str | None = None,
 ) -> C6Result:
     prompt = prompts.resolve(
-        "caption.claim_auditor@1.6.0" if original is None else "caption.claim_auditor@1.7.0"
+        "caption.claim_auditor@1.8.0" if original is None else "caption.claim_auditor@1.9.0"
     )
     inp = RenderInput(snapshot, Selection())
     ctx = Context(inp)
@@ -228,10 +234,29 @@ async def audit_claims(
         for text in (c.angle_id, c.caption, *(claim.text_span for claim in c.claims_used))
     ):
         raise ValueError("Cannot audit a caption containing withheld text")
+    approved_ctas: dict[str, str] = {}
+    if approved_cta_id is not None:
+        wording = next(
+            (
+                row.get("wording")
+                for row in records(ctx.get("s4.ctas"))
+                if row.get("id") == approved_cta_id
+            ),
+            None,
+        )
+        if isinstance(wording, str):
+            approved_ctas = {
+                angle: cta
+                for angle, candidate in candidates.items()
+                if candidate.cta_id == approved_cta_id
+                and (cta := approved_plain_cta(candidate, wording)) is not None
+            }
     # Budget an upper bound including all citations. Then narrow the task to
     # aliases actually emitted after budget trimming (never add new content).
     price_block = render_prices(prices, ctx)
-    task = _task(prompt.user_template, captions, detected, ctx.fact_ids, price_block, original)
+    task = _task(
+        prompt.user_template, captions, detected, ctx.fact_ids, price_block, original, approved_ctas
+    )
     context = compile_context(
         "C6", inp, system_text=prompt.system_text, task=task, output_schema=_MODEL_SCHEMA
     )
@@ -245,13 +270,14 @@ async def audit_claims(
         {real: alias for alias, real in public.items()},
         price_block,
         original,
+        approved_ctas,
     )
     messages = assemble(PromptParts(prompt, context.blocks, task, _MODEL_SCHEMA))
     call = models.resolve_call(prompt)
     rejected: frozenset[str] = frozenset()
 
     def semantic(value: dict[str, object]) -> list[str]:
-        align_claim_spans(value, candidates)
+        align_claim_spans(value, candidates, approved_ctas)
         return audit_errors(
             value, candidates, detected, displayed, prices, include_missing_ordinals=True
         )
@@ -271,7 +297,7 @@ async def audit_claims(
         attempts = output.attempts
     except StructuredOutputError as exc:
         recovered = _recover_after_repair(
-            exc.raw_outputs[-1], candidates, detected, displayed, prices
+            exc.raw_outputs[-1], candidates, detected, displayed, prices, approved_ctas
         )
         if recovered is None:
             raise

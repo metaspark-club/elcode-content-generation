@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     store_backend: Literal["memory", "postgres"] = "memory"
     runner_workers: int = 2
-    caption_timeout_s: float = Field(default=240.0, gt=0, allow_inf_nan=False)
+    caption_timeout_s: float = Field(default=360.0, gt=0, allow_inf_nan=False)
     pipeline_backend: Literal["stub", "live"] = "stub"
     models_config: Path | None = None
     objects_backend: Literal["local", "s3"] = "local"

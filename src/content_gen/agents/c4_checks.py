@@ -151,6 +151,12 @@ _ABBREVIATION = re.compile(
     r"(?:\b(?i:e\.g\.|i\.e\.|etc\.|vs\.|Mr\.|Dr\.|Inc\.|Ltd\.|Co\.|Corp\.)|\b[A-Z]\.)$"
 )
 _WORD = re.compile(r"[^\W\d_]+")
+_OFFER = re.compile(r"#\d+\b|[^\W_]+")
+_OFFER_VOCAB = (
+    "free discount off sale deal save guarantee guaranteed best cheapest fastest only new win "
+    "prize limited exclusive certified award #1"
+)
+_OFFER_TERMS = frozenset(_OFFER_VOCAB.split())
 _STOP = frozenset(
     [
         "about",
@@ -319,6 +325,10 @@ def comparison_copy(text: str) -> str:
 def without_urls(text: str) -> str:
     """Mask URLs without shifting offsets used for citation coverage/tag edits."""
     return _URL.sub(lambda match: " " * len(match[0]), text)
+
+
+def offer_terms(text: str) -> frozenset[str]:
+    return _OFFER_TERMS.intersection(_OFFER.findall(text.casefold()))
 
 
 def sentence_ranges(text: str) -> tuple[tuple[int, int], ...]:

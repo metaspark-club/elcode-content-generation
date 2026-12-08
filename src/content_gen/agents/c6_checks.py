@@ -17,6 +17,7 @@ from content_gen.agents.c4_checks import (
     comparison_copy,
     mask_prices,
     normalize,
+    offer_terms,
     price_tokens,
     sentence_ranges,
 )
@@ -275,16 +276,49 @@ def _drop_repeats(
     return kept
 
 
-def align_claim_spans(value: dict[str, object], candidates: Mapping[str, AuditSubject]) -> None:
-    """Store the exact caption substring before running any audit guards."""
+def _cta_key(text: str) -> str:
+    return re.sub(r"[\s.,!?;:…]+$", "", text.strip()).casefold()
+
+
+def approved_plain_cta(candidate: CaptionCandidate, wording: str) -> str | None:
+    """Return the snapshot CTA if the candidate uses it and it contains no claim markers."""
+    cta = candidate.cta
+    if not cta or cta not in candidate.caption or not (key := _cta_key(cta)):
+        return None
+    if key != _cta_key(wording):
+        return None
+    if (
+        detect_claim_spans(AuditText(candidate.angle_id, wording))
+        or _NUMBER.search(wording)
+        or any(char.isdecimal() for char in wording)
+        or offer_terms(wording)
+        or re.search(
+            r"\b(?:discounts|complimentary|money[-\s]+back|no[-\s]+(?:extra[-\s]+)?(?:charge|cost))\b",
+            key,
+        )
+    ):
+        return None
+    return cta
+
+
+def align_claim_spans(
+    value: dict[str, object],
+    candidates: Mapping[str, AuditSubject],
+    approved_ctas: Mapping[str, str],
+) -> None:
+    """Drop plain CTA rows and store exact caption substrings for the remaining claims."""
     audits = []
     for audit in records(value["audits"]):
-        candidate = candidates.get(str(audit["candidate"]))
+        angle = str(audit["candidate"])
+        candidate = candidates.get(angle)
         if candidate is None:
             audits.append(audit)
             continue
         text = candidate.caption
         claims = records(audit["claims"])
+        if cta := approved_ctas.get(angle):
+            key = _cta_key(cta)
+            claims = [claim for claim in claims if _cta_key(str(claim["span"])) != key]
         located = _locate(text, claims, align=True)
         aligned = [
             claim if bounds is None else {**claim, "span": text[bounds[0] : bounds[1]]}

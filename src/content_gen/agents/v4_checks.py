@@ -4,7 +4,8 @@ import re
 from collections.abc import Sequence
 from string import punctuation
 
-from content_gen.agents.v0_checks import _collapse, _numbers, _offers
+from content_gen.agents.c4_checks import offer_terms
+from content_gen.agents.v0_checks import _collapse, _numbers
 from content_gen.prompts.untrusted import has_hidden_chars
 
 _LIMIT = 125
@@ -34,10 +35,10 @@ def description_errors(alt: str, poster_text: Sequence[str], draft: str) -> list
         errors.append("Describe what is visible on the poster.")
     sources = (*poster_text, draft)
     numbers = {number for text in sources for number in _numbers(text)}
-    offers = {offer for text in sources for offer in _offers(text)}
+    offers = {offer for text in sources for offer in offer_terms(text)}
     for number in sorted(_numbers(alt) - numbers):
         errors.append(f"New number: {number}")
-    for offer in sorted(_offers(alt) - offers):
+    for offer in sorted(offer_terms(alt) - offers):
         errors.append(f"New offer word: {offer}")
     if folded.startswith(_OPENERS):
         errors.append("Describe the poster without a generic opener.")
