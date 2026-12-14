@@ -12,7 +12,7 @@ supports_reasoning = true
 reasoning_off_request = { reasoning_effort = "none" }
 reasoning_request = { reasoning_effort = "medium" }
 max_tokens_headroom = 4096
-timeout_s = 60.0
+timeout_s = 120.0
 
 [[endpoints]]
 alias = "vision-main"
@@ -23,7 +23,7 @@ provider = "sovereigneg"
 api_key_env = "SOVEREIGN_API_KEY"
 supports_guided_json = true
 supports_reasoning = false
-timeout_s = 60.0
+timeout_s = 120.0
 
 [[endpoints]]
 alias = "embedding-main"
