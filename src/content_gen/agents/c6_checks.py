@@ -34,7 +34,7 @@ class DetectedSpan:
     type: str
 
 
-_DATE = re.compile(rf"\b{_MONTH}\b|\bQ[1-4]\b|/", re.I)
+_DATE = re.compile(rf"\b{_MONTH}\b|\bQ[1-4]\b|[/:]", re.I)
 _ORDINAL = (
     r"(?:(?:twenty|thirty)[ -])?(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)"
     r"|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|"
@@ -234,18 +234,35 @@ _RANGE_JOIN = re.compile(r"\s*(?:to|-|\u2013)\s*")
 
 
 def _range_phrase(text: str, bounds: Bounds, hits: Sequence[DetectedSpan]) -> str | None:
-    """For a quote whose only detections form one range ('ages 8 to 16'), the words from
-    the one before the range to the end of the quote.
+    """For a quote whose only detections form one range ('ages 8 to 16' or 'from 20:00 to 22:30'),
+    the words from the one before the range to the end of the quote (or the bare time range).
     """
-    if len(hits) != 2 or any(s.type != "number" for s in hits):
+    if len(hits) != 2 or not (
+        all(s.type == "number" for s in hits) or all(s.type == "time" for s in hits)
+    ):
         return None
     low, high = hits
     if not _RANGE_JOIN.fullmatch(text[low.end : high.start]):
         return None
     before = re.search(r"\w+\W*$", text[bounds[0] : low.start])
     if before is None:
-        return None
+        return (
+            text[low.start : bounds[1]].rstrip(" .!?")
+            if all(s.type == "time" for s in hits)
+            else None
+        )
     return text[bounds[0] + before.start() : bounds[1]].rstrip(" .!?")
+
+
+def _range_in_statement(phrase: str, statement: str, hits: Sequence[DetectedSpan]) -> bool:
+    if phrase in statement:
+        return True
+    if len(hits) == 2 and all(s.type == "time" for s in hits):
+        low, high = hits
+        normalized_range = f"{low.span.casefold()} to {high.span.casefold()}"
+        normalized_stmt = _RANGE_JOIN.sub(" to ", statement.casefold())
+        return normalized_range in normalized_stmt
+    return False
 
 
 def _support(claim: Mapping[str, object]) -> object | None:
@@ -649,7 +666,7 @@ def final_audit(
                 and _measures(candidate.caption, bounds)
                 <= _measures(statement, (0, len(statement)))
                 # Matching sets of numbers do not show that a range means the same thing.
-                and (phrase is None or phrase in statement)
+                and (phrase is None or _range_in_statement(phrase, statement, inside))
             ):
                 continue
         # The auditor uses context to distinguish reader advice from business comparisons.

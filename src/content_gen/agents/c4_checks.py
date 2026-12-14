@@ -215,11 +215,12 @@ _SCALE = r"(?:hundred|thousand|million|billion|trillion)"
 _WRITTEN = rf"{_NUMBER_WORD}(?:[ -]+(?:and[ -]+)?(?:{_NUMBER_WORD}|{_SCALE}))*"
 _VALUE = rf"(?:{_DIGITS}(?:\s+{_SCALE})?|{_WRITTEN})"
 _PERCENT = r"(?:%|percent\b|per\s+cent\b)"
+_CLOCK = r"(?:[01]?\d|2[0-3]):[0-5]\d(?:\s*(?:a\.?m\.?|p\.?m\.?))?"
 _NUMBER = re.compile(
     # Longer expressions precede their numeric parts; the final boundary also
     # prevents backtracking into the leading '1' of an uncovered '1.3k'.
     rf"(?:{_CURRENCY}(?:\s*{_VALUE})?|(?<!\w)(?:"
-    rf"Q[1-4](?:\s+\d{{4}})?|\d+(?:\s*/\s*\d+){{1,2}}|"
+    rf"Q[1-4](?:\s+\d{{4}})?|{_CLOCK}|\d+(?:\s*/\s*\d+){{1,2}}|"
     rf"{_MONTH}\s+{_DIGITS}(?:,?\s+\d{{4}})?|"
     rf"{_DIGITS}\s+(?:of\s+)?{_MONTH}(?:,?\s+\d{{4}})?|"
     rf"{_VALUE}(?:\s*(?:{_PERCENT}|{_CURRENCY}))?))(?!\w|[.,]\d)",

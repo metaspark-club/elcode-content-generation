@@ -700,3 +700,68 @@ def test_combined_or_repeated_claims_stay_guarded(
         )
     )
     assert not result.passed["A1"]
+
+
+def test_detect_clock_times_as_single_time_spans() -> None:
+    spans = detect_claim_spans(
+        candidate("A1", "Sessions run from 20:00 to 22:30, 9:30 am clinic, 12:1 ratio.")
+    )
+    assert [(s.span, s.type) for s in spans] == [
+        ("20:00", "time"),
+        ("22:30", "time"),
+        ("9:30 am", "time"),
+        ("12", "number"),
+        ("1", "number"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("statement", "text", "quoted", "passes"),
+    [
+        pytest.param(
+            "Evening sessions run from 20:00 to 22:30.",
+            "Evening sessions run from 20:00 to 22:30.",
+            "from 20:00 to 22:30",
+            True,
+            id="exact-clock-range",
+        ),
+        pytest.param(
+            "Evening sessions run from 20:00 to 22:30.",
+            "Evening sessions run 20:00\u201322:30.",
+            "20:00\u201322:30",
+            True,
+            id="en-dash-clock-range",
+        ),
+        pytest.param(
+            "Evening sessions run from 20:00 to 22:30.",
+            "Evening sessions run from 22:30 to 20:00.",
+            "from 22:30 to 20:00",
+            False,
+            id="swapped-clock-range",
+        ),
+        pytest.param(
+            "Evening sessions run from 20:00 to 22:30.",
+            "Evening sessions run from 20:00 to 23:00.",
+            "from 20:00 to 23:00",
+            False,
+            id="wrong-end-clock-range",
+        ),
+    ],
+)
+def test_clock_time_range_claims(statement: str, text: str, quoted: str, passes: bool) -> None:
+    snapshot = json.loads(
+        (_ROOT / "contracts/fixtures/context_snapshot/elcode_full.json").read_bytes()
+    )
+    next(f for f in snapshot["fact_ledger"] if f["fact_id"] == _FACT)["statement"] = statement
+    rows = [claim(quoted, "time", "supported", "F-002")]
+    captions, reply = audit_sample(candidate("A1", text), rows)
+    result = asyncio.run(
+        audit_claims(
+            captions,
+            snapshot,
+            model=FakeLLM({"caption.claim_auditor": [reply, reply]}),
+            prompts=PromptRegistry.load(DEFAULT_LIBRARY_DIR, DEFAULT_SCHEMAS_DIR),
+            models=ModelRegistry.from_toml(_ROOT / "config/models.example.toml"),
+        )
+    )
+    assert result.passed["A1"] is passes
